@@ -120,6 +120,19 @@ ensureColumn("stories", "book_keep_bursts", "INTEGER NOT NULL DEFAULT 0");
 ensureColumn("stories", "book_hide_intro", "INTEGER NOT NULL DEFAULT 0");
 ensureColumn("stories", "book_hide_outro", "INTEGER NOT NULL DEFAULT 0");
 ensureColumn("stops", "book_hide_text", "INTEGER NOT NULL DEFAULT 0");
+// Short in-section headings (e.g. one per day of a trip): a line of text
+// above the photo grid of the spread nearest to photo_position (0-1).
+db.exec(`
+  CREATE TABLE IF NOT EXISTS stop_subheadings (
+    id TEXT PRIMARY KEY,
+    stop_id TEXT NOT NULL REFERENCES stops(id) ON DELETE CASCADE,
+    title TEXT NOT NULL DEFAULT '',
+    subtitle TEXT NOT NULL DEFAULT '',
+    position INTEGER NOT NULL,
+    photo_position REAL NOT NULL DEFAULT 0
+  );
+`);
+ensureColumn("stop_subheadings", "style", "TEXT NOT NULL DEFAULT 'line'");
 ensureColumn("stop_info_cards", "book_hidden", "INTEGER NOT NULL DEFAULT 0");
 // "full" = the info card is a whole double page; "compact" = one page (photo +
 // short text) next to a page of the stop's photos - Anne's style only.

@@ -703,6 +703,74 @@ function anneCaption(title, frame, size, ctx) {
   };
 }
 
+// --- Sub-headings ---------------------------------------------------------
+//
+// A short heading line (e.g. "Day 2 - 14 April") above a photo spread. The
+// band takes a strip off the top of the spread; the template is built into
+// the remaining height (see buildWithSubheadings) so photos never run under
+// the text.
+
+const subheadingSize = (ctx) => 26 * ctx.typeScale * (ctx.textScale?.title || 1);
+
+export function subheadingBandHeight(spread, ctx, items) {
+  const size = subheadingSize(ctx);
+  return subheadingTopPad(spread) + items.length * size * SAAL_LINE * 1.5;
+}
+
+// Space above the text, so it doesn't sit on the paper edge (and, in a book,
+// in the trim zone): about the page margin of the photo grids below.
+const subheadingTopPad = (spread) => spread.h * 0.035;
+
+export function subheadingElements(spread, ctx, items) {
+  const size = subheadingSize(ctx);
+  const rowH = size * SAAL_LINE * 1.5;
+  const x = spread.w * 0.022;
+  return items.map((h, i) => ({
+    kind: "text",
+    frame: { x, y: subheadingTopPad(spread) + i * rowH, w: spread.w - 2 * x, h: rowH * 0.95 },
+    paragraphs: [
+      {
+        text: h.subtitle ? `${h.title} \u00b7 ${h.subtitle}` : h.title,
+        role: "title",
+        font: ctx.fonts.title,
+        size,
+        color: ctx.accentColor || "#333333",
+        align: "left",
+      },
+    ],
+  }));
+}
+
+// Tile variant (Anne grids): the heading is a square cell inside the photo
+// grid, the photos flow around it. It goes through the grid planner as a
+// square pseudo-photo and is turned into a text element afterwards.
+export const tilePlaceholder = (item) => ({ __tile: item, width: 1, height: 1 });
+
+export function tilesToText(elements, ctx) {
+  return elements.map((el) => {
+    const item = el.photo?.__tile;
+    if (!item) return el;
+    const { frame } = el;
+    const pad = Math.min(frame.w, frame.h) * 0.08;
+    const inner = { x: frame.x + pad, y: frame.y + pad, w: frame.w - 2 * pad, h: frame.h - 2 * pad };
+    const block = textBlock(inner, {
+      title: item.title,
+      subtitle: item.subtitle || null,
+      color: "#2b2b2b",
+      accent: ctx.accentColor || "#5c7a89",
+      typeScale: ctx.typeScale,
+      textScale: ctx.textScale,
+      fonts: ctx.fonts,
+      titleSize: 34,
+    });
+    // Vertically centered in the square.
+    const h = Math.min(inner.h, block.estimatedHeight);
+    block.frame = { ...inner, y: inner.y + (inner.h - h) / 2, h };
+    block.paragraphs = block.paragraphs.map((p) => ({ ...p, align: "center" }));
+    return block;
+  });
+}
+
 // --- Anne's compact info card ---------------------------------------------
 //
 // The full info card (infoCardSpread) takes a whole double page and leaves
