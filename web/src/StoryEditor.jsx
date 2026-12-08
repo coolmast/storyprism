@@ -803,13 +803,16 @@ export default function StoryEditor({ story, onSaved }) {
           </div>
         )}
 
-        {draft.sourceType === "theme_plan" && draft.sourceConfig && (
+        {(draft.sourceType === "theme_plan" || draft.sourceType === "album_plan") && draft.sourceConfig && (
           <div className="settings-section">
             <span className="control-label">{t("addSectionLabel")}</span>
             <ThemeSectionPanel
               storyId={draft.id}
-              from={draft.sourceConfig.from}
-              to={draft.sourceConfig.to}
+              scope={
+                draft.sourceType === "album_plan"
+                  ? { albumUid: draft.sourceConfig.albumUid }
+                  : { from: draft.sourceConfig.from, to: draft.sourceConfig.to }
+              }
               existingThemeIds={new Set((draft.sourceConfig.themes || []).map((th) => th.id))}
               disabled={dirty}
               onAdded={handleThemeSectionAdded}

@@ -22,20 +22,23 @@ export default defineConfig(({ mode }) => {
     ? env.ALLOWED_HOSTS.split(',').map((h) => h.trim()).filter(Boolean)
     : undefined
 
+  // BACKEND_URL points a throwaway frontend at a throwaway backend (tests).
+  const backend = env.BACKEND_URL || 'http://localhost:3001'
+
   return {
     plugins: [react()],
     server: {
       allowedHosts,
       proxy: {
-        '/api': 'http://localhost:3001',
-        '/story': 'http://localhost:3001',
+        '/api': backend,
+        '/story': backend,
         // Static assets the exported story/deck pages load at their own
         // origin (Leaflet, PhotoSwipe, reveal.js) - missing this meant every
         // one of those failed to load (404) whenever a story/deck was opened
         // via the frontend dev server's own origin (as "View story ↗"/
         // "Present ↗" do), silently breaking the map, the photo lightbox, and
         // the presentation, all at once, with no visible error to the user.
-        '/vendor': 'http://localhost:3001',
+        '/vendor': backend,
       },
     },
   }

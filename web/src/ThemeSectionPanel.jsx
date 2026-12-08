@@ -32,7 +32,7 @@ function GroupChips({ label, items, onAdd, addingId }) {
   );
 }
 
-export default function ThemeSectionPanel({ storyId, from, to, existingThemeIds, disabled, onAdded }) {
+export default function ThemeSectionPanel({ storyId, scope, existingThemeIds, disabled, onAdded }) {
   const { t } = useI18n();
   const [candidates, setCandidates] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -45,10 +45,10 @@ export default function ThemeSectionPanel({ storyId, from, to, existingThemeIds,
   const [queryTitle, setQueryTitle] = useState("");
 
   useEffect(() => {
-    if (!from || !to) return;
+    if (!scope.albumUid && !(scope.from && scope.to)) return;
     let cancelled = false;
     setLoading(true);
-    fetchThemeCandidates(from, to)
+    fetchThemeCandidates(scope)
       .then((data) => {
         if (!cancelled) setCandidates(data);
       })
@@ -61,7 +61,9 @@ export default function ThemeSectionPanel({ storyId, from, to, existingThemeIds,
     return () => {
       cancelled = true;
     };
-  }, [from, to]);
+    // scope is rebuilt every render by the caller - key the effect on its values.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope.albumUid, scope.from, scope.to]);
 
   async function addTheme(theme) {
     setAddingId(theme.id);
@@ -114,6 +116,7 @@ export default function ThemeSectionPanel({ storyId, from, to, existingThemeIds,
     tripThemes: candidates.tripThemes.filter((c) => !existingThemeIds.has(c.id)),
     contentThemes: candidates.contentThemes.filter((c) => !existingThemeIds.has(c.id)),
     peopleThemes: candidates.peopleThemes.filter((c) => !existingThemeIds.has(c.id)),
+    placeThemes: (candidates.placeThemes || []).filter((c) => !existingThemeIds.has(c.id)),
   };
   const busy = !!addingId;
 
@@ -128,6 +131,7 @@ export default function ThemeSectionPanel({ storyId, from, to, existingThemeIds,
         {visible && (
           <>
             <GroupChips label={t("themeGroupTrips")} items={visible.tripThemes} onAdd={addTheme} addingId={addingId} />
+            <GroupChips label={t("themeGroupPlaces")} items={visible.placeThemes} onAdd={addTheme} addingId={addingId} />
             <GroupChips label={t("themeGroupContent")} items={visible.contentThemes} onAdd={addTheme} addingId={addingId} />
             <GroupChips label={t("themeGroupPeople")} items={visible.peopleThemes} onAdd={addTheme} addingId={addingId} />
           </>

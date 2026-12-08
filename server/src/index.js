@@ -7,17 +7,19 @@ import {
   listAlbums,
   getAlbumPhotos,
   getPhotosByDateRange,
+  getPhotosInScope,
   thumbUrl,
   initPhotoPrism,
   fetchThumbBuffer,
   fetchOriginalBuffer,
 } from "./photoprism.js";
 import { buildItinerary } from "./itinerary.js";
-import { findContentThemeCandidates, findPersonThemeCandidates, detectTripClusters } from "./photoThemes.js";
+import { findContentThemeCandidates, findPersonThemeCandidates, findPlaceThemeCandidates, detectTripClusters } from "./photoThemes.js";
 import {
   createStoryFromAlbums,
   createStoryFromDateRange,
   createStoryFromThemePlan,
+  createStoryFromAlbumPlan,
   listStories,
   getStory,
   updateStory,
@@ -255,19 +257,23 @@ app.get("/api/itinerary/by-date", async (req, res) => {
 // (count=1) label/subject probes, not per-photo work.
 app.get("/api/theme-candidates", async (req, res) => {
   try {
-    const { from, to } = req.query;
-    if (!from || !to) {
-      return res.status(400).json({ error: "from and to are required (YYYY-MM-DD)" });
+    const { from, to, albumUid } = req.query;
+    if (!albumUid && (!from || !to)) {
+      return res.status(400).json({ error: "albumUid, or from and to (YYYY-MM-DD), are required" });
     }
+    const scope = albumUid ? { albumUid } : { from, to };
     const [contentThemes, peopleThemes, rangePhotos] = await Promise.all([
-      findContentThemeCandidates(from, to),
-      findPersonThemeCandidates(from, to),
-      getPhotosByDateRange(from, to),
+      findContentThemeCandidates(scope),
+      findPersonThemeCandidates(scope),
+      getPhotosInScope(scope),
     ]);
     res.json({
       contentThemes,
       peopleThemes,
       tripThemes: detectTripClusters(rangePhotos),
+      // Only meaningful inside one album - across a whole date range a
+      // "by city" list is just the user's home town and a few others.
+      placeThemes: albumUid ? findPlaceThemeCandidates(rangePhotos) : [],
     });
   } catch (err) {
     console.error(err);
@@ -281,9 +287,12 @@ app.get("/api/stories", (req, res) => {
 
 app.post("/api/stories", async (req, res) => {
   try {
-    const { albumUids, dateFrom, dateTo, title, contentLanguage, themePlan } = req.body;
+    const { albumUids, dateFrom, dateTo, title, contentLanguage, themePlan, albumPlan } = req.body;
     if (Array.isArray(albumUids) && albumUids.length > 0) {
       return res.status(201).json(await createStoryFromAlbums(albumUids, title, contentLanguage));
+    }
+    if (albumPlan) {
+      return res.status(201).json(await createStoryFromAlbumPlan({ ...albumPlan, title, contentLanguage }));
     }
     if (themePlan) {
       return res
@@ -295,7 +304,7 @@ app.post("/api/stories", async (req, res) => {
         .status(201)
         .json(await createStoryFromDateRange(dateFrom, dateTo, title, contentLanguage));
     }
-    return res.status(400).json({ error: "albumUids, themePlan, or dateFrom/dateTo is required" });
+    return res.status(400).json({ error: "albumUids, albumPlan, themePlan, or dateFrom/dateTo is required" });
   } catch (err) {
     console.error(err);
     res.status(502).json({ error: err.message });
