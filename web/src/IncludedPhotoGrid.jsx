@@ -14,9 +14,45 @@ export default function IncludedPhotoGrid({
   onDraftCaption,
   onSplitHere,
   busy,
+  allPhotos = photos,
+  markers = [],
+  onMoveMarker,
 }) {
   const { t } = useI18n();
   const gridRef = useRef(null);
+  const onMoveRef = useRef(onMoveMarker);
+  onMoveRef.current = onMoveMarker;
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
+
+  // Info cards and sub-headings appear as markers between the photos, at the
+  // spot the book will put them. A marker follows photo `afterPhotoId` ("" =
+  // before the first photo); one whose photo is no longer in the list (taken
+  // out of the book) stays after the nearest earlier photo that is. Markers
+  // saved before exact positions only have a 0-1 fraction.
+  const entries = [];
+  {
+    const at = (m) => {
+      if (typeof m.afterPhotoId === "string") {
+        if (m.afterPhotoId === "") return 0;
+        const k = allPhotos.findIndex((p) => p.id === m.afterPhotoId);
+        if (k >= 0) {
+          for (let j = k; j >= 0; j--) {
+            const idx = photos.findIndex((p) => p.id === allPhotos[j].id);
+            if (idx >= 0) return idx + 1;
+          }
+          return 0;
+        }
+      }
+      return Math.round((m.fraction ?? 0) * photos.length);
+    };
+    const slots = markers.map((m, order) => ({ m, pos: at(m), order })).sort((a, b) => a.pos - b.pos || a.order - b.order);
+    let q = 0;
+    for (let i = 0; i <= photos.length; i++) {
+      while (q < slots.length && slots[q].pos <= i) entries.push({ marker: slots[q++].m });
+      if (i < photos.length) entries.push({ photo: photos[i], index: i });
+    }
+  }
 
   useEffect(() => {
     if (!gridRef.current) return;
@@ -29,10 +65,28 @@ export default function IncludedPhotoGrid({
       animation: 150,
       handle: ".drag-handle",
       forceFallback: true,
-      group: "included-photos",
+      // Markers only move within their own section.
+      group: { name: "included-photos", put: (to, from, dragEl) => !dragEl.dataset.markerId || to === from },
       onEnd: (evt) => {
         const fromStopId = evt.from.dataset.stopId;
         const toStopId = evt.to.dataset.stopId;
+        const kids = [...evt.to.children];
+        if (evt.item.dataset.markerId) {
+          // New spot = right after the nearest photo above the marker.
+          if (fromStopId !== toStopId) return;
+          let afterPhotoId = "";
+          for (let k = kids.indexOf(evt.item) - 1; k >= 0; k--) {
+            if (kids[k].dataset.photoId) {
+              afterPhotoId = kids[k].dataset.photoId;
+              break;
+            }
+          }
+          if (evt.oldIndex !== evt.newIndex) onMoveRef.current?.(evt.item.dataset.markerType, evt.item.dataset.markerId, afterPhotoId);
+          return;
+        }
+        // Photo indices ignore the markers interleaved in the grid.
+        const photoIndexIn = (list, el) => list.slice(0, list.indexOf(el)).filter((c) => c.dataset.photoId).length;
+        const newPhotoIndex = photoIndexIn(kids, evt.item);
         if (fromStopId !== toStopId) {
           // sortablejs physically relocated evt.item into the other grid's
           // DOM subtree - React still thinks it owns that node under the
@@ -43,9 +97,10 @@ export default function IncludedPhotoGrid({
           // actual move to React via state, the standard fix for
           // sortablejs across more than one React-owned list.
           evt.from.insertBefore(evt.item, evt.from.children[evt.oldIndex] || null);
-          onMove(evt.item.dataset.photoId, fromStopId, toStopId, evt.newIndex);
+          onMove(evt.item.dataset.photoId, fromStopId, toStopId, newPhotoIndex);
         } else if (evt.oldIndex !== evt.newIndex) {
-          onReorder(stopId, evt.oldIndex, evt.newIndex);
+          const oldPhotoIndex = photosRef.current.findIndex((p) => p.id === evt.item.dataset.photoId);
+          if (oldPhotoIndex !== newPhotoIndex) onReorder(stopId, oldPhotoIndex, newPhotoIndex);
         }
       },
     });
@@ -55,7 +110,31 @@ export default function IncludedPhotoGrid({
 
   return (
     <div className="photo-grid" ref={gridRef} data-stop-id={stopId}>
-      {photos.map((photo, i) => (
+      {entries.map((entry) =>
+        entry.marker ? (
+          <div
+            className={`photo-card marker-card marker-${entry.marker.type}`}
+            key={`m-${entry.marker.type}-${entry.marker.id}`}
+            data-marker-id={entry.marker.id}
+            data-marker-type={entry.marker.type}
+          >
+            <span className="drag-handle" title={t("dragHandleTitle")}>
+              &#10021;
+            </span>
+            <span className="marker-icon" aria-hidden="true">
+              {entry.marker.icon}
+            </span>
+            <span className="marker-label">{entry.marker.label || t("markerUntitled")}</span>
+          </div>
+        ) : (
+          renderPhoto(entry.photo, entry.index)
+        )
+      )}
+    </div>
+  );
+
+  function renderPhoto(photo, i) {
+    return (
         <div className={`photo-card ${photo.featured ? "featured" : ""}`} key={photo.id} data-photo-id={photo.id}>
           <span className="drag-handle" title={t("dragHandleTitle")}>
             &#10021;
@@ -115,7 +194,6 @@ export default function IncludedPhotoGrid({
             </label>
           )}
         </div>
-      ))}
-    </div>
-  );
+    );
+  }
 }

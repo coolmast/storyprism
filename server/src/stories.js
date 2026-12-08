@@ -596,7 +596,7 @@ export function getStory(id) {
           title: h.title,
           subtitle: h.subtitle,
           style: h.style === "tile" ? "tile" : "line",
-          linePlacement: ["top", "between", "bottom"].includes(h.line_placement) ? h.line_placement : "top",
+          afterPhotoId: h.after_photo_id ?? null,
           photoPosition: h.photo_position,
         })),
         infoCards: infoCardStmt.all(s.id).map((c) => ({
@@ -612,6 +612,7 @@ export function getStory(id) {
           // null on a card from before free placement shipped, which
           // bookPlanner.js falls back to deriving from `placement` above
           // instead of silently relocating it.
+          afterPhotoId: c.after_photo_id ?? null,
           photoPosition: c.photo_position ?? null,
           // Both the raw hash and its derived thumb URL: updateStory's save
           // path reads heroPhotoHash back from whatever the client sends, so
@@ -676,12 +677,12 @@ const insertEmbedStmt = db.prepare(`
 const deleteInfoCardsStmt = db.prepare("DELETE FROM stop_info_cards WHERE stop_id = @stopId");
 const deleteSubheadingsStmt = db.prepare("DELETE FROM stop_subheadings WHERE stop_id = @stopId");
 const insertSubheadingStmt = db.prepare(`
-  INSERT INTO stop_subheadings (id, stop_id, title, subtitle, position, photo_position, style, line_placement)
-  VALUES (@id, @stopId, @title, @subtitle, @position, @photoPosition, @style, @linePlacement)
+  INSERT INTO stop_subheadings (id, stop_id, title, subtitle, position, photo_position, style, after_photo_id)
+  VALUES (@id, @stopId, @title, @subtitle, @position, @photoPosition, @style, @afterPhotoId)
 `);
 const insertInfoCardStmt = db.prepare(`
-  INSERT INTO stop_info_cards (id, stop_id, place_name, subtitle, summary, facts, position, placement, photo_position, hero_photo_hash, website_url, book_hidden, book_size)
-  VALUES (@id, @stopId, @placeName, @subtitle, @summary, @facts, @position, @placement, @photoPosition, @heroPhotoHash, @websiteUrl, @bookHidden, @bookSize)
+  INSERT INTO stop_info_cards (id, stop_id, place_name, subtitle, summary, facts, position, placement, photo_position, hero_photo_hash, website_url, book_hidden, book_size, after_photo_id)
+  VALUES (@id, @stopId, @placeName, @subtitle, @summary, @facts, @position, @placement, @photoPosition, @heroPhotoHash, @websiteUrl, @bookHidden, @bookSize, @afterPhotoId)
 `);
 const touchStoryStmt = db.prepare("UPDATE stories SET updated_at = @now WHERE id = @id");
 
@@ -809,7 +810,7 @@ export function updateStory(id, data) {
           title: String(h.title).trim(),
           subtitle: String(h.subtitle || "").trim(),
           style: h.style === "tile" ? "tile" : "line",
-          linePlacement: ["top", "between", "bottom"].includes(h.linePlacement) ? h.linePlacement : "top",
+          afterPhotoId: typeof h.afterPhotoId === "string" ? h.afterPhotoId : null,
           position: index,
           photoPosition:
             typeof h.photoPosition === "number" && Number.isFinite(h.photoPosition)
@@ -826,6 +827,7 @@ export function updateStory(id, data) {
           id: typeof card.id === "string" && /^[0-9a-f-]{36}$/i.test(card.id) ? card.id : randomUUID(),
           bookHidden: card.bookHidden ? 1 : 0,
           bookSize: card.bookSize === "compact" ? "compact" : "full",
+          afterPhotoId: typeof card.afterPhotoId === "string" ? card.afterPhotoId : null,
           stopId: stop.id,
           placeName: card.placeName || "",
           subtitle: card.subtitle || "",

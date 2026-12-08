@@ -750,6 +750,37 @@ export default function StoryEditor({ story, onSaved }) {
                     onDraftCaption={handleDraftCaption}
                     onSplitHere={(photoId) => splitStopAtPhoto(stop.id, photoId)}
                     busy={busy}
+                    allPhotos={stop.photos}
+                    markers={[
+                      ...(stop.subheadings || []).map((h) => ({
+                        type: "sub",
+                        id: h.id,
+                        icon: h.style === "tile" ? "▦" : "—",
+                        label: h.title,
+                        afterPhotoId: h.afterPhotoId,
+                        fraction: h.photoPosition,
+                      })),
+                      ...(stop.infoCards || []).map((c) => ({
+                        type: "info",
+                        id: c.id,
+                        icon: "🗂",
+                        label: c.placeName,
+                        afterPhotoId: c.afterPhotoId,
+                        fraction:
+                          typeof c.photoPosition === "number"
+                            ? c.photoPosition
+                            : c.placement === "end"
+                              ? 1
+                              : c.placement === "middle"
+                                ? 0.5
+                                : 0,
+                      })),
+                    ]}
+                    onMoveMarker={(type, id, afterPhotoId) =>
+                      type === "sub"
+                        ? updateStop(stop.id, { subheadings: (stop.subheadings || []).map((h) => (h.id === id ? { ...h, afterPhotoId } : h)) })
+                        : updateStop(stop.id, { infoCards: (stop.infoCards || []).map((c) => (c.id === id ? { ...c, afterPhotoId } : c)) })
+                    }
                   />
 
                   {stop.photos.some((p) => !p.included) && (

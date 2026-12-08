@@ -2484,3 +2484,27 @@ textarea {
 .subheading-row input[type="range"] {
   flex: 1 1 8rem;
 }
+
+/* Info cards / sub-headings as draggable markers between the photos. */
+.photo-card.marker-card {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  justify-content: center;
+  text-align: center;
+  min-height: 7rem;
+  border: 2px dashed var(--accent, #c8764a);
+  background: transparent;
+}
+.photo-card.marker-card .drag-handle {
+  position: absolute;
+  top: 0.3rem;
+  left: 0.3rem;
+}
+.marker-icon {
+  font-size: 1.5rem;
+}
+.marker-label {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
