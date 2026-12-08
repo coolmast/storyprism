@@ -556,6 +556,27 @@ the real software.
   copies (median long edge ~2760 px); a 2048 px background shows as "gut",
   2048 px prints as "sehr gut".
 
+### The "Anne" layout style
+
+A fifth pack, `anne` ("Anne (dense photo grids)"), is a separate style
+rather than another weighting of the six templates above: its two templates
+(`anne-grid`, `anne-tall-grid`) carry `family: "anne"` in `spreadLayouts.js`,
+and templates are only ever chosen from (and offered in the preview's layout
+`<select>` for) the family of the story's pack, so the original packs and
+Anne's never mix. The geometry lives in `anneLayouts.js`, which imports
+nothing from `spreadLayouts.js`.
+
+It reproduces the style measured from one of Anne's own hand-made CEWE
+yearbooks (74 pages, XL square, Hochglanz): dense justified grids of
+uncropped photos on white paper - about 9 photos per double page (6 to 21),
+10 mm gutters, 13 mm outer margin, nothing across the fold - plus now and
+then one portrait photo running the full page height next to a short
+centered caption. Only measurements went into the repo, none of the book's
+photos, text or CEWE design assets. Her product is `cewe-square-xl-gloss`
+(same geometry as the matt XL book - CEWE wrote the identical 6032 x 2960
+cover at 74 pages - but its own article id). Cover, chapter, info-card and
+route-map spreads are still the shared ones.
+
 ## CEWE project format
 
 Reverse-engineered from projects CEWE FOTOWELT 8.1.3 wrote (a near-empty

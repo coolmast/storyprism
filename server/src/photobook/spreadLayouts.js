@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { photoAspect, coverRetention, collage, pickBackdrop, cardLayout, resolutionFitness } from "../pdfLayoutEngine.js";
+import { planAnneGrid, planAnneTallGrid, captionHeight } from "./anneLayouts.js";
 
 // Spread layouts for printed photobooks, modeled on the user's hand-made Saal
 // books: a lay-flat double page is designed as one canvas - a background
@@ -23,6 +24,11 @@ import { photoAspect, coverRetention, collage, pickBackdrop, cardLayout, resolut
 // Every layout: { label, photos: {min, max, ideal}, fit(photos, spread),
 // build(photos, spread, ctx) -> { elements } }. `ctx`: { variant, title,
 // typeScale }.
+//
+// `family` (optional) keeps a style's templates apart: a layout with
+// `family: "anne"` is only ever offered to / picked by the pack of the same
+// family (see layoutIdsInFamily), and the original templates (no `family`,
+// i.e. "default") are never mixed into it.
 
 // Fonts offered for the printed book: names as listed in Saal Design
 // Software (its family name is `${name}Embedded`), each with its average
@@ -633,7 +639,83 @@ export const SPREAD_LAYOUTS = {
       return { elements };
     },
   },
+
+  // --- "Anne" family: dense photo grids, white paper, no shadows. Geometry
+  // in anneLayouts.js; only the "anne" pack uses these. ---
+
+  "anne-grid": {
+    family: "anne",
+    label: "Anne: photo grid",
+    photos: { min: 1, max: 22, ideal: 9 },
+    fit(photos, spread) {
+      const plan = planAnneGrid(photos, spread);
+      return plan ? Math.max(0.05, 1 - plan.cost) : 0;
+    },
+    build(photos, spread, ctx) {
+      const capSize = anneCaptionSize(ctx);
+      const capH = ctx.title ? captionHeight(capSize) : 0;
+      const plan = planAnneGrid(photos, spread, { variant: ctx.variant, captionH: capH }) || planAnneGrid(photos, spread, { variant: ctx.variant });
+      const elements = photos.map((p, i) => image(p, plan.frames[i]));
+      if (ctx.title && plan.caption) elements.push(anneCaption(ctx.title, plan.caption, capSize, ctx));
+      return { elements, paper: "#ffffff" };
+    },
+  },
+
+  "anne-tall-grid": {
+    family: "anne",
+    label: "Anne: tall photo + grid",
+    photos: { min: 5, max: 14, ideal: 8 },
+    fit(photos, spread) {
+      const plan = planAnneTallGrid(photos, spread);
+      return plan ? Math.max(0.05, 1 - plan.cost) : 0;
+    },
+    build(photos, spread, ctx) {
+      const capSize = anneCaptionSize(ctx);
+      const capH = ctx.title ? captionHeight(capSize) : 0;
+      const plan =
+        planAnneTallGrid(photos, spread, { variant: ctx.variant, captionH: capH }) ||
+        planAnneTallGrid(photos, spread, { variant: ctx.variant });
+      // Pinned by hand on photos with no portrait among them: fall back to the
+      // plain grid instead of failing the whole book.
+      if (!plan) return SPREAD_LAYOUTS["anne-grid"].build(photos, spread, ctx);
+      const elements = [
+        image(photos[plan.tallIdx], plan.tallFrame),
+        ...plan.stripPhotos.map((p, i) => image(p, plan.stripFrames[i])),
+        ...plan.gridPhotos.map((p, i) => image(p, plan.gridFrames[i])),
+      ];
+      if (ctx.title && plan.caption) elements.push(anneCaption(ctx.title, plan.caption, capSize, ctx));
+      return { elements, paper: "#ffffff" };
+    },
+  },
 };
+
+const anneCaptionSize = (ctx) => 44 * ctx.typeScale * (ctx.textScale?.title || 1);
+
+// A short centered caption (Anne's books carry one small handwritten line per
+// spread), in the book's title font.
+function anneCaption(title, frame, size, ctx) {
+  return {
+    kind: "text",
+    frame,
+    paragraphs: [
+      { text: title, role: "title", font: ctx.fonts.title, size, color: ctx.accentColor || "#333333", align: "center" },
+    ],
+  };
+}
+
+// --- Template families ----------------------------------------------------
+
+export const layoutFamilyOf = (id) => SPREAD_LAYOUTS[id]?.family || "default";
+
+export const layoutIdsInFamily = (family = "default") =>
+  Object.keys(SPREAD_LAYOUTS).filter((id) => layoutFamilyOf(id) === family);
+
+// Template that always works as a fallback within a family.
+export const FALLBACK_LAYOUT = { default: "panorama", anne: "anne-grid" };
+
+// Most photos one spread of this family can take.
+export const maxPhotosPerSpread = (family = "default") =>
+  Math.max(...layoutIdsInFamily(family).map((id) => SPREAD_LAYOUTS[id].photos.max));
 
 export const SPREAD_LAYOUT_IDS = Object.keys(SPREAD_LAYOUTS);
 

@@ -58,7 +58,23 @@ export const BOOK_LAYOUT_PACKS = {
   },
 };
 
+// Anne's own style, kept apart from the packs above on purpose: it uses only
+// the templates of the "anne" family (anneLayouts.js / spreadLayouts.js) and
+// none of the others use them. Dense, tidy photo grids on white paper, as in
+// her hand-made CEWE yearbooks.
+BOOK_LAYOUT_PACKS.anne = {
+  label: "Anne (dense photo grids)",
+  family: "anne",
+  templates: {
+    "anne-grid": 1,
+    "anne-tall-grid": 0.8,
+  },
+};
+
 export const DEFAULT_BOOK_LAYOUT_PACK = "photobook";
+
+// Which template family a pack draws from ("default" = the original templates).
+export const packFamilyOf = (pack) => pack?.family || "default";
 
 export function getBookLayoutPack(id) {
   return BOOK_LAYOUT_PACKS[id] || BOOK_LAYOUT_PACKS[DEFAULT_BOOK_LAYOUT_PACK];

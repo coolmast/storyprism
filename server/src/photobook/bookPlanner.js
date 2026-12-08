@@ -1,5 +1,5 @@
 import { getBookProduct, vendorOf, coverSize, resolvePageCount, knownPageCounts, childArticleIdFor } from "./products.js";
-import { getBookLayoutPack } from "./bookLayoutPacks.js";
+import { getBookLayoutPack, packFamilyOf } from "./bookLayoutPacks.js";
 import {
   SPREAD_LAYOUTS,
   chapterSpread,
@@ -9,6 +9,10 @@ import {
   resolveFonts,
   backdropScore,
   captionOverlaysFor,
+  layoutFamilyOf,
+  layoutIdsInFamily,
+  maxPhotosPerSpread,
+  FALLBACK_LAYOUT,
 } from "./spreadLayouts.js";
 import { photoAspect, coverRetention } from "../pdfLayoutEngine.js";
 import { dateRange } from "../render.js";
@@ -30,7 +34,11 @@ import { embedKind, komootImageUrl, stravaActivityInfo } from "../embeds.js";
 //   - info cards: one spread each (place photo + facts), at their placement
 
 // Most photos a single spread can take (the densest layout's capacity).
-export const MAX_PHOTOS_PER_SPREAD = Math.max(...Object.values(SPREAD_LAYOUTS).map((l) => l.photos.max));
+// Per template family (a style's templates are never mixed with another's).
+export const MAX_PHOTOS_PER_SPREAD = maxPhotosPerSpread("default");
+
+// The family a weights table (= one pack's templates) belongs to.
+const familyOfWeights = (weights) => layoutFamilyOf(Object.keys(weights).find((id) => SPREAD_LAYOUTS[id]));
 
 // Best layout for exactly `group` (a fixed photo count): the pack's
 // preferred layouts first, any layout that can hold that many as fallback.
@@ -50,8 +58,9 @@ function bestLayoutFor(group, weights, spread, recent) {
     }
     return best;
   };
-  const all = Object.keys(SPREAD_LAYOUTS).map((id) => [id, weights[id] ?? 0.8]);
-  return (pick(Object.entries(weights), false) || pick(all, false) || pick(all, true))?.id || "page-mosaics";
+  const family = familyOfWeights(weights);
+  const all = layoutIdsInFamily(family).map((id) => [id, weights[id] ?? 0.8]);
+  return (pick(Object.entries(weights), false) || pick(all, false) || pick(all, true))?.id || FALLBACK_LAYOUT[family];
 }
 
 // Splits a stop's photos into spreads. `pinned` (the user's per-spread
@@ -64,6 +73,8 @@ function bestLayoutFor(group, weights, spread, recent) {
 // automatic branch just restricted to that one layout.
 function chunkIntoSpreads(photos, weights, spread, nextVariant, pinned = []) {
   const entries = Object.entries(weights).filter(([id]) => SPREAD_LAYOUTS[id]);
+  const family = familyOfWeights(weights);
+  const maxPerSpread = maxPhotosPerSpread(family);
   const spreads = [];
   const recent = [];
   let i = 0;
@@ -71,12 +82,16 @@ function chunkIntoSpreads(photos, weights, spread, nextVariant, pinned = []) {
     const remaining = photos.length - i;
     const pin = pinned[spreads.length];
     const pinnedCount = typeof pin === "number" ? pin : pin?.count;
-    const pinnedLayoutId = typeof pin === "object" && pin && SPREAD_LAYOUTS[pin.layoutId] ? pin.layoutId : null;
+    // A pin made under another style's template doesn't carry over.
+    const pinnedLayoutId =
+      typeof pin === "object" && pin && SPREAD_LAYOUTS[pin.layoutId] && layoutFamilyOf(pin.layoutId) === family
+        ? pin.layoutId
+        : null;
     let best = null;
     if (pinnedLayoutId) {
       const l = SPREAD_LAYOUTS[pinnedLayoutId];
       if (pinnedCount) {
-        const k = Math.min(pinnedCount, remaining, l.photos.max, MAX_PHOTOS_PER_SPREAD);
+        const k = Math.min(pinnedCount, remaining, l.photos.max, maxPerSpread);
         best = { id: pinnedLayoutId, k, pinned: true, layoutPinned: true };
       } else {
         let bestK = null;
@@ -89,7 +104,7 @@ function chunkIntoSpreads(photos, weights, spread, nextVariant, pinned = []) {
         best = { id: pinnedLayoutId, k: bestK?.k ?? l.photos.min, pinned: true, layoutPinned: true };
       }
     } else if (pinnedCount) {
-      const k = Math.min(pinnedCount, remaining, MAX_PHOTOS_PER_SPREAD);
+      const k = Math.min(pinnedCount, remaining, maxPerSpread);
       best = { id: bestLayoutFor(photos.slice(i, i + k), weights, spread, recent), k, pinned: true, layoutPinned: false };
     } else {
       for (const [id, weight] of entries) {
@@ -106,7 +121,7 @@ function chunkIntoSpreads(photos, weights, spread, nextVariant, pinned = []) {
           if (!best || score > best.score) best = { id, k, score };
         }
       }
-      if (!best) best = { id: "panorama", k: 1 };
+      if (!best) best = { id: FALLBACK_LAYOUT[family], k: 1 };
     }
     spreads.push({
       layoutId: best.id,
@@ -344,9 +359,12 @@ export function planBook(story, { product: productId, strings } = {}) {
         };
       });
 
+    const packFamily = packFamilyOf(layoutPack);
     const weights =
-      stop.bookLayoutOverride && SPREAD_LAYOUTS[stop.bookLayoutOverride]
-        ? { [stop.bookLayoutOverride]: 1, panorama: 0.01 }
+      stop.bookLayoutOverride &&
+      SPREAD_LAYOUTS[stop.bookLayoutOverride] &&
+      layoutFamilyOf(stop.bookLayoutOverride) === packFamily
+        ? { [stop.bookLayoutOverride]: 1, [FALLBACK_LAYOUT[packFamily]]: 0.01 }
         : layoutPack.templates;
     const photoSpreads = chunkIntoSpreads(pool, weights, spreadSize, nextVariant, stop.bookSpreadCounts || []).map(
       (s, idx) => ({

@@ -2,9 +2,10 @@ import { existsSync } from "node:fs";
 import { CEWE_FONT_FOR } from "./spreadLayouts.js";
 import { join } from "node:path";
 import { DATA_DIR } from "../paths.js";
-import { planBook, MAX_PHOTOS_PER_SPREAD } from "./bookPlanner.js";
+import { planBook } from "./bookPlanner.js";
 import { renderSpreadSvg } from "./saalSvg.js";
-import { SPREAD_LAYOUTS } from "./spreadLayouts.js";
+import { SPREAD_LAYOUTS, layoutFamilyOf, maxPhotosPerSpread } from "./spreadLayouts.js";
+import { packFamilyOf } from "./bookLayoutPacks.js";
 import { getStrings } from "../i18n.js";
 import { escapeHtml } from "../render.js";
 
@@ -69,7 +70,10 @@ export function buildBookPreviewHtml(story) {
   const strings = getStrings(story.contentLanguage);
   const plan = planBook(story, { strings });
   const stopsById = new Map(story.stops.map((s) => [s.id, s]));
-  const layoutOptions = Object.entries(SPREAD_LAYOUTS);
+  // Only the templates of the story's own style are offered (Anne's are
+  // never mixed with the original ones, and vice versa).
+  const packFamily = packFamilyOf(plan.layoutPack);
+  const layoutOptions = Object.entries(SPREAD_LAYOUTS).filter(([id]) => layoutFamilyOf(id) === packFamily);
 
   const groups = [];
   plan.spreads.forEach((s, i) => {
@@ -107,7 +111,7 @@ export function buildBookPreviewHtml(story) {
     // photos.max) - an honest disabled state instead of a silent no-op past
     // that point once the count-vs-layoutId fix above stops most spreads
     // from ever having a layoutId here at all.
-    const maxForSpread = s.layoutPinned && SPREAD_LAYOUTS[s.layoutId] ? SPREAD_LAYOUTS[s.layoutId].photos.max : MAX_PHOTOS_PER_SPREAD;
+    const maxForSpread = s.layoutPinned && SPREAD_LAYOUTS[s.layoutId] ? SPREAD_LAYOUTS[s.layoutId].photos.max : maxPhotosPerSpread(packFamily);
     return `<span class="bp-pace" data-stop-id="${escapeHtml(s.stopId)}" data-index="${s.photoIndex}" data-entries="${escapeHtml(JSON.stringify(entries))}">
         <button type="button" data-delta="-1" title="Fewer photos on this spread (they move to the next one)"${s.photoCount <= 1 ? " disabled" : ""}>−</button>
         <b>${s.photoCount} 📷${s.pinned ? " 📌" : ""}</b>
