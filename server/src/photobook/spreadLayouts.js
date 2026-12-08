@@ -917,13 +917,17 @@ export function compactInfoCardElements(spread, side, ctx, { card, hero }) {
 }
 
 // A spread: the compact card on `side`, `photos` as a grid on the other page.
-export function infoCardHostSpread(spread, ctx, { card, hero, photos, side }) {
+// `title` (the stop heading, when this spread opens a stop without a chapter
+// page) goes as the usual caption under the photo grid.
+export function infoCardHostSpread(spread, ctx, { card, hero, photos, side, title = null }) {
   const other = side === "left" ? "right" : "left";
-  const grid = planAnnePageGrid(photos, spread, other, { variant: ctx.variant });
+  const capSize = anneCaptionSize(ctx);
+  const grid = planAnnePageGrid(photos, spread, other, { variant: ctx.variant, captionH: title ? captionHeight(capSize) : 0 });
   return {
     elements: [
       ...compactInfoCardElements(spread, side, ctx, { card, hero }),
       ...photos.map((p, i) => image(p, grid.frames[i])),
+      ...(title && grid.caption ? [anneCaption(title, grid.caption, capSize, ctx)] : []),
     ],
     paper: "#ffffff",
   };

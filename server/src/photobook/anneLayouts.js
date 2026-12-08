@@ -191,10 +191,14 @@ export function planAnneGrid(photos, spread, { variant = 0, captionH = 0 } = {})
 
 // A grid of `photos` filling just one page's content area - the other page of
 // the spread is used by something else (a compact info card).
-export function planAnnePageGrid(photos, spread, side, { variant = 0 } = {}) {
+export function planAnnePageGrid(photos, spread, side, { variant = 0, captionH = 0 } = {}) {
   if (!photos.length) return { frames: [] };
-  const grid = gridInBox(photos, content(pageBox(spread, side)), { preferCols: variant % 2 === 1 });
-  return { frames: grid.frames, cost: grid.cost };
+  const page = pageBox(spread, side);
+  const grid = gridInBox(photos, content(page, { bottom: captionH ? captionH + ANNE_GAP : 0 }), { preferCols: variant % 2 === 1 });
+  const caption = captionH
+    ? { x: page.x + ANNE_MARGIN, y: round(page.y + page.h - ANNE_MARGIN - captionH), w: page.w - 2 * ANNE_MARGIN, h: captionH }
+    : null;
+  return { frames: grid.frames, cost: grid.cost, caption };
 }
 
 // Content area (page minus margins) of one page, for callers that lay out
