@@ -111,6 +111,16 @@ Object.assign(BOOK_PRODUCTS, {
     coverBleed: 100,
     ids: { artId: 9264, productName: "ALB32", articleName: "CEWE FOTOBUCH XL Hardcover Matt" },
   }),
+  // Same size and geometry as the matt one above (CEWE wrote the identical
+  // 6032 x 2960 cover at 74 pages in Anne's own project), different article:
+  // digital print, glossy. ids copied from that project's <fotobook> header.
+  "cewe-square-xl-gloss": ceweBook({
+    label: "CEWE Fotobuch XL Hardcover Digitaldruck Hochglanz (29 × 29 cm square)",
+    page: { w: 2900, h: 2900 },
+    cover: { w: 2960, h: 2960 },
+    coverBleed: 100,
+    ids: { artId: 8292, productName: "ALB64", articleName: "CEWE FOTOBUCH XL Hardcover Digitaldruck Hochglanz" },
+  }),
 });
 
 export const DEFAULT_BOOK_PRODUCT = "saal-square-28";
