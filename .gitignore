@@ -19,3 +19,4 @@ cewe-test/
 *.log
 .vscode/
 .idea/
+.env.docker

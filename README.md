@@ -690,6 +690,31 @@ whichever real album has the fewest photos and deletes it again when done
 (Vite picks the next free port starting at 5173, so this is common when
 something else is already running).
 
+### Running in Docker
+
+One image serves both the API and the built editor UI (no Vite dev server),
+and ships Chromium for the PDF export.
+
+```bash
+cp .env.docker.example .env.docker   # set PHOTOPRISM_BASE_URL etc.
+docker compose up --build
+# UI + API on http://localhost:3002  (STORYPRISM_PORT to change)
+```
+
+- **Data** (SQLite DB, book exports) lives in the `storyprism-data` volume,
+  mounted at `/data` (`STORYPRISM_DATA_DIR`). Optional Saal fonts go in
+  `/data/saal-fonts` (see the commented bind mount in the compose file) -
+  they are never baked into the image.
+- `PHOTOPRISM_BASE_URL` must be reachable *from inside the container*.
+- SQLite in WAL mode means **one replica** with a local (not NFS) volume -
+  relevant for Kubernetes (`replicas: 1`, `strategy: Recreate`).
+- `GET /healthz` is the liveness/readiness probe (checks the DB only).
+- The app has no authentication of its own: put it behind an authenticating
+  proxy or keep it on an internal network.
+- Browser: `CHROME_EXECUTABLE_PATH` (set to the image's Chromium) and
+  `CHROME_NO_SANDBOX=1` are preset in the image; outside a container the
+  installed Google Chrome is used as before.
+
 ### Exposing the dev server through a reverse proxy
 
 `npm run dev --workspace web` (what's actually run in production too, so
@@ -767,9 +792,9 @@ from nginx itself, not from this app). Raise it to match, e.g.
       Adventure, and Nordic Mist; also re-differentiated Vintage Postcard
       from Coastal, which had ended up sharing a heading font and a very
       similar palette
-- [ ] Containerize (Dockerfiles + docker-compose) to run alongside PhotoPrism
-      — deferred until this has been used for real and the deployment shape
-      (same host as PhotoPrism? synced elsewhere?) is clearer
+- [x] Containerized: `Dockerfile` + `docker-compose.yml` (see "Running in
+      Docker"). Still open: CI image build/push (GitHub Actions) and
+      Kubernetes manifests
 - [x] Rebuilt the PDF export as a real print-design system: 8 page
       templates, 3 layout packs, 4 paper sizes/aspect ratios, automatic
       page-planning with a per-stop manual override, and a live

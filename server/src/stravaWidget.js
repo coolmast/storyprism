@@ -1,4 +1,4 @@
-import { chromium } from "playwright-core";
+import { launchBrowser } from "./browser.js";
 
 // A printable snapshot of a Strava activity embed, for the photobook (see
 // bookPlanner.js's routeMapPhoto). Strava's current embed mechanism is a
@@ -22,7 +22,7 @@ async function captureWidget({ activityId, token, style }) {
 <div class="strava-embed-placeholder" data-embed-type="activity" data-embed-id="${activityId}" data-style="${style}" data-from-embed="false" data-token="${token}"></div>
 <script src="https://strava-embeds.com/embed.js"></script>
 </body></html>`;
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const browser = await launchBrowser();
   try {
     const page = await browser.newPage({ viewport: { width: 700, height: 1000 } });
     await page.setContent(html, { waitUntil: "networkidle" });

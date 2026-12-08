@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { CEWE_FONT_FOR } from "./spreadLayouts.js";
-import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+import { DATA_DIR } from "../paths.js";
 import { planBook, MAX_PHOTOS_PER_SPREAD } from "./bookPlanner.js";
 import { renderSpreadSvg } from "./saalSvg.js";
 import { SPREAD_LAYOUTS } from "./spreadLayouts.js";
@@ -20,7 +20,7 @@ const KIND_LABEL = {
 // Saal's own font files, when extracted with tools/extract_saal_fonts.py,
 // are served from /api/saal-fonts so the preview renders with exactly the
 // glyphs Saal uses; otherwise the Google Fonts version is loaded.
-const SAAL_FONT_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../data/saal-fonts");
+const SAAL_FONT_DIR = join(DATA_DIR, "saal-fonts");
 
 function fontHead(fonts) {
   const used = [...new Map([fonts.title, fonts.body].map((f) => [f.key, f])).values()];
