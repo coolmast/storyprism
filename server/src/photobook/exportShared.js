@@ -1,6 +1,6 @@
 import sharp from "sharp";
-import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+import { DATA_DIR } from "../paths.js";
 import { fetchOriginalBuffer, fetchThumbBuffer } from "../photoprism.js";
 
 // Helpers shared by the vendor project writers (saalExport.js,
@@ -12,7 +12,7 @@ import { fetchOriginalBuffer, fetchThumbBuffer } from "../photoprism.js";
 // "gut"), prints up to 3400 px - then re-encoded as JPEG. Formats sharp
 // can't decode (HEIC) fall back to PhotoPrism's 2048 px JPEG.
 
-export const EXPORT_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../data/book-exports");
+export const EXPORT_DIR = join(DATA_DIR, "book-exports");
 const BG_MAX = 6000;
 const CARD_MAX = 3400;
 const CONCURRENCY = 4;

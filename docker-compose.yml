@@ -1,0 +1,21 @@
+# Local test setup for the container image:
+#   cp .env.docker.example .env.docker   (then edit PHOTOPRISM_BASE_URL etc.)
+#   docker compose up --build
+# The UI is then on http://localhost:${STORYPRISM_PORT:-3002}. Data (SQLite
+# DB, exports) lives in the named volume "storyprism-data", never in the repo.
+services:
+  storyprism:
+    build: .
+    image: storyprism:local
+    ports:
+      - "${STORYPRISM_PORT:-3002}:3001"
+    env_file:
+      - .env.docker
+    volumes:
+      - storyprism-data:/data
+      # Optional: Saal's extracted fonts (tools/extract_saal_fonts.py), read-only.
+      # - ./server/data/saal-fonts:/data/saal-fonts:ro
+    restart: unless-stopped
+
+volumes:
+  storyprism-data:

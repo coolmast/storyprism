@@ -1,4 +1,4 @@
-import { chromium } from "playwright-core";
+import { launchBrowser } from "./browser.js";
 import { buildPdfHtml } from "./pdfDocument.js";
 
 // Builds the whole document from the story's own content and templates
@@ -20,7 +20,7 @@ import { buildPdfHtml } from "./pdfDocument.js";
 // opt-in if this is missed in practice.
 export async function renderStoryPdf(story, { pack, paperSize } = {}) {
   const html = buildPdfHtml(story, { pack, paperSize });
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const browser = await launchBrowser();
   try {
     const page = await browser.newPage();
     // setContent() only replaces the document's markup, not its origin -

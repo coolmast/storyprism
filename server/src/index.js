@@ -1,4 +1,5 @@
 import "dotenv/config";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
@@ -44,11 +45,24 @@ import { attachInsights } from "./photoInsights.js";
 import { THEMES } from "./themes.js";
 import { fetchArticleText } from "./article.js";
 import { stravaWidgetImage } from "./stravaWidget.js";
+import { DATA_DIR } from "./paths.js";
+import { db } from "./db.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const app = express();
 app.use(cors());
+
+// Liveness/readiness probe for Docker and Kubernetes: cheap, touches the DB
+// (so a wedged or unmounted data volume fails it) but never PhotoPrism.
+app.get("/healthz", (req, res) => {
+  try {
+    db.prepare("SELECT 1").get();
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(503).json({ ok: false, error: err.message });
+  }
+});
 // Default 100kb is nowhere near enough: a story with 100+ photos per stop
 // serializes to several hundred KB (each photo carries thumb/full URLs,
 // dimensions, caption, flags). Saving silently 413'd before this fix.
@@ -156,7 +170,7 @@ app.get("/api/pdf-layouts", (req, res) => {
 // used by the book preview to render with the exact glyphs Saal prints.
 app.use(
   "/api/saal-fonts",
-  express.static(path.join(path.dirname(fileURLToPath(import.meta.url)), "../data/saal-fonts"), {
+  express.static(path.join(DATA_DIR, "saal-fonts"), {
     index: false,
     maxAge: "7d",
     setHeaders: (res) => res.set("Access-Control-Allow-Origin", "*"),
@@ -768,6 +782,18 @@ app.post("/api/stories/:id/export/pdf", async (req, res) => {
 // see photoprism.js. Never rejects; a broken PhotoPrism connection is
 // logged there and shouldn't stop this server from starting.
 await initPhotoPrism();
+
+// In a container (and any production setup) there is no Vite dev server, so
+// this server also serves the built editor UI (web/dist, or STORYPRISM_WEB_DIST)
+// when it exists. Registered last so every API/story/vendor route wins; the
+// fallback hands unknown GETs to the SPA's index.html for client-side routes.
+const webDist = process.env.STORYPRISM_WEB_DIST || path.join(__dirname, "../../web/dist");
+if (fs.existsSync(path.join(webDist, "index.html"))) {
+  app.use(express.static(webDist));
+  app.get(/^\/(?!api\/|story\/|vendor\/|healthz).*/, (req, res) => {
+    res.sendFile(path.join(webDist, "index.html"));
+  });
+}
 
 const port = process.env.PORT || 3001;
 app.listen(port, () => console.log(`storyprism server on :${port}`));

@@ -1,15 +1,11 @@
 import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { DATA_DIR } from "./paths.js";
 
-// STORYPRISM_DATA_DIR lets a throwaway instance (tests, smoke runs) use its
-// own database instead of the real one.
-const dataDir =
-  process.env.STORYPRISM_DATA_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), "../data");
-fs.mkdirSync(dataDir, { recursive: true });
+fs.mkdirSync(DATA_DIR, { recursive: true });
 
-export const db = new Database(path.join(dataDir, "story-builder.sqlite"));
+export const db = new Database(path.join(DATA_DIR, "story-builder.sqlite"));
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
 
