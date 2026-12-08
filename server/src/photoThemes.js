@@ -230,7 +230,9 @@ export function findPlaceThemeCandidates(photos) {
     .sort((a, b) => b[1] - a[1])
     .slice(0, MAX_CANDIDATES_PER_TYPE * 2)
     .map(([city, n]) => ({
-      id: `place-${city.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+      // URL-encoded, not slugified: a [^a-z0-9] slug collapses every non-Latin
+      // city name (Arabic, Cyrillic, CJK...) to the same "place--" id.
+      id: `place-${encodeURIComponent(city.toLowerCase())}`,
       type: "place",
       city,
       title: city,

@@ -20,6 +20,12 @@ const DICT = {
     sourceAlbum: "From album",
     sourceDateRange: "Custom date range",
     sourceThemes: "By theme",
+    sourceAlbumThemes: "Album by theme",
+    albumThemeModeHint:
+      "Pick one album (e.g. last year's yearbook). It starts out empty - you'll carve sections out of that album one at a time in the editor afterward: by city, trip, label, person or search. \"Check for new photos\" re-reads the album.",
+    themeGroupPlaces: "Cities",
+    createAlbumThemeStoryBtn: "Create story from this album",
+    pickAlbumThemeHint: "Pick the album the book should be built from.",
     themeModeHint:
       "Pick the book's overall date range (e.g. a whole year). It starts out empty - you'll cherry-pick sections one at a time in the editor afterward.",
     discoverThemesBtn: "Suggest themes",
@@ -258,6 +264,12 @@ const DICT = {
     sourceAlbum: "Aus Album",
     sourceDateRange: "Eigener Zeitraum",
     sourceThemes: "Nach Themen",
+    sourceAlbumThemes: "Album nach Themen",
+    albumThemeModeHint:
+      "Wähle ein Album (z. B. das Jahrbuch des letzten Jahres). Die Geschichte startet leer - die Abschnitte schneidest du danach im Editor nach und nach aus diesem Album heraus: nach Stadt, Reise, Label, Person oder Suche. \"Nach neuen Fotos suchen\" liest das Album neu ein.",
+    themeGroupPlaces: "Städte",
+    createAlbumThemeStoryBtn: "Geschichte aus diesem Album erstellen",
+    pickAlbumThemeHint: "Wähle das Album, aus dem das Buch entstehen soll.",
     themeModeHint:
       "Wähle den gesamten Zeitraum des Buchs (z. B. ein ganzes Jahr). Es startet leer - die Abschnitte fügst du danach im Editor nach und nach selbst hinzu.",
     discoverThemesBtn: "Themen vorschlagen",
@@ -498,6 +510,12 @@ const DICT = {
     sourceAlbum: "Fra album",
     sourceDateRange: "Brugerdefineret periode",
     sourceThemes: "Efter tema",
+    sourceAlbumThemes: "Album efter tema",
+    albumThemeModeHint:
+      "Vælg ét album (f.eks. sidste års årbog). Historien starter tom - du skærer selv afsnit ud af albummet et ad gangen bagefter i editoren: efter by, rejse, label, person eller søgning. \"Tjek for nye billeder\" indlæser albummet igen.",
+    themeGroupPlaces: "Byer",
+    createAlbumThemeStoryBtn: "Opret historie fra dette album",
+    pickAlbumThemeHint: "Vælg det album, bogen skal bygges af.",
     themeModeHint:
       "Vælg bogens overordnede periode (f.eks. et helt år). Den starter tom - du tilføjer selv afsnit et ad gangen bagefter i editoren.",
     discoverThemesBtn: "Foreslå temaer",

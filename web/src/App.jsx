@@ -10,6 +10,7 @@ import {
 } from "./api.js";
 import AlbumList from "./AlbumList.jsx";
 import ThemeStoryPicker from "./ThemeStoryPicker.jsx";
+import AlbumThemeStoryPicker from "./AlbumThemeStoryPicker.jsx";
 import ItineraryMap from "./ItineraryMap.jsx";
 import StopList from "./StopList.jsx";
 import StoryList from "./StoryList.jsx";
@@ -322,6 +323,12 @@ export default function App() {
               <button className={source === "themes" ? "active" : ""} onClick={() => setSource("themes")}>
                 {t("sourceThemes")}
               </button>
+              <button
+                className={source === "albumThemes" ? "active" : ""}
+                onClick={() => setSource("albumThemes")}
+              >
+                {t("sourceAlbumThemes")}
+              </button>
             </div>
             {error && <p className="error">{error}</p>}
             {source === "album" && (
@@ -377,6 +384,9 @@ export default function App() {
             )}
             {source === "themes" && (
               <ThemeStoryPicker lang={lang} onCreated={(story) => goTo("editor", story)} />
+            )}
+            {source === "albumThemes" && (
+              <AlbumThemeStoryPicker albums={albums} lang={lang} onCreated={(story) => goTo("editor", story)} />
             )}
           </main>
         </div>

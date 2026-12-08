@@ -12,8 +12,13 @@ export const fetchItinerary = (albumUids) =>
 export const fetchItineraryByDate = (from, to) =>
   fetch(`/api/itinerary/by-date?from=${from}&to=${to}`).then(json);
 
-export const fetchThemeCandidates = (from, to) =>
-  fetch(`/api/theme-candidates?from=${from}&to=${to}`).then(json);
+// scope: { from, to } (date-ranged yearbook) or { albumUid } (album-based one).
+export const fetchThemeCandidates = (scope) =>
+  fetch(
+    scope.albumUid
+      ? `/api/theme-candidates?albumUid=${encodeURIComponent(scope.albumUid)}`
+      : `/api/theme-candidates?from=${scope.from}&to=${scope.to}`
+  ).then(json);
 
 export const fetchThemes = () => fetch("/api/themes").then(json);
 export const fetchLanguages = () => fetch("/api/languages").then(json);
