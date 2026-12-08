@@ -148,7 +148,7 @@ export function buildBookPreviewHtml(story) {
   const spreadCard = (s, i) => {
     const label =
       s.kind === "photos"
-        ? escapeHtml(SPREAD_LAYOUTS[s.layoutId]?.label || s.layoutId)
+        ? escapeHtml(s.layoutLabel || SPREAD_LAYOUTS[s.layoutId]?.label || s.layoutId)
         : KIND_LABEL[s.kind] || s.kind;
     return `<figure class="bp-spread">
       <div class="bp-canvas">${inlineSvg(s, plan.spreadSize, `spread-${i}`)}<span class="bp-fold"></span></div>

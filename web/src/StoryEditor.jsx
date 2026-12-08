@@ -700,6 +700,7 @@ export default function StoryEditor({ story, onSaved }) {
                     suggestedPlaces={stop.suggestedPlaces || []}
                     infoCards={stop.infoCards || []}
                     onChange={(infoCards) => updateStop(stop.id, { infoCards })}
+                    bookLayoutPack={draft.bookLayoutPack}
                   />
 
                   <RouteEmbeds

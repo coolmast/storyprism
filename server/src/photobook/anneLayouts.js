@@ -189,6 +189,18 @@ export function planAnneGrid(photos, spread, { variant = 0, captionH = 0 } = {})
   };
 }
 
+// A grid of `photos` filling just one page's content area - the other page of
+// the spread is used by something else (a compact info card).
+export function planAnnePageGrid(photos, spread, side, { variant = 0 } = {}) {
+  if (!photos.length) return { frames: [] };
+  const grid = gridInBox(photos, content(pageBox(spread, side)), { preferCols: variant % 2 === 1 });
+  return { frames: grid.frames, cost: grid.cost };
+}
+
+// Content area (page minus margins) of one page, for callers that lay out
+// something other than photos there.
+export const annePageContent = (spread, side) => content(pageBox(spread, side));
+
 // The most portrait photo of the set, if it is portrait enough to run the
 // whole page height.
 export function pickTallPhoto(photos) {

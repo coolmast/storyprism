@@ -24,7 +24,7 @@ function placementPercent(card) {
 // - it's just candidate names, nothing is generated until the user clicks
 // one, so a wrong guess (an occasional person's name PhotoPrism detected
 // as a photo's subject) costs nothing but an ignored chip.
-export default function InfoCards({ storyId, stopId, suggestedPlaces, infoCards, onChange }) {
+export default function InfoCards({ storyId, stopId, suggestedPlaces, infoCards, onChange, bookLayoutPack }) {
   const { t } = useI18n();
   const [manualName, setManualName] = useState("");
   const [busyPlace, setBusyPlace] = useState(null);
@@ -222,6 +222,20 @@ export default function InfoCards({ storyId, stopId, suggestedPlaces, infoCards,
           </dl>
 
           <div className="info-card-controls">
+            <div className="info-card-size">
+              <span className="control-label">{t("infoCardSizeLabel")}</span>
+              <select
+                className="settings-select"
+                value={card.bookSize === "compact" ? "compact" : "full"}
+                onChange={(e) => updateCard(card.id, { bookSize: e.target.value })}
+              >
+                <option value="full">{t("infoCardSizeFull")}</option>
+                <option value="compact">{t("infoCardSizeCompact")}</option>
+              </select>
+              {card.bookSize === "compact" && bookLayoutPack !== "anne" && (
+                <p className="route-embed-hint">{t("infoCardSizeCompactHint")}</p>
+              )}
+            </div>
             <div className="info-card-placement">
               <span className="control-label">{t("placementLabel")}</span>
               <div className="info-card-placement-row">
