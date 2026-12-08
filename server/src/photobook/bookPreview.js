@@ -149,7 +149,7 @@ export function buildBookPreviewHtml(story) {
     const label =
       s.kind === "photos"
         ? escapeHtml(s.layoutLabel || SPREAD_LAYOUTS[s.layoutId]?.label || s.layoutId)
-        : KIND_LABEL[s.kind] || s.kind;
+        : s.layoutLabel || KIND_LABEL[s.kind] || s.kind;
     return `<figure class="bp-spread">
       <div class="bp-canvas">${inlineSvg(s, plan.spreadSize, `spread-${i}`)}<span class="bp-fold"></span></div>
       <figcaption><span>${first + i * 2}–${first + i * 2 + 1} · ${label}</span>${s.kind === "photos" ? pacingControls(s) + spreadLayoutSelect(s) : ""}${

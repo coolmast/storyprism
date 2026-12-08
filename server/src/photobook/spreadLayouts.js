@@ -738,27 +738,33 @@ function lineElements(items, ctx, { x, w, y }) {
 }
 
 // Row boundaries of one page: y where a new row of frames starts and no frame
-// crosses.
+// crosses, with how many photos (reading order: left page, then right) come
+// before it.
 function rowBoundaries(elements, page, spreadW) {
   const half = spreadW / 2;
-  const onPage = (el) => (el.frame.x + el.frame.w / 2 < half) === (page === "left");
-  const frames = elements.filter((el) => el.kind === "image" && el.frame && onPage(el)).map((el) => el.frame);
+  const onPage = (el, p) => (el.frame.x + el.frame.w / 2 < half) === (p === "left");
+  const images = elements.filter((el) => el.kind === "image" && el.frame);
+  const frames = images.filter((el) => onPage(el, page)).map((el) => el.frame);
+  const before = page === "right" ? images.filter((el) => onPage(el, "left")).length : 0;
   const tops = [...new Set(frames.map((f) => Math.round(f.y)))].sort((a, b) => a - b).slice(1);
-  return tops.filter((t) => !frames.some((f) => f.y < t - 2 && f.y + f.h > t + 2));
+  return tops
+    .filter((t) => !frames.some((f) => f.y < t - 2 && f.y + f.h > t + 2))
+    .map((t) => ({ page, y: t, photosBefore: before + frames.filter((f) => f.y < t - 2).length }));
 }
 
 // Builds a template with sub-heading lines. `build(spreadSize)` -> { elements,
-// paper }; `lines` = [{ title, subtitle, placement }].
-export function layoutWithLines(build, spread, ctx, lines) {
+// paper }; `lines` = [{ title, subtitle, after }] where `after` is how many of
+// the spread's `count` photos come before the line: 0 = above the photos,
+// `count` = at the foot of the spread, otherwise between the two rows of
+// photos nearest to that point (a spread with no free row boundary puts it at
+// the top).
+export function layoutWithLines(build, spread, ctx, lines, count = 0) {
   if (!lines.length) return build(spread);
   const rowH = lineRowH(ctx);
   const pad = edgePad(spread);
-  const group = (placement) => lines.filter((l) => l.placement === placement);
-  let top = group("top");
-  const bottom = group("bottom");
-  let between = group("between");
-  // Unknown placement = top.
-  top = [...top, ...lines.filter((l) => !["top", "bottom", "between"].includes(l.placement))];
+  let top = lines.filter((l) => !(l.after > 0) || count <= 0);
+  const bottom = lines.filter((l) => l.after > 0 && l.after >= count && count > 0);
+  const between = lines.filter((l) => l.after > 0 && l.after < count);
   const bandOf = (n, padded) => (n ? n * rowH + (padded ? pad : 0) : 0);
 
   const attempt = (topItems, betweenItems) => {
@@ -769,15 +775,11 @@ export function layoutWithLines(build, spread, ctx, lines) {
     let elements = built.elements.map((el) => (el.frame ? { ...el, frame: { ...el.frame, y: el.frame.y + bandTop } } : el));
     let boundary = null;
     if (betweenItems.length) {
-      const mid = (spread.h - bandBetween) / 2;
-      for (const page of ["left", "right"]) {
-        const cands = rowBoundaries(built.elements, page, spread.w);
-        if (!cands.length) continue;
-        const t = cands.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0];
-        boundary = { page, y: t + bandTop };
-        break;
-      }
-      if (!boundary) return null;
+      const want = betweenItems[0].after;
+      const cands = ["left", "right"].flatMap((page) => rowBoundaries(built.elements, page, spread.w));
+      if (!cands.length) return null;
+      const best = cands.sort((a, b) => Math.abs(a.photosBefore - want) - Math.abs(b.photosBefore - want))[0];
+      boundary = { page: best.page, y: best.y + bandTop };
       const half = spread.w / 2;
       elements = elements.map((el) => {
         if (!el.frame || el.frame.y < boundary.y - 2) return el;

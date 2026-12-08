@@ -401,14 +401,16 @@ hold it legibly.
   place (a national park gets area/flora, a museum gets founded
   year/collection) rather than a fixed schema per place type.
 
-  Each card also has a free placement (`photoPosition`, 0–1 — how far
-  through the stop's own photo spreads it lands, shown in
-  `InfoCards.jsx` as a slider with Start/Middle/End presets rather than a
-  fixed three-way choice, so a card in a long section can sit at, say,
-  roughly the first third instead of only ever right after the heading,
-  mid-way, or at the very end; the planner rounds it to the nearest
-  photo-spread boundary since a card's own spread is a discrete page, not
-  a fraction of one) and an optional `heroPhotoHash`, picked from the
+  Each card (and each sub-heading, see below) has an exact position in
+  the stop's photo sequence: `afterPhotoId`, the id of the photo it follows
+  (`""` = before the first). In the editor it shows up as a draggable
+  marker between the photos (`IncludedPhotoGrid.jsx`); the planner
+  (`bookPlanner.js`) treats the markers as part of the sequence - a full
+  card splits the photos into two runs that are laid out separately, a
+  compact card takes one page next to the photos right after it, a
+  sub-heading is a line or a square cell at its spot. Items saved before
+  that only carry `photoPosition` (0-1) / `placement`, which map to the
+  same fraction of the photo sequence. and an optional `heroPhotoHash`, picked from the
   stop's photos that matched the same place name/label used to generate
   the card (`getMatchingPhotosForPlace` in `stories.js`, reusing the
   exact place-matching logic from suggestion detection). It also tries to

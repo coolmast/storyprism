@@ -8,7 +8,6 @@ import {
   layoutWithLines,
   tilePlaceholder,
   tilesToText,
-  COMPACT_CARD_MAX_PHOTOS,
   routeMapSpread,
   coverSpread,
   resolveFonts,
@@ -251,24 +250,35 @@ export function planBook(story, { product: productId, strings } = {}) {
 
   const spreads = [];
   let burstSkips = 0;
+  // Builds one spread. `photos` may contain tile placeholders (a sub-heading
+  // as a square cell of an Anne photo grid); `lines` = sub-heading lines
+  // [{ title, subtitle, after }] (`after` = how many of `photos` precede it).
   const build = (layoutId, photos, v, extra = {}) => {
-    const { subheadings: allSubs = [], ...rest } = extra;
+    const { lines: givenLines = [], ...rest } = extra;
     const ctx = { ...baseCtx, variant: v, ...rest };
-    // "Tile" sub-headings become a square cell of the Anne photo grid; any
-    // other template (or style) keeps them as a line above the photos - as
-    // does a spread with fewer than 5 photos, where a square cell would be
-    // huge next to them.
-    const tiles = layoutFamilyOf(layoutId) === "anne" && photos.length >= 5 ? allSubs.filter((h) => h.style === "tile") : [];
-    const subheadings = allSubs.filter((h) => !tiles.includes(h));
-    if (tiles.length) photos = [...tiles.map(tilePlaceholder), ...photos];
-    // Sub-heading lines take a strip off the spread (see layoutWithLines).
+    let lines = givenLines;
+    // A square cell next to fewer than 5 photos would be huge: those tiles
+    // become lines at their spot instead.
+    const realCount = photos.filter((p) => !p.__tile).length;
+    if (photos.some((p) => p.__tile) && (realCount < 5 || layoutFamilyOf(layoutId) !== "anne")) {
+      const converted = [];
+      const kept = [];
+      photos.forEach((p) => {
+        if (p.__tile) converted.push({ ...p.__tile, after: kept.length });
+        else kept.push(p);
+      });
+      photos = kept;
+      lines = [...lines, ...converted];
+    }
+    const hasTiles = photos.some((p) => p.__tile);
     let { elements, paper } = layoutWithLines(
       (size) => SPREAD_LAYOUTS[layoutId].build(photos, size, ctx),
       spreadSize,
       ctx,
-      subheadings
+      lines,
+      photos.length
     );
-    if (tiles.length) elements = tilesToText(elements, ctx);
+    if (hasTiles) elements = tilesToText(elements, ctx);
     const captions = elements.flatMap((el) => captionOverlaysFor(el, ctx));
     return { layoutId, elements: [...elements, ...captions], paper: paper || "#ffffff" };
   };
@@ -386,36 +396,6 @@ export function planBook(story, { product: productId, strings } = {}) {
       layoutFamilyOf(stop.bookLayoutOverride) === packFamily
         ? { [stop.bookLayoutOverride]: 1, [FALLBACK_LAYOUT[packFamily]]: 0.01 }
         : layoutPack.templates;
-    const chunks = chunkIntoSpreads(pool, weights, spreadSize, nextVariant, stop.bookSpreadCounts || []);
-    const chunkOf = new Map(); // built photo spread -> its chunk (photos, variant)
-    // Each sub-heading sits on the photo spread nearest to its position.
-    const subsBySpread = new Map();
-    (stop.subheadings || [])
-      .filter((h) => String(h.title || "").trim())
-      .forEach((h) => {
-        const at = Math.max(0, Math.min(chunks.length - 1, Math.round((h.photoPosition ?? 0) * (chunks.length - 1))));
-        subsBySpread.set(at, [...(subsBySpread.get(at) || []), { title: h.title, subtitle: h.subtitle, style: h.style, placement: h.linePlacement }]);
-      });
-    const photoSpreads = chunks.map(
-      (s, idx) => {
-        const built = {
-        kind: "photos",
-        ...tag,
-        photoIndex: idx,
-        photoCount: s.photos.length,
-        pinned: s.pinned,
-        layoutPinned: s.layoutPinned,
-        ...build(s.layoutId, s.photos, s.variant, {
-          title: !showChapterSpread && idx === 0 ? stop.heading : null,
-          subheadings: subsBySpread.get(idx) || [],
-        }),
-        };
-        if (subsBySpread.has(idx)) built.hasSubheading = true;
-        chunkOf.set(built, s);
-        return built;
-      }
-    );
-
     const allCards = stop.infoCards || [];
     allCards.forEach((card, cardIndex) => {
       if (card.bookHidden)
@@ -426,91 +406,157 @@ export function planBook(story, { product: productId, strings } = {}) {
         });
     });
     const cards = allCards.filter((c) => !c.bookHidden);
+    const heroFor = (card) => heroForCard(card, stop) || feat || included[0] || null;
     const infoSpread = (card) => ({
       kind: "info",
       ...tag,
       toggle: { target: "info", stopId: stop.id, cardIndex: allCards.indexOf(card) },
-      ...infoCardSpread(spreadSize, baseCtx, { card, hero: heroForCard(card, stop) || feat || included[0] || null }),
+      ...infoCardSpread(spreadSize, baseCtx, { card, hero: heroFor(card) }),
       layoutId: "info-card",
     });
-    // The route map (a similar overview-up-front element) comes right after
-    // whichever spread carries the stop title; info cards are free-placed
-    // among the stop's own photo spreads instead - see below.
-    // Without a chapter page the first photo spread leads the stop (it carries
-    // the stop heading); a compact info card may be hosted there too, so a
-    // card placed "right after the heading" really opens the section.
-    const hostPool = [...photoSpreads];
-    const leadCount = stopSpreads.length ? 0 : Math.min(1, photoSpreads.length);
-    // A card's own spread lands after `photoPosition` (0-1) of the way
-    // through the stop's photo spreads - free placement instead of the old
-    // fixed top/middle/end three-way choice, so a card can be pushed to
-    // roughly "the first third" of a long section, say. A card saved before
-    // this shipped has no photoPosition at all; its old `placement` maps to
-    // the exact same spot free placement replaced it at (top -> 0,
-    // middle -> the old halfway split, end -> the very end), so nothing
-    // already in a book silently jumps to a new position.
-    const cardFraction = (card) =>
-      typeof card.photoPosition === "number"
-        ? card.photoPosition
-        : card.placement === "end"
+
+    // --- Placeholders: info cards and sub-headings sit at an exact spot in the
+    // stop's photo sequence ("after photo X", set by dragging in the editor).
+    // Items saved before that existed only carry a 0-1 fraction; it maps to
+    // the same fraction of the photo sequence.
+    const legacyFraction = (item) =>
+      typeof item.photoPosition === "number"
+        ? item.photoPosition
+        : item.placement === "end"
           ? 1
-          : card.placement === "middle"
+          : item.placement === "middle"
             ? 0.5
             : 0;
+    const positionOf = (item) => {
+      if (typeof item.afterPhotoId === "string") {
+        if (item.afterPhotoId === "") return 0;
+        // The anchor photo, else the nearest earlier photo of the stop that is
+        // part of this sequence (the anchor may be excluded or a skipped burst).
+        for (let k = stop.photos.findIndex((p) => p.id === item.afterPhotoId); k >= 0; k--) {
+          const at = pool.indexOf(stop.photos[k]);
+          if (at >= 0) return at + 1;
+        }
+        if (stop.photos.some((p) => p.id === item.afterPhotoId)) return 0;
+      }
+      return Math.round(legacyFraction(item) * pool.length);
+    };
+    const subs = (stop.subheadings || []).filter((h) => String(h.title || "").trim());
+    const items = [
+      ...subs.map((h) => ({ type: "sub", h, pos: positionOf(h) })),
+      ...cards.map((c) => ({ type: "card", c, pos: positionOf(c) })),
+    ]
+      .map((it, order) => ({ ...it, order }))
+      .sort((a, b) => a.pos - b.pos || a.order - b.order);
 
-    // Anne's compact info cards (bookSize "compact") share a spread with a
-    // page of the stop's own photos instead of taking a double page: the
-    // photo spread nearest to the card's position (that still fits on one
-    // page) is rebuilt as card page + photo page. No photo is dropped, the
-    // spread keeps its place, pacing pins and "remove from book" toggle.
-    // Under any other pack, or when no photo spread of the stop is free to
-    // host it, the card stays a full spread as before.
-    const hostedCards = new Set();
-    if (packFamily === "anne") {
-      const taken = new Set();
-      cards
-        .filter((c) => c.bookSize === "compact")
-        .forEach((card) => {
-          const target = cardFraction(card) * Math.max(0, hostPool.length - 1);
-          const host = hostPool
-            .map((sp, i) => ({ sp, i, chunk: chunkOf.get(sp) }))
-            .filter(({ sp, i, chunk }) => chunk && !sp.hasSubheading && !taken.has(i) && chunk.photos.length <= COMPACT_CARD_MAX_PHOTOS)
-            .sort((a, b) => Math.abs(a.i - target) - Math.abs(b.i - target))[0];
-          if (!host) return;
-          taken.add(host.i);
-          hostedCards.add(card);
-          const ctx = { ...baseCtx, variant: host.chunk.variant };
-          const { elements, paper } = infoCardHostSpread(spreadSize, ctx, {
-            card,
-            hero: heroForCard(card, stop) || feat || included[0] || null,
-            photos: host.chunk.photos,
-            side: host.i % 2 === 0 ? "left" : "right",
-            title: !showChapterSpread && host.i === 0 ? stop.heading : null,
-          });
-          hostPool[host.i] = {
-            ...host.sp,
-            layoutId: "info-card-compact",
-            layoutLabel: "Anne: info card + photos",
-            toggle: { target: "info", stopId: stop.id, cardIndex: allCards.indexOf(card) },
-            elements: [...elements, ...elements.flatMap((el) => captionOverlaysFor(el, ctx))],
-            paper,
-          };
+    const out = []; // this stop's photo / info-card spreads, in order
+    let seg = []; // photos (and tile placeholders) since the last break
+    let lines = []; // sub-heading lines waiting for their segment: { h, at }
+    let pinCursor = 0;
+    let titleOpen = !showChapterSpread; // the stop heading rides on the first photo spread
+    const pins = stop.bookSpreadCounts || [];
+
+    const flush = () => {
+      if (!seg.length) return;
+      const chunks = chunkIntoSpreads(seg, weights, spreadSize, nextVariant, pins.slice(pinCursor));
+      let start = 0;
+      chunks.forEach((c, idx) => {
+        const end = start + c.photos.length;
+        const last = idx === chunks.length - 1;
+        const mine = lines
+          .filter((l) => (l.at >= start && l.at < end) || (last && l.at >= end))
+          .map((l) => ({ ...l.h, after: Math.min(c.photos.length, Math.max(0, l.at - start)) }));
+        out.push({
+          kind: "photos",
+          ...tag,
+          photoIndex: pinCursor + idx,
+          photoCount: c.photos.filter((p) => !p.__tile).length,
+          pinned: c.pinned,
+          layoutPinned: c.layoutPinned,
+          ...build(c.layoutId, c.photos, c.variant, { title: titleOpen ? stop.heading : null, lines: mine }),
         });
-    }
+        titleOpen = false;
+        start = end;
+      });
+      pinCursor += chunks.length;
+      seg = [];
+      lines = [];
+    };
 
-    const lead = stopSpreads.length ? stopSpreads : hostPool.slice(0, leadCount);
-    const photosAfterLead = stopSpreads.length ? hostPool : hostPool.slice(leadCount);
-    const positioned = cards
-      .filter((card) => !hostedCards.has(card))
-      .map((card) => {
-        const frac = cardFraction(card);
-        const index = Math.max(0, Math.min(photosAfterLead.length, Math.round(frac * photosAfterLead.length)));
-        return { card, index };
-      })
-      .sort((a, b) => a.index - b.index);
-    const combined = [...photosAfterLead];
-    positioned.forEach(({ card, index }, i) => combined.splice(index + i, 0, infoSpread(card)));
-    spreads.push(...lead, ...routeSpreads, ...combined);
+    // Photos a compact card shares its spread with: up to a page worth, never
+    // across another placeholder.
+    const PAGE_WINDOW = 5;
+    const hostCompact = (card, i, nextPos) => {
+      const after = pool.slice(i, Math.min(i + PAGE_WINDOW, nextPos, pool.length));
+      let photos;
+      let side;
+      let consumed = 0;
+      if (after.length >= 2) {
+        photos = after;
+        side = "left";
+        consumed = after.length;
+      } else {
+        // At the end of a run: the page of photos just before the card.
+        const tail = [];
+        for (let k = seg.length - 1; k >= 0 && tail.length < PAGE_WINDOW && !seg[k].__tile; k--) tail.unshift(seg[k]);
+        if (tail.length < 2) return null;
+        seg = seg.slice(0, seg.length - tail.length);
+        photos = tail;
+        side = "right";
+      }
+      const hostTitle = titleOpen && !seg.length && !out.length ? stop.heading : null;
+      flush();
+      const ctx = { ...baseCtx, variant: nextVariant() };
+      const { elements, paper } = infoCardHostSpread(spreadSize, ctx, {
+        card,
+        hero: heroFor(card),
+        photos,
+        side,
+        title: hostTitle,
+      });
+      if (hostTitle) titleOpen = false;
+      out.push({
+        kind: "info",
+        ...tag,
+        layoutId: "info-card-compact",
+        layoutLabel: "Anne: info card + photos",
+        toggle: { target: "info", stopId: stop.id, cardIndex: allCards.indexOf(card) },
+        elements: [...elements, ...elements.flatMap((el) => captionOverlaysFor(el, ctx))],
+        paper,
+      });
+      return consumed;
+    };
+
+    let i = 0;
+    let qi = 0;
+    for (;;) {
+      while (qi < items.length && items[qi].pos <= i) {
+        const it = items[qi++];
+        if (it.type === "sub") {
+          if (it.h.style === "tile" && packFamily === "anne") seg.push(tilePlaceholder({ title: it.h.title, subtitle: it.h.subtitle }));
+          else lines.push({ h: { title: it.h.title, subtitle: it.h.subtitle }, at: seg.length });
+        } else if (packFamily === "anne" && it.c.bookSize === "compact") {
+          const nextPos = qi < items.length ? items[qi].pos : pool.length;
+          const consumed = hostCompact(it.c, i, nextPos);
+          if (consumed === null) {
+            flush();
+            out.push(infoSpread(it.c));
+          } else i += consumed;
+        } else {
+          flush();
+          out.push(infoSpread(it.c));
+        }
+      }
+      if (i >= pool.length) break;
+      seg.push(pool[i]);
+      i++;
+    }
+    flush();
+
+    // The route map comes right after the first spread (the one carrying the
+    // stop title, or the chapter page).
+    const lead = stopSpreads.length ? stopSpreads : out.slice(0, 1);
+    const rest = stopSpreads.length ? out : out.slice(1);
+    spreads.push(...lead, ...routeSpreads, ...rest);
   });
 
   if (story.outro && story.bookHideOutro) hiddenItems.push({ label: "Outro", toggle: { target: "outro" } });

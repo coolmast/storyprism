@@ -132,6 +132,11 @@ db.exec(`
     photo_position REAL NOT NULL DEFAULT 0
   );
 `);
+// Exact position of an info card / sub-heading: the id of the stop photo it
+// follows ('' = before the first photo). NULL = saved before this existed
+// (position then comes from photo_position / placement).
+ensureColumn("stop_info_cards", "after_photo_id", "TEXT");
+ensureColumn("stop_subheadings", "after_photo_id", "TEXT");
 ensureColumn("stop_subheadings", "line_placement", "TEXT NOT NULL DEFAULT 'top'");
 ensureColumn("stop_subheadings", "style", "TEXT NOT NULL DEFAULT 'line'");
 ensureColumn("stop_info_cards", "book_hidden", "INTEGER NOT NULL DEFAULT 0");
