@@ -741,8 +741,8 @@ docker compose up --build
   (Actions tab -> "Docker image" -> Run workflow). It lints, builds the web UI
   and builds the image for `linux/amd64`. Tick **push** to publish it to
   `ghcr.io/<owner>/<repo>` (tags: the commit sha, plus the optional extra tag
-  you type in). A package published for the first time is private; set its
-  visibility / grant the cluster pull access in the package settings on GitHub.
+  you type in). The package is linked to this (public) repository, so it is
+  public too and can be pulled without credentials.
 
 ### Exposing the dev server through a reverse proxy
 
