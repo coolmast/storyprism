@@ -132,6 +132,7 @@ db.exec(`
     photo_position REAL NOT NULL DEFAULT 0
   );
 `);
+ensureColumn("stop_subheadings", "style", "TEXT NOT NULL DEFAULT 'line'");
 ensureColumn("stop_info_cards", "book_hidden", "INTEGER NOT NULL DEFAULT 0");
 // "full" = the info card is a whole double page; "compact" = one page (photo +
 // short text) next to a page of the stop's photos - Anne's style only.

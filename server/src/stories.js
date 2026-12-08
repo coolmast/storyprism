@@ -595,6 +595,7 @@ export function getStory(id) {
           id: h.id,
           title: h.title,
           subtitle: h.subtitle,
+          style: h.style === "tile" ? "tile" : "line",
           photoPosition: h.photo_position,
         })),
         infoCards: infoCardStmt.all(s.id).map((c) => ({
@@ -674,8 +675,8 @@ const insertEmbedStmt = db.prepare(`
 const deleteInfoCardsStmt = db.prepare("DELETE FROM stop_info_cards WHERE stop_id = @stopId");
 const deleteSubheadingsStmt = db.prepare("DELETE FROM stop_subheadings WHERE stop_id = @stopId");
 const insertSubheadingStmt = db.prepare(`
-  INSERT INTO stop_subheadings (id, stop_id, title, subtitle, position, photo_position)
-  VALUES (@id, @stopId, @title, @subtitle, @position, @photoPosition)
+  INSERT INTO stop_subheadings (id, stop_id, title, subtitle, position, photo_position, style)
+  VALUES (@id, @stopId, @title, @subtitle, @position, @photoPosition, @style)
 `);
 const insertInfoCardStmt = db.prepare(`
   INSERT INTO stop_info_cards (id, stop_id, place_name, subtitle, summary, facts, position, placement, photo_position, hero_photo_hash, website_url, book_hidden, book_size)
@@ -806,6 +807,7 @@ export function updateStory(id, data) {
           stopId: stop.id,
           title: String(h.title).trim(),
           subtitle: String(h.subtitle || "").trim(),
+          style: h.style === "tile" ? "tile" : "line",
           position: index,
           photoPosition:
             typeof h.photoPosition === "number" && Number.isFinite(h.photoPosition)

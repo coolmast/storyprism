@@ -7,6 +7,8 @@ import {
   infoCardHostSpread,
   subheadingBandHeight,
   subheadingElements,
+  tilePlaceholder,
+  tilesToText,
   COMPACT_CARD_MAX_PHOTOS,
   routeMapSpread,
   coverSpread,
@@ -251,8 +253,15 @@ export function planBook(story, { product: productId, strings } = {}) {
   const spreads = [];
   let burstSkips = 0;
   const build = (layoutId, photos, v, extra = {}) => {
-    const { subheadings = [], ...rest } = extra;
+    const { subheadings: allSubs = [], ...rest } = extra;
     const ctx = { ...baseCtx, variant: v, ...rest };
+    // "Tile" sub-headings become a square cell of the Anne photo grid; any
+    // other template (or style) keeps them as a line above the photos - as
+    // does a spread with fewer than 5 photos, where a square cell would be
+    // huge next to them.
+    const tiles = layoutFamilyOf(layoutId) === "anne" && photos.length >= 5 ? allSubs.filter((h) => h.style === "tile") : [];
+    const subheadings = allSubs.filter((h) => !tiles.includes(h));
+    if (tiles.length) photos = [...tiles.map(tilePlaceholder), ...photos];
     // Sub-headings take a strip off the top; the template is built into the
     // remaining height and shifted down below it.
     const band = subheadings.length ? subheadingBandHeight(spreadSize, ctx, subheadings) : 0;
@@ -264,6 +273,7 @@ export function planBook(story, { product: productId, strings } = {}) {
         ...subheadingElements(spreadSize, ctx, subheadings),
       ];
     }
+    if (tiles.length) elements = tilesToText(elements, ctx);
     const captions = elements.flatMap((el) => captionOverlaysFor(el, ctx));
     return { layoutId, elements: [...elements, ...captions], paper: paper || "#ffffff" };
   };
@@ -389,7 +399,7 @@ export function planBook(story, { product: productId, strings } = {}) {
       .filter((h) => String(h.title || "").trim())
       .forEach((h) => {
         const at = Math.max(0, Math.min(chunks.length - 1, Math.round((h.photoPosition ?? 0) * (chunks.length - 1))));
-        subsBySpread.set(at, [...(subsBySpread.get(at) || []), { title: h.title, subtitle: h.subtitle }]);
+        subsBySpread.set(at, [...(subsBySpread.get(at) || []), { title: h.title, subtitle: h.subtitle, style: h.style }]);
       });
     const photoSpreads = chunks.map(
       (s, idx) => {
