@@ -4,6 +4,8 @@ import {
   listAlbums,
   getAlbumPhotos,
   getPhotosByDateRange,
+  getPhotosInScope,
+  getAlbum,
   getPhotosByLabel,
   getPhotosBySubject,
   getPhotosByQuery,
@@ -331,8 +333,11 @@ function groupLeftoverByMonth(photos) {
   });
 }
 
-export async function planThemeStops({ from, to, themes }) {
-  const rangePhotos = await getPhotosByDateRange(from, to);
+// `scope` is the story's own source_config: { from, to } for a date-ranged
+// yearbook, { albumUid } for an album-based one - either way plus `themes`.
+export async function planThemeStops(scope) {
+  const { themes } = scope;
+  const rangePhotos = await getPhotosInScope(scope);
   const claimed = new Set();
   const themeStops = [];
 
@@ -345,7 +350,7 @@ export async function planThemeStops({ from, to, themes }) {
   const realThemes = themes.filter((t) => t.type !== "leftover");
   const wantsLeftover = themes.some((t) => t.type === "leftover");
 
-  const typeOrder = { trip: 0, content: 1, person: 2, query: 3 };
+  const typeOrder = { trip: 0, place: 1, content: 2, person: 3, query: 4 };
   const orderedThemes = [...realThemes].sort((a, b) => (typeOrder[a.type] ?? 9) - (typeOrder[b.type] ?? 9));
 
   for (const theme of orderedThemes) {
@@ -358,11 +363,13 @@ export async function planThemeStops({ from, to, themes }) {
         return t >= fromMs && t <= toMs;
       });
     } else if (theme.type === "content") {
-      photos = await getPhotosByLabel(theme.slug, from, to);
+      photos = await getPhotosByLabel(theme.slug, scope);
     } else if (theme.type === "person") {
-      photos = await getPhotosBySubject(theme.subjectUid, from, to);
+      photos = await getPhotosBySubject(theme.subjectUid, scope);
+    } else if (theme.type === "place") {
+      photos = rangePhotos.filter((p) => p.placeCity === theme.city);
     } else if (theme.type === "query") {
-      photos = await getPhotosByQuery(theme.query, from, to);
+      photos = await getPhotosByQuery(theme.query, scope);
     } else {
       continue;
     }
@@ -433,6 +440,33 @@ export async function createStoryFromThemePlan({ from, to, title, contentLanguag
     contentLanguage,
     sourceType: "theme_plan",
     sourceConfig: JSON.stringify({ from, to, themes: [] }),
+    now,
+  });
+
+  return getStory(storyId);
+}
+
+// "Nach Album" yearbook: same empty-start, add-sections-one-at-a-time flow as
+// createStoryFromThemePlan above, but the pool of photos is one PhotoPrism
+// album instead of a date range - so sections (a city, a label, a person, a
+// trip, a hand-typed search) are carved out of that album's current
+// contents, and "check for new photos" re-reads the album.
+export async function createStoryFromAlbumPlan({ albumUid, title, contentLanguage = DEFAULT_LANGUAGE }) {
+  if (!albumUid) throw new Error("albumUid is required");
+  const album = await getAlbum(albumUid);
+  const storyId = randomUUID();
+  const now = new Date().toISOString();
+  const storyTitle = (title || "").trim() || album.title;
+
+  insertStory.run({
+    id: storyId,
+    albumUid,
+    albumTitle: album.title,
+    title: storyTitle,
+    theme: DEFAULT_THEME,
+    contentLanguage,
+    sourceType: "album_plan",
+    sourceConfig: JSON.stringify({ albumUid, albumTitle: album.title, themes: [] }),
     now,
   });
 

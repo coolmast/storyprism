@@ -224,10 +224,15 @@ function loadExistingStopState(storyId) {
 // one theme longer than what's currently stored. Idempotent on theme.id: an
 // "Add remaining" click after an earlier one, or a double-submit, just
 // re-reconciles the same list instead of appending a duplicate.
+// Both yearbook flavors share all the section machinery - only where the
+// photo pool comes from differs (a date range vs. one album), which
+// planThemeStops reads straight off the story's source_config.
+const isThemePlan = (type) => type === "theme_plan" || type === "album_plan";
+
 export async function addThemeToStory(storyId, theme) {
   const raw = db.prepare("SELECT * FROM stories WHERE id = ?").get(storyId);
   if (!raw) throw new Error("Story not found");
-  if (raw.source_type !== "theme_plan") throw new Error("This story isn't a yearbook, so it can't have theme sections added.");
+  if (!isThemePlan(raw.source_type)) throw new Error("This story isn't a yearbook, so it can't have theme sections added.");
   const config = JSON.parse(raw.source_config || "{}");
 
   // A hand-typed search that matches nothing is rejected up front instead
@@ -235,7 +240,7 @@ export async function addThemeToStory(storyId, theme) {
   // silently (no photos -> no stop) and then re-run, still empty, on every
   // later "check for new photos".
   if (theme.type === "query" && !config.themes.some((t) => t.id === theme.id)) {
-    const hits = await getPhotosByQuery(theme.query, config.from, config.to);
+    const hits = await getPhotosByQuery(theme.query, config);
     if (hits.length === 0) {
       throw new Error(
         `No photos match "${theme.query}"` +
@@ -273,7 +278,7 @@ export async function checkStoryUpdates(storyId) {
   let newStopCount = 0;
   const touchedStopIds = new Set();
 
-  if (raw.source_type === "theme_plan") {
+  if (isThemePlan(raw.source_type)) {
     const result = await reconcileThemePlan(storyId, config, existingStops, existingRows);
     newPhotoCount = result.newPhotoCount;
     updatedStopCount = result.updatedStopCount;

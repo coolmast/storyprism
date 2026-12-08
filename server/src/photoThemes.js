@@ -58,7 +58,7 @@ async function mapWithConcurrency(items, limit, fn) {
   return results;
 }
 
-export async function findContentThemeCandidates(from, to) {
+export async function findContentThemeCandidates(scope) {
   const labels = await listLabels();
   const candidates = labels.filter(
     (l) => l.photoCount >= MIN_GLOBAL_LABEL_COUNT && !CONTENT_LABEL_BLOCKLIST.has(l.slug)
@@ -66,13 +66,13 @@ export async function findContentThemeCandidates(from, to) {
   // Pass 1 (cheap, every candidate): does it clear the minimum at all?
   const passed = await mapWithConcurrency(candidates, PROBE_CONCURRENCY, async (l) => ({
     ...l,
-    aboveMin: (await countPhotosByLabel(l.slug, from, to, MIN_CANDIDATE_PHOTOS)) >= MIN_CANDIDATE_PHOTOS,
+    aboveMin: (await countPhotosByLabel(l.slug, scope, MIN_CANDIDATE_PHOTOS)) >= MIN_CANDIDATE_PHOTOS,
   }));
   const survivors = passed.filter((l) => l.aboveMin);
   // Pass 2 (only the survivors): a real number worth showing/ranking by.
   const ranked = await mapWithConcurrency(survivors, PROBE_CONCURRENCY, async (l) => ({
     ...l,
-    scopedCount: await countPhotosByLabel(l.slug, from, to, DISPLAY_SAMPLE_SIZE),
+    scopedCount: await countPhotosByLabel(l.slug, scope, DISPLAY_SAMPLE_SIZE),
   }));
   return ranked
     .sort((a, b) => b.scopedCount - a.scopedCount)
@@ -86,17 +86,17 @@ export async function findContentThemeCandidates(from, to) {
     }));
 }
 
-export async function findPersonThemeCandidates(from, to) {
+export async function findPersonThemeCandidates(scope) {
   const subjects = await listPersonSubjects();
   const candidates = subjects.filter((s) => s.photoCount >= MIN_GLOBAL_LABEL_COUNT);
   const passed = await mapWithConcurrency(candidates, PROBE_CONCURRENCY, async (s) => ({
     ...s,
-    aboveMin: (await countPhotosBySubject(s.uid, from, to, MIN_CANDIDATE_PHOTOS)) >= MIN_CANDIDATE_PHOTOS,
+    aboveMin: (await countPhotosBySubject(s.uid, scope, MIN_CANDIDATE_PHOTOS)) >= MIN_CANDIDATE_PHOTOS,
   }));
   const survivors = passed.filter((s) => s.aboveMin);
   const ranked = await mapWithConcurrency(survivors, PROBE_CONCURRENCY, async (s) => ({
     ...s,
-    scopedCount: await countPhotosBySubject(s.uid, from, to, DISPLAY_SAMPLE_SIZE),
+    scopedCount: await countPhotosBySubject(s.uid, scope, DISPLAY_SAMPLE_SIZE),
   }));
   return ranked
     .sort((a, b) => b.scopedCount - a.scopedCount)
@@ -211,5 +211,29 @@ export function detectTripClusters(photos) {
       from: c.photos[0].takenAt.slice(0, 10),
       to: c.photos[c.photos.length - 1].takenAt.slice(0, 10),
       photoCount: c.photos.length,
+    }));
+}
+
+// Cities (PhotoPrism's own reverse-geocoded place data) found in an
+// already-fetched photo list - for "Nach Album" stories, where "all photos
+// from Prenzlau" is the natural way to carve up a year's album. Counted
+// from the list itself (no extra PhotoPrism calls), and only suggested
+// when a city clears the same minimum as every other candidate type.
+export function findPlaceThemeCandidates(photos) {
+  const counts = new Map();
+  for (const p of photos) {
+    if (!p.placeCity) continue;
+    counts.set(p.placeCity, (counts.get(p.placeCity) || 0) + 1);
+  }
+  return [...counts.entries()]
+    .filter(([, n]) => n >= MIN_CANDIDATE_PHOTOS)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, MAX_CANDIDATES_PER_TYPE * 2)
+    .map(([city, n]) => ({
+      id: `place-${city.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+      type: "place",
+      city,
+      title: city,
+      photoCount: n,
     }));
 }

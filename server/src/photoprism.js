@@ -91,6 +91,26 @@ function inclusiveBefore(to) {
   return beforeDate.toISOString().slice(0, 10);
 }
 
+// What a "yearbook"-style story draws its photos from: either a date range
+// ({ from, to } - "Nach Themen") or one PhotoPrism album ({ albumUid } -
+// "Nach Album"). Every themed lookup below takes one of these instead of
+// bare from/to, so a section's label/person/search is narrowed the same way
+// regardless of how the story's pool of photos was defined.
+function scopeParams(scope) {
+  if (scope.albumUid) return `album=${encodeURIComponent(scope.albumUid)}`;
+  return `after=${scope.from}&before=${inclusiveBefore(scope.to)}`;
+}
+
+export async function getPhotosInScope(scope) {
+  const photos = await fetchAllPages(`/api/v1/photos?${scopeParams(scope)}&order=oldest&merged=true`);
+  return photos.map(mapPhoto);
+}
+
+export async function getAlbum(uid) {
+  const a = await ppFetch(`/api/v1/albums/${encodeURIComponent(uid)}`);
+  return mapAlbum(a, a.Type === "moment" ? "moment" : "album");
+}
+
 // A single request's `count` is a hard ceiling PhotoPrism silently
 // truncates to - a busy year can easily have more photos than that,  and
 // what comes back is just however many happen to sort first ("oldest"
@@ -246,28 +266,24 @@ export async function listPersonSubjects({ count = 300 } = {}) {
 // candidate clear N photos", request `count=N` itself: a scoped total of N
 // or more comes back as exactly N (the ceiling this call asked for), and
 // anything less comes back as its real, true value.
-export async function countPhotosByLabel(slug, from, to, sampleSize) {
-  return ppFetchCount(
-    `/api/v1/photos?label=${slug}&after=${from}&before=${inclusiveBefore(to)}&count=${sampleSize}`
-  );
+export async function countPhotosByLabel(slug, scope, sampleSize) {
+  return ppFetchCount(`/api/v1/photos?label=${slug}&${scopeParams(scope)}&count=${sampleSize}`);
 }
 
-export async function countPhotosBySubject(uid, from, to, sampleSize) {
-  return ppFetchCount(
-    `/api/v1/photos?subject=${uid}&after=${from}&before=${inclusiveBefore(to)}&count=${sampleSize}`
-  );
+export async function countPhotosBySubject(uid, scope, sampleSize) {
+  return ppFetchCount(`/api/v1/photos?subject=${uid}&${scopeParams(scope)}&count=${sampleSize}`);
 }
 
-export async function getPhotosByLabel(slug, from, to) {
+export async function getPhotosByLabel(slug, scope) {
   const photos = await fetchAllPages(
-    `/api/v1/photos?label=${slug}&after=${from}&before=${inclusiveBefore(to)}&order=oldest&merged=true`
+    `/api/v1/photos?label=${slug}&${scopeParams(scope)}&order=oldest&merged=true`
   );
   return photos.map(mapPhoto);
 }
 
-export async function getPhotosBySubject(uid, from, to) {
+export async function getPhotosBySubject(uid, scope) {
   const photos = await fetchAllPages(
-    `/api/v1/photos?subject=${uid}&after=${from}&before=${inclusiveBefore(to)}&order=oldest&merged=true`
+    `/api/v1/photos?subject=${uid}&${scopeParams(scope)}&order=oldest&merged=true`
   );
   return photos.map(mapPhoto);
 }
@@ -290,8 +306,14 @@ export function queryNamesAlbum(query) {
   return /(^|[\s(,|])-?album:/i.test(query);
 }
 
-export async function getPhotosByQuery(query, from, to) {
-  const range = queryNamesAlbum(query) ? "" : `&after=${from}&before=${inclusiveBefore(to)}`;
+export async function getPhotosByQuery(query, scope) {
+  // In an album-scoped story the album *is* the scope, so it always applies;
+  // in a date-ranged one, a query that names its own album escapes the range.
+  const range = scope.albumUid
+    ? `&${scopeParams(scope)}`
+    : queryNamesAlbum(query)
+      ? ""
+      : `&${scopeParams(scope)}`;
   const photos = await fetchAllPages(
     `/api/v1/photos?q=${encodeURIComponent(query)}${range}&order=oldest&merged=true`
   );
