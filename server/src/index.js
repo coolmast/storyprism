@@ -27,7 +27,7 @@ import {
   deleteStory,
   getMatchingPhotosForPlace,
 } from "./stories.js";
-import { checkStoryUpdates, addThemeToStory } from "./storyUpdate.js";
+import { checkStoryUpdates, addThemeToStory, previewThemeForStory } from "./storyUpdate.js";
 import { LANGUAGES, NATIVE_LANGUAGE_NAMES, languageName } from "./i18n.js";
 import { getProvider } from "./ai/index.js";
 import { renderStoryHtml } from "./render.js";
@@ -363,6 +363,15 @@ app.post("/api/stories/:id/check-updates", async (req, res) => {
 // or a hand-typed { type: "query", query, title } free-text search, or the
 // { type: "leftover" } marker for "add whatever nothing else has claimed" -
 // planThemeStops (stories.js) is what actually understands each shape.
+app.post("/api/stories/:id/theme-preview", async (req, res) => {
+  try {
+    res.json(await previewThemeForStory(req.params.id, req.body.theme));
+  } catch (err) {
+    console.error(err);
+    res.status(400).json({ error: err.message });
+  }
+});
+
 app.post("/api/stories/:id/theme-sections", async (req, res) => {
   try {
     const { theme } = req.body;

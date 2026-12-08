@@ -2361,3 +2361,94 @@ textarea {
 .pdf-live-controls input:checked + .ui-toggle-track {
   background: var(--preview-ok);
 }
+
+/* Inline "add section" card in the editor (yearbook stories). */
+.add-section-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 0.2rem 1rem;
+  margin: 0.5rem 0 1rem;
+}
+
+.add-section-card > summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.7rem 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.add-section-card > summary::-webkit-details-marker {
+  display: none;
+}
+
+.add-section-title {
+  font-weight: 600;
+  color: var(--terracotta);
+}
+
+.add-section-sub {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.add-section-card.is-empty {
+  border-style: dashed;
+  border-color: var(--terracotta);
+  padding: 0.6rem 1.2rem;
+}
+
+.add-section-card.is-empty .add-section-title {
+  font-size: 1.15rem;
+}
+
+.add-section-card[open] > summary {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 0.8rem;
+}
+
+.theme-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.8rem;
+  margin: 0.2rem 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg, transparent);
+}
+
+.theme-preview-summary {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.theme-preview-thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 4px;
+  max-width: 560px;
+}
+
+.theme-preview-thumbs img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--line);
+}
+
+.theme-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.theme-section-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}

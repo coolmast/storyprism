@@ -173,3 +173,12 @@ export const startBookExport = (id, story) =>
     body: JSON.stringify({ story }),
   }).then(json);
 export const fetchBookExport = (jobId) => fetch(`/api/book-exports/${jobId}`).then(json);
+
+// What adding `theme` to the story would match - count, span, thumbnails -
+// without changing anything (POST /stories/:id/theme-preview).
+export const previewThemeSection = (id, theme) =>
+  fetch(`/api/stories/${id}/theme-preview`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ theme }),
+  }).then(json);

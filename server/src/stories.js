@@ -280,9 +280,9 @@ export async function createStoryFromDateRange(from, to, title, contentLanguage 
 // show up in whichever chronological stop they naturally belong to
 // instead of vanishing - same "nothing is silently dropped" guarantee,
 // just not all under this one heading.
-const MAX_THEME_STOP_PHOTOS = 120;
+export const MAX_THEME_STOP_PHOTOS = 120;
 
-function sampleEvenly(photos, max) {
+export function sampleEvenly(photos, max) {
   if (photos.length <= max) return photos;
   const step = photos.length / max;
   const sampled = [];
@@ -333,6 +333,28 @@ function groupLeftoverByMonth(photos) {
   });
 }
 
+// Which photos one theme section matches within the story's pool (`scope`),
+// before the per-section cap/sorting. `rangePhotos` is the whole pool
+// (getPhotosInScope) - trips and places are slices of it, the rest ask
+// PhotoPrism directly. Returns null for a theme type it doesn't know.
+// Shared by planThemeStops (what the book contains) and the add-section
+// preview (what a section *would* add), so the two can never disagree.
+export async function photosForTheme(theme, scope, rangePhotos) {
+  if (theme.type === "trip") {
+    const fromMs = new Date(`${theme.from}T00:00:00Z`).getTime();
+    const toMs = new Date(`${theme.to}T23:59:59.999Z`).getTime();
+    return rangePhotos.filter((p) => {
+      const t = new Date(p.takenAt).getTime();
+      return t >= fromMs && t <= toMs;
+    });
+  }
+  if (theme.type === "content") return getPhotosByLabel(theme.slug, scope);
+  if (theme.type === "person") return getPhotosBySubject(theme.subjectUid, scope);
+  if (theme.type === "place") return rangePhotos.filter((p) => p.placeCity === theme.city);
+  if (theme.type === "query") return getPhotosByQuery(theme.query, scope);
+  return null;
+}
+
 // `scope` is the story's own source_config: { from, to } for a date-ranged
 // yearbook, { albumUid } for an album-based one - either way plus `themes`.
 export async function planThemeStops(scope) {
@@ -354,26 +376,8 @@ export async function planThemeStops(scope) {
   const orderedThemes = [...realThemes].sort((a, b) => (typeOrder[a.type] ?? 9) - (typeOrder[b.type] ?? 9));
 
   for (const theme of orderedThemes) {
-    let photos;
-    if (theme.type === "trip") {
-      const fromMs = new Date(`${theme.from}T00:00:00Z`).getTime();
-      const toMs = new Date(`${theme.to}T23:59:59.999Z`).getTime();
-      photos = rangePhotos.filter((p) => {
-        const t = new Date(p.takenAt).getTime();
-        return t >= fromMs && t <= toMs;
-      });
-    } else if (theme.type === "content") {
-      photos = await getPhotosByLabel(theme.slug, scope);
-    } else if (theme.type === "person") {
-      photos = await getPhotosBySubject(theme.subjectUid, scope);
-    } else if (theme.type === "place") {
-      photos = rangePhotos.filter((p) => p.placeCity === theme.city);
-    } else if (theme.type === "query") {
-      photos = await getPhotosByQuery(theme.query, scope);
-    } else {
-      continue;
-    }
-    if (photos.length === 0) continue;
+    let photos = await photosForTheme(theme, scope, rangePhotos);
+    if (!photos || photos.length === 0) continue;
 
     photos = [...photos].sort((a, b) => new Date(a.takenAt) - new Date(b.takenAt));
     photos = sampleEvenly(photos, MAX_THEME_STOP_PHOTOS);

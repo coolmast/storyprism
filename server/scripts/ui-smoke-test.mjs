@@ -138,11 +138,15 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
   const themeStoryId = new URL(page.url()).pathname.split("/").pop();
   check(`[${tag}] a freshly created yearbook story starts with no sections`, (await page.locator(".stop-editor").count()) === 0);
 
-  // --- Add Section panel: one click on a suggested theme chip, one
-  // hand-typed date sub-range, and "add remaining photos" - each reconciled
-  // into the story immediately (writes straight to the database, no
-  // separate "create" step to confirm first).
-  await page.locator(".settings-btn").click();
+  // --- Add Section panel (inline in the editor, open by itself while the
+  // book is empty): a suggested theme chip, one hand-typed date sub-range,
+  // and "add remaining photos". A chip/range/search first shows a preview
+  // of what it would add; only its "Zum Buch hinzufügen" button reconciles
+  // it into the story (writes straight to the database).
+  check(
+    `[${tag}] an empty yearbook shows the add-section card open, as the main call to action`,
+    (await page.locator(".add-section-card.is-empty[open]").count()) === 1
+  );
   await page.locator(".theme-section-panel").waitFor({ state: "visible", timeout: 5000 });
   // Discovery is network-bound (probes dozens of label/subject candidates
   // against PhotoPrism) - poll for the chips instead of a fixed sleep,
@@ -160,6 +164,12 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
       return textNode ? textNode.textContent.trim() : null;
     });
     await themeChips.nth(0).click();
+    await page.locator(".theme-preview-summary").waitFor({ state: "visible", timeout: 60000 });
+    check(
+      `[${tag}] clicking a theme chip previews it (count + thumbnails) without adding it yet`,
+      (await page.locator(".theme-preview-thumbs img").count()) > 0 && (await page.locator(".stop-editor").count()) === 0
+    );
+    await page.locator(".theme-preview .save-btn").click();
     let sawSection = false;
     let headingsNow = [];
     for (let i = 0; i < 20 && !sawSection; i++) {
@@ -168,7 +178,7 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
       if (!sawSection) await page.waitForTimeout(1000);
     }
     check(
-      `[${tag}] clicking a theme chip adds it as a section right away`,
+      `[${tag}] adding a previewed theme chip adds it as a section`,
       sawSection,
       sawSection ? firstChipTitle : `${firstChipTitle} - got [${headingsNow.join(", ")}]`
     );
@@ -180,7 +190,11 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
   await customDateInputs.nth(0).fill("2026-03-10");
   await customDateInputs.nth(1).fill("2026-03-13");
   await page.locator('.theme-custom-form:not(.theme-query-form) input[type="text"]').fill("Smoke test birthday");
-  await page.getByRole("button", { name: "Abschnitt hinzufügen", exact: true }).click();
+  const rangePreview = page.locator(
+    ".theme-candidate-group:has(.theme-custom-form:not(.theme-query-form)) .theme-preview"
+  );
+  await rangePreview.locator(".theme-preview-summary").waitFor({ state: "visible", timeout: 60000 });
+  await rangePreview.locator(".save-btn").click();
   let sawCustomSection = false;
   let headingsNow2 = [];
   for (let i = 0; i < 15 && !sawCustomSection; i++) {
@@ -194,6 +208,16 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
     sawCustomSection ? "" : `got [${headingsNow2.join(", ")}]`
   );
 
+  // A search PhotoPrism can't parse is reported in the preview (the user's
+  // typo, not a server error) and can't be added.
+  await page.locator(".theme-query-form input").first().fill("bogus:zzz");
+  await page.locator(".theme-preview .error").waitFor({ state: "visible", timeout: 30000 });
+  check(
+    `[${tag}] an unparseable custom search shows an error in the preview and can't be added`,
+    await page.locator(".theme-preview .save-btn").isDisabled()
+  );
+  await page.locator(".theme-query-form input").first().fill("");
+
   // "Add remaining photos" - the explicit catch-all for a cherry-picked
   // book, replacing the old always-on chronological tail.
   const stopCountBeforeLeftover = await page.locator(".stop-editor").count();
@@ -204,9 +228,6 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
     stopCountAfterLeftover = await page.locator(".stop-editor").count();
   }
   check(`[${tag}] "add remaining photos" appends the monthly catch-all sections`, stopCountAfterLeftover > stopCountBeforeLeftover);
-
-  await page.keyboard.press("Escape");
-  await page.waitForTimeout(200);
 
   // --- Cross-section photo drag: dragging a photo card into a *different*
   // stop's grid moves it there (the rare-EXIF-timestamp fix). Real regression
