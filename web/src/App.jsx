@@ -320,16 +320,17 @@ export default function App() {
               >
                 {t("sourceDateRange")}
               </button>
-              <button className={source === "themes" ? "active" : ""} onClick={() => setSource("themes")}>
-                {t("sourceThemes")}
-              </button>
               <button
                 className={source === "albumThemes" ? "active" : ""}
                 onClick={() => setSource("albumThemes")}
               >
                 {t("sourceAlbumThemes")}
               </button>
+              <button className={source === "themes" ? "active" : ""} onClick={() => setSource("themes")}>
+                {t("sourceThemes")}
+              </button>
             </div>
+            <p className="source-desc">{t(`source${source[0].toUpperCase()}${source.slice(1)}Desc`)}</p>
             {error && <p className="error">{error}</p>}
             {source === "album" && (
               <AlbumList albums={albums} selectedUids={selectedUids} onToggle={toggleAlbum} />

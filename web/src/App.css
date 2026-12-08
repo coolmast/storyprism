@@ -380,9 +380,17 @@
 }
 
 .source-toggle {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 0.4rem;
-  margin: 0.3rem 0 0.9rem;
+  margin: 0.3rem 0 0.5rem;
+}
+
+.source-desc {
+  margin: 0 0 0.9rem;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--muted);
 }
 
 .source-toggle button {
