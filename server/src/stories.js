@@ -593,6 +593,7 @@ export function getStory(id) {
         infoCards: infoCardStmt.all(s.id).map((c) => ({
           id: c.id,
           bookHidden: !!c.book_hidden,
+          bookSize: c.book_size === "compact" ? "compact" : "full",
           placeName: c.place_name,
           subtitle: c.subtitle,
           summary: c.summary,
@@ -665,8 +666,8 @@ const insertEmbedStmt = db.prepare(`
 `);
 const deleteInfoCardsStmt = db.prepare("DELETE FROM stop_info_cards WHERE stop_id = @stopId");
 const insertInfoCardStmt = db.prepare(`
-  INSERT INTO stop_info_cards (id, stop_id, place_name, subtitle, summary, facts, position, placement, photo_position, hero_photo_hash, website_url, book_hidden)
-  VALUES (@id, @stopId, @placeName, @subtitle, @summary, @facts, @position, @placement, @photoPosition, @heroPhotoHash, @websiteUrl, @bookHidden)
+  INSERT INTO stop_info_cards (id, stop_id, place_name, subtitle, summary, facts, position, placement, photo_position, hero_photo_hash, website_url, book_hidden, book_size)
+  VALUES (@id, @stopId, @placeName, @subtitle, @summary, @facts, @position, @placement, @photoPosition, @heroPhotoHash, @websiteUrl, @bookHidden, @bookSize)
 `);
 const touchStoryStmt = db.prepare("UPDATE stories SET updated_at = @now WHERE id = @id");
 
@@ -792,6 +793,7 @@ export function updateStory(id, data) {
           // the editor refer to it); only new cards get a fresh one.
           id: typeof card.id === "string" && /^[0-9a-f-]{36}$/i.test(card.id) ? card.id : randomUUID(),
           bookHidden: card.bookHidden ? 1 : 0,
+          bookSize: card.bookSize === "compact" ? "compact" : "full",
           stopId: stop.id,
           placeName: card.placeName || "",
           subtitle: card.subtitle || "",

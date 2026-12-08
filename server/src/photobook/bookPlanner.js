@@ -4,6 +4,8 @@ import {
   SPREAD_LAYOUTS,
   chapterSpread,
   infoCardSpread,
+  infoCardHostSpread,
+  COMPACT_CARD_MAX_PHOTOS,
   routeMapSpread,
   coverSpread,
   resolveFonts,
@@ -366,8 +368,11 @@ export function planBook(story, { product: productId, strings } = {}) {
       layoutFamilyOf(stop.bookLayoutOverride) === packFamily
         ? { [stop.bookLayoutOverride]: 1, [FALLBACK_LAYOUT[packFamily]]: 0.01 }
         : layoutPack.templates;
-    const photoSpreads = chunkIntoSpreads(pool, weights, spreadSize, nextVariant, stop.bookSpreadCounts || []).map(
-      (s, idx) => ({
+    const chunks = chunkIntoSpreads(pool, weights, spreadSize, nextVariant, stop.bookSpreadCounts || []);
+    const chunkOf = new Map(); // built photo spread -> its chunk (photos, variant)
+    const photoSpreads = chunks.map(
+      (s, idx) => {
+        const built = {
         kind: "photos",
         ...tag,
         photoIndex: idx,
@@ -375,7 +380,10 @@ export function planBook(story, { product: productId, strings } = {}) {
         pinned: s.pinned,
         layoutPinned: s.layoutPinned,
         ...build(s.layoutId, s.photos, s.variant, { title: !showChapterSpread && idx === 0 ? stop.heading : null }),
-      })
+        };
+        chunkOf.set(built, s);
+        return built;
+      }
     );
 
     const allCards = stop.infoCards || [];
@@ -399,7 +407,7 @@ export function planBook(story, { product: productId, strings } = {}) {
     // whichever spread carries the stop title; info cards are free-placed
     // among the stop's own photo spreads instead - see below.
     const lead = stopSpreads.length ? stopSpreads : photoSpreads.slice(0, 1);
-    const photosAfterLead = stopSpreads.length ? photoSpreads : photoSpreads.slice(1);
+    const photosAfterLead = [...(stopSpreads.length ? photoSpreads : photoSpreads.slice(1))];
     // A card's own spread lands after `photoPosition` (0-1) of the way
     // through the stop's photo spreads - free placement instead of the old
     // fixed top/middle/end three-way choice, so a card can be pushed to
@@ -408,16 +416,58 @@ export function planBook(story, { product: productId, strings } = {}) {
     // the exact same spot free placement replaced it at (top -> 0,
     // middle -> the old halfway split, end -> the very end), so nothing
     // already in a book silently jumps to a new position.
+    const cardFraction = (card) =>
+      typeof card.photoPosition === "number"
+        ? card.photoPosition
+        : card.placement === "end"
+          ? 1
+          : card.placement === "middle"
+            ? 0.5
+            : 0;
+
+    // Anne's compact info cards (bookSize "compact") share a spread with a
+    // page of the stop's own photos instead of taking a double page: the
+    // photo spread nearest to the card's position (that still fits on one
+    // page) is rebuilt as card page + photo page. No photo is dropped, the
+    // spread keeps its place, pacing pins and "remove from book" toggle.
+    // Under any other pack, or when no photo spread of the stop is free to
+    // host it, the card stays a full spread as before.
+    const hostedCards = new Set();
+    if (packFamily === "anne") {
+      const taken = new Set();
+      cards
+        .filter((c) => c.bookSize === "compact")
+        .forEach((card) => {
+          const target = cardFraction(card) * Math.max(0, photosAfterLead.length - 1);
+          const host = photosAfterLead
+            .map((sp, i) => ({ sp, i, chunk: chunkOf.get(sp) }))
+            .filter(({ i, chunk }) => chunk && !taken.has(i) && chunk.photos.length <= COMPACT_CARD_MAX_PHOTOS)
+            .sort((a, b) => Math.abs(a.i - target) - Math.abs(b.i - target))[0];
+          if (!host) return;
+          taken.add(host.i);
+          hostedCards.add(card);
+          const ctx = { ...baseCtx, variant: host.chunk.variant };
+          const { elements, paper } = infoCardHostSpread(spreadSize, ctx, {
+            card,
+            hero: heroForCard(card, stop) || feat || included[0] || null,
+            photos: host.chunk.photos,
+            side: host.i % 2 === 0 ? "left" : "right",
+          });
+          photosAfterLead[host.i] = {
+            ...host.sp,
+            layoutId: "info-card-compact",
+            layoutLabel: "Anne: info card + photos",
+            toggle: { target: "info", stopId: stop.id, cardIndex: allCards.indexOf(card) },
+            elements: [...elements, ...elements.flatMap((el) => captionOverlaysFor(el, ctx))],
+            paper,
+          };
+        });
+    }
+
     const positioned = cards
+      .filter((card) => !hostedCards.has(card))
       .map((card) => {
-        const frac =
-          typeof card.photoPosition === "number"
-            ? card.photoPosition
-            : card.placement === "end"
-              ? 1
-              : card.placement === "middle"
-                ? 0.5
-                : 0;
+        const frac = cardFraction(card);
         const index = Math.max(0, Math.min(photosAfterLead.length, Math.round(frac * photosAfterLead.length)));
         return { card, index };
       })

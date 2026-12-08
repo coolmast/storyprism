@@ -2452,3 +2452,10 @@ textarea {
   margin: 0;
   min-width: 0;
 }
+
+.info-card-size {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 0.8rem;
+}

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { photoAspect, coverRetention, collage, pickBackdrop, cardLayout, resolutionFitness } from "../pdfLayoutEngine.js";
-import { planAnneGrid, planAnneTallGrid, captionHeight } from "./anneLayouts.js";
+import { planAnneGrid, planAnneTallGrid, captionHeight, planAnnePageGrid, annePageContent, ANNE_GAP, ANNE_MAX_PER_PAGE } from "./anneLayouts.js";
 
 // Spread layouts for printed photobooks, modeled on the user's hand-made Saal
 // books: a lay-flat double page is designed as one canvas - a background
@@ -702,6 +702,89 @@ function anneCaption(title, frame, size, ctx) {
     ],
   };
 }
+
+// --- Anne's compact info card ---------------------------------------------
+//
+// The full info card (infoCardSpread) takes a whole double page and leaves
+// most of the text page white. The compact one is one page - a photo over
+// two thirds of it, the place name and at most two sentences of the summary
+// below - and sits next to a page of the stop's own photos (the spread that
+// "hosts" it, see bookPlanner.js), so no double page is spent on it.
+
+// The first one or two sentences of `text`, at most ~`max` characters.
+export function summaryExcerpt(text, max = 240) {
+  const clean = String(text || "").replace(/\s+/g, " ").trim();
+  if (!clean) return "";
+  const sentences = clean.match(/[^.!?…]+(?:[.!?…]+|$)/g) || [clean];
+  let out = sentences[0].trim();
+  if (sentences[1] && (out + " " + sentences[1].trim()).length <= max) out += " " + sentences[1].trim();
+  if (out.length > max) out = out.slice(0, out.lastIndexOf(" ", max) > 0 ? out.lastIndexOf(" ", max) : max).trim() + "…";
+  return out;
+}
+
+export function compactInfoCardElements(spread, side, ctx, { card, hero }) {
+  const box = annePageContent(spread, side);
+  const ts = ctx.typeScale;
+  const accent = ctx.accentColor || "#5c7a89";
+  const ink = "#2b2b2b";
+  const imageH = box.h * 0.64;
+  const textTop = box.y + imageH + ANNE_GAP;
+  const textH = box.y + box.h - textTop;
+  const body = summaryExcerpt(card.summary) || String(card.subtitle || "");
+  const height = (t, size, font) => estimateLines(t, box.w, size, font) * size * SAAL_LINE;
+
+  const layout = (k) => {
+    const tt = ts * (ctx.textScale?.title || 1) * k;
+    const tb = ts * (ctx.textScale?.body || 1) * k;
+    const titleSize = 30 * tt;
+    const bodySize = 11 * tb;
+    const slack = bodySize * SAAL_LINE * 0.5;
+    const titleH = height(card.placeName, titleSize, ctx.fonts.title);
+    const bodyH = body ? height(body, bodySize, ctx.fonts.body) : 0;
+    const gap = bodySize * SAAL_LINE * 0.5;
+    const els = [
+      {
+        kind: "text",
+        frame: { x: box.x, y: textTop, w: box.w, h: titleH + slack },
+        paragraphs: [{ text: card.placeName, role: "title", font: ctx.fonts.title, size: titleSize, color: accent, align: "left" }],
+      },
+    ];
+    if (body) {
+      els.push({
+        kind: "text",
+        frame: { x: box.x, y: textTop + titleH + gap, w: box.w, h: bodyH + slack },
+        paragraphs: [{ text: body, role: "body", font: ctx.fonts.body, size: bodySize, color: ink, align: "left" }],
+      });
+    }
+    return { els, height: titleH + (body ? gap + bodyH : 0) };
+  };
+
+  let k = 1.3;
+  let result = layout(k);
+  while (k > 0.55 && result.height > textH) {
+    k -= 0.05;
+    result = layout(k);
+  }
+  const elements = [];
+  if (hero) elements.push(image(hero, { x: box.x, y: box.y, w: box.w, h: imageH }));
+  elements.push(...result.els);
+  return elements;
+}
+
+// A spread: the compact card on `side`, `photos` as a grid on the other page.
+export function infoCardHostSpread(spread, ctx, { card, hero, photos, side }) {
+  const other = side === "left" ? "right" : "left";
+  const grid = planAnnePageGrid(photos, spread, other, { variant: ctx.variant });
+  return {
+    elements: [
+      ...compactInfoCardElements(spread, side, ctx, { card, hero }),
+      ...photos.map((p, i) => image(p, grid.frames[i])),
+    ],
+    paper: "#ffffff",
+  };
+}
+
+export const COMPACT_CARD_MAX_PHOTOS = ANNE_MAX_PER_PAGE;
 
 // --- Template families ----------------------------------------------------
 
