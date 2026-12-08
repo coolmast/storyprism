@@ -703,6 +703,40 @@ function anneCaption(title, frame, size, ctx) {
   };
 }
 
+// --- Sub-headings ---------------------------------------------------------
+//
+// A short heading line (e.g. "Day 2 - 14 April") above a photo spread. The
+// band takes a strip off the top of the spread; the template is built into
+// the remaining height (see buildWithSubheadings) so photos never run under
+// the text.
+
+const subheadingSize = (ctx) => 26 * ctx.typeScale * (ctx.textScale?.title || 1);
+
+export function subheadingBandHeight(spread, ctx, items) {
+  const size = subheadingSize(ctx);
+  return items.length * size * SAAL_LINE * 1.5;
+}
+
+export function subheadingElements(spread, ctx, items) {
+  const size = subheadingSize(ctx);
+  const rowH = size * SAAL_LINE * 1.5;
+  const x = spread.w * 0.022;
+  return items.map((h, i) => ({
+    kind: "text",
+    frame: { x, y: i * rowH + rowH * 0.1, w: spread.w - 2 * x, h: rowH * 0.95 },
+    paragraphs: [
+      {
+        text: h.subtitle ? `${h.title} \u00b7 ${h.subtitle}` : h.title,
+        role: "title",
+        font: ctx.fonts.title,
+        size,
+        color: ctx.accentColor || "#333333",
+        align: "left",
+      },
+    ],
+  }));
+}
+
 // --- Anne's compact info card ---------------------------------------------
 //
 // The full info card (infoCardSpread) takes a whole double page and leaves

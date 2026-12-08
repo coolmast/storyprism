@@ -502,6 +502,7 @@ export function getStory(id) {
   const embedStmt = db.prepare(
     "SELECT * FROM stop_embeds WHERE stop_id = ? ORDER BY position"
   );
+  const subheadingStmt = db.prepare("SELECT * FROM stop_subheadings WHERE stop_id = ? ORDER BY position");
   const infoCardStmt = db.prepare(
     "SELECT * FROM stop_info_cards WHERE stop_id = ? ORDER BY position"
   );
@@ -590,6 +591,12 @@ export function getStory(id) {
           url: e.url,
           title: e.title,
         })),
+        subheadings: subheadingStmt.all(s.id).map((h) => ({
+          id: h.id,
+          title: h.title,
+          subtitle: h.subtitle,
+          photoPosition: h.photo_position,
+        })),
         infoCards: infoCardStmt.all(s.id).map((c) => ({
           id: c.id,
           bookHidden: !!c.book_hidden,
@@ -665,6 +672,11 @@ const insertEmbedStmt = db.prepare(`
   VALUES (@id, @stopId, @provider, @url, @title, @position)
 `);
 const deleteInfoCardsStmt = db.prepare("DELETE FROM stop_info_cards WHERE stop_id = @stopId");
+const deleteSubheadingsStmt = db.prepare("DELETE FROM stop_subheadings WHERE stop_id = @stopId");
+const insertSubheadingStmt = db.prepare(`
+  INSERT INTO stop_subheadings (id, stop_id, title, subtitle, position, photo_position)
+  VALUES (@id, @stopId, @title, @subtitle, @position, @photoPosition)
+`);
 const insertInfoCardStmt = db.prepare(`
   INSERT INTO stop_info_cards (id, stop_id, place_name, subtitle, summary, facts, position, placement, photo_position, hero_photo_hash, website_url, book_hidden, book_size)
   VALUES (@id, @stopId, @placeName, @subtitle, @summary, @facts, @position, @placement, @photoPosition, @heroPhotoHash, @websiteUrl, @bookHidden, @bookSize)
@@ -785,6 +797,22 @@ export function updateStory(id, data) {
             position: index,
           });
         });
+
+      deleteSubheadingsStmt.run({ stopId: stop.id });
+      (stop.subheadings ?? []).forEach((h, index) => {
+        if (!String(h.title || "").trim()) return;
+        insertSubheadingStmt.run({
+          id: typeof h.id === "string" && /^[0-9a-f-]{36}$/i.test(h.id) ? h.id : randomUUID(),
+          stopId: stop.id,
+          title: String(h.title).trim(),
+          subtitle: String(h.subtitle || "").trim(),
+          position: index,
+          photoPosition:
+            typeof h.photoPosition === "number" && Number.isFinite(h.photoPosition)
+              ? Math.max(0, Math.min(1, h.photoPosition))
+              : 0,
+        });
+      });
 
       deleteInfoCardsStmt.run({ stopId: stop.id });
       (stop.infoCards ?? []).forEach((card, index) => {

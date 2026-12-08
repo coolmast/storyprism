@@ -708,6 +708,7 @@ function draftFromBody(body) {
         hash: p.hash || (p.thumbUrl || "").match(/\/t\/([0-9a-f]+)\//)?.[1] || null,
       })),
       infoCards: Array.isArray(s.infoCards) ? s.infoCards : [],
+      subheadings: Array.isArray(s.subheadings) ? s.subheadings : [],
       embeds: Array.isArray(s.embeds) ? s.embeds : [],
     })),
   };

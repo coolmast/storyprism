@@ -20,6 +20,7 @@ import GhostwriterPanel from "./GhostwriterPanel.jsx";
 import RouteEmbeds from "./RouteEmbeds.jsx";
 import NotesImportPanel from "./NotesImportPanel.jsx";
 import InfoCards from "./InfoCards.jsx";
+import Subheadings from "./Subheadings.jsx";
 import ThemeSectionPanel from "./ThemeSectionPanel.jsx";
 import { useI18n } from "./i18n.jsx";
 import { uid } from "./uid.js";
@@ -244,6 +245,7 @@ export default function StoryEditor({ story, onSaved }) {
         photos: [],
         embeds: [],
         infoCards: [],
+        subheadings: [],
         suggestedPlaces: [],
       };
       const stops = [...d.stops];
@@ -287,6 +289,7 @@ export default function StoryEditor({ story, onSaved }) {
         photos: movedIncluded,
         embeds: [],
         infoCards: [],
+        subheadings: [],
         suggestedPlaces: [],
       };
       const stops = [...d.stops];
@@ -693,6 +696,11 @@ export default function StoryEditor({ story, onSaved }) {
                       />
                     )}
                   </div>
+
+                  <Subheadings
+                    subheadings={stop.subheadings || []}
+                    onChange={(subheadings) => updateStop(stop.id, { subheadings })}
+                  />
 
                   <InfoCards
                     storyId={draft.id}

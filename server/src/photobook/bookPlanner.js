@@ -5,6 +5,8 @@ import {
   chapterSpread,
   infoCardSpread,
   infoCardHostSpread,
+  subheadingBandHeight,
+  subheadingElements,
   COMPACT_CARD_MAX_PHOTOS,
   routeMapSpread,
   coverSpread,
@@ -249,8 +251,19 @@ export function planBook(story, { product: productId, strings } = {}) {
   const spreads = [];
   let burstSkips = 0;
   const build = (layoutId, photos, v, extra = {}) => {
-    const ctx = { ...baseCtx, variant: v, ...extra };
-    const { elements, paper } = SPREAD_LAYOUTS[layoutId].build(photos, spreadSize, ctx);
+    const { subheadings = [], ...rest } = extra;
+    const ctx = { ...baseCtx, variant: v, ...rest };
+    // Sub-headings take a strip off the top; the template is built into the
+    // remaining height and shifted down below it.
+    const band = subheadings.length ? subheadingBandHeight(spreadSize, ctx, subheadings) : 0;
+    const size = band ? { ...spreadSize, h: spreadSize.h - band } : spreadSize;
+    let { elements, paper } = SPREAD_LAYOUTS[layoutId].build(photos, size, ctx);
+    if (band) {
+      elements = [
+        ...elements.map((el) => (el.frame ? { ...el, frame: { ...el.frame, y: el.frame.y + band } } : el)),
+        ...subheadingElements(spreadSize, ctx, subheadings),
+      ];
+    }
     const captions = elements.flatMap((el) => captionOverlaysFor(el, ctx));
     return { layoutId, elements: [...elements, ...captions], paper: paper || "#ffffff" };
   };
@@ -370,6 +383,14 @@ export function planBook(story, { product: productId, strings } = {}) {
         : layoutPack.templates;
     const chunks = chunkIntoSpreads(pool, weights, spreadSize, nextVariant, stop.bookSpreadCounts || []);
     const chunkOf = new Map(); // built photo spread -> its chunk (photos, variant)
+    // Each sub-heading sits on the photo spread nearest to its position.
+    const subsBySpread = new Map();
+    (stop.subheadings || [])
+      .filter((h) => String(h.title || "").trim())
+      .forEach((h) => {
+        const at = Math.max(0, Math.min(chunks.length - 1, Math.round((h.photoPosition ?? 0) * (chunks.length - 1))));
+        subsBySpread.set(at, [...(subsBySpread.get(at) || []), { title: h.title, subtitle: h.subtitle }]);
+      });
     const photoSpreads = chunks.map(
       (s, idx) => {
         const built = {
@@ -379,8 +400,12 @@ export function planBook(story, { product: productId, strings } = {}) {
         photoCount: s.photos.length,
         pinned: s.pinned,
         layoutPinned: s.layoutPinned,
-        ...build(s.layoutId, s.photos, s.variant, { title: !showChapterSpread && idx === 0 ? stop.heading : null }),
+        ...build(s.layoutId, s.photos, s.variant, {
+          title: !showChapterSpread && idx === 0 ? stop.heading : null,
+          subheadings: subsBySpread.get(idx) || [],
+        }),
         };
+        if (subsBySpread.has(idx)) built.hasSubheading = true;
         chunkOf.set(built, s);
         return built;
       }
@@ -441,7 +466,7 @@ export function planBook(story, { product: productId, strings } = {}) {
           const target = cardFraction(card) * Math.max(0, photosAfterLead.length - 1);
           const host = photosAfterLead
             .map((sp, i) => ({ sp, i, chunk: chunkOf.get(sp) }))
-            .filter(({ i, chunk }) => chunk && !taken.has(i) && chunk.photos.length <= COMPACT_CARD_MAX_PHOTOS)
+            .filter(({ sp, i, chunk }) => chunk && !sp.hasSubheading && !taken.has(i) && chunk.photos.length <= COMPACT_CARD_MAX_PHOTOS)
             .sort((a, b) => Math.abs(a.i - target) - Math.abs(b.i - target))[0];
           if (!host) return;
           taken.add(host.i);

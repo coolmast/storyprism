@@ -2451,3 +2451,28 @@ textarea {
   gap: 0.3rem;
   margin-bottom: 0.8rem;
 }
+
+.subheadings {
+  margin: 0.8rem 0;
+}
+.subheadings-head {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.subheading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.subheading-title {
+  flex: 1 1 10rem;
+}
+.subheading-subtitle {
+  flex: 1 1 10rem;
+}
+.subheading-row input[type="range"] {
+  flex: 1 1 8rem;
+}
