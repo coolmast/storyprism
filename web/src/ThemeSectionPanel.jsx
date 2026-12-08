@@ -2,14 +2,16 @@ import { useEffect, useState } from "react";
 import { fetchThemeCandidates, addThemeSection } from "./api.js";
 import { useI18n } from "./i18n.jsx";
 import { uid } from "./uid.js";
+import ThemePreview from "./ThemePreview.jsx";
 
-// One click on a suggested chip - or one submit of the custom-range/query
-// form - immediately adds that section to the story via
-// POST /stories/:id/theme-sections (storyUpdate.js's addThemeToStory) and
-// hands the freshly reconciled story back up. Nothing here builds a plan
-// client-side; every candidate is exactly what /api/theme-candidates
-// already suggests, scoped to the story's own from/to.
-function GroupChips({ label, items, onAdd, addingId }) {
+// A click on a suggested chip - or filling in the custom-range/query form -
+// first shows a preview of what that section would hold (ThemePreview.jsx,
+// POST /stories/:id/theme-preview); only its "Add" button writes it to the
+// story via POST /stories/:id/theme-sections (storyUpdate.js's
+// addThemeToStory), which hands the freshly reconciled story back up.
+// Nothing here builds a plan client-side; every candidate is exactly what
+// /api/theme-candidates already suggests, scoped to the story's own pool.
+function GroupChips({ label, items, onSelect, selectedId, disabled, renderPreview }) {
   if (items.length === 0) return null;
   return (
     <div className="theme-candidate-group">
@@ -19,15 +21,18 @@ function GroupChips({ label, items, onAdd, addingId }) {
           <button
             key={c.id}
             type="button"
-            className="theme-chip"
-            onClick={() => onAdd(c)}
-            disabled={!!addingId}
+            className={`theme-chip ${selectedId === c.id ? "active" : ""}`}
+            onClick={() => onSelect(selectedId === c.id ? null : c)}
+            aria-pressed={selectedId === c.id}
+            disabled={disabled}
           >
-            {addingId === c.id ? "…" : c.title}
+            {c.title}
             <span className="theme-chip-count">{c.photoCount}</span>
           </button>
         ))}
       </div>
+      {/* The preview opens right under the group of the chip that was clicked. */}
+      {items.some((c) => c.id === selectedId) && renderPreview()}
     </div>
   );
 }
@@ -38,6 +43,7 @@ export default function ThemeSectionPanel({ storyId, scope, existingThemeIds, di
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [addingId, setAddingId] = useState(null);
+  const [selected, setSelected] = useState(null);
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
   const [customTitle, setCustomTitle] = useState("");
@@ -70,6 +76,7 @@ export default function ThemeSectionPanel({ storyId, scope, existingThemeIds, di
     setError(null);
     try {
       const result = await addThemeSection(storyId, theme);
+      setSelected(null);
       onAdded(result);
       return true;
     } catch (e) {
@@ -80,8 +87,11 @@ export default function ThemeSectionPanel({ storyId, scope, existingThemeIds, di
     }
   }
 
+  const rangeTheme = customFrom && customTo ? { type: "trip", from: customFrom, to: customTo } : null;
+  const queryTheme = query.trim() ? { type: "query", query: query.trim() } : null;
+
   async function addCustomRange() {
-    if (!customFrom || !customTo) return;
+    if (!rangeTheme) return;
     const ok = await addTheme({
       id: `custom-${uid()}`,
       type: "trip",
@@ -119,6 +129,17 @@ export default function ThemeSectionPanel({ storyId, scope, existingThemeIds, di
     placeThemes: (candidates.placeThemes || []).filter((c) => !existingThemeIds.has(c.id)),
   };
   const busy = !!addingId;
+  const renderSelectedPreview = () => (
+    <ThemePreview
+      storyId={storyId}
+      theme={selected}
+      adding={busy}
+      disabled={disabled}
+      onAdd={() => addTheme(selected)}
+      onClose={() => setSelected(null)}
+    />
+  );
+  const anyDisabled = busy || disabled;
 
   return (
     <div className="theme-section-panel">
@@ -130,10 +151,10 @@ export default function ThemeSectionPanel({ storyId, scope, existingThemeIds, di
       <fieldset disabled={disabled} className="theme-section-fieldset">
         {visible && (
           <>
-            <GroupChips label={t("themeGroupTrips")} items={visible.tripThemes} onAdd={addTheme} addingId={addingId} />
-            <GroupChips label={t("themeGroupPlaces")} items={visible.placeThemes} onAdd={addTheme} addingId={addingId} />
-            <GroupChips label={t("themeGroupContent")} items={visible.contentThemes} onAdd={addTheme} addingId={addingId} />
-            <GroupChips label={t("themeGroupPeople")} items={visible.peopleThemes} onAdd={addTheme} addingId={addingId} />
+            <GroupChips label={t("themeGroupTrips")} items={visible.tripThemes} onSelect={setSelected} selectedId={selected?.id} disabled={busy} renderPreview={renderSelectedPreview} />
+            <GroupChips label={t("themeGroupPlaces")} items={visible.placeThemes} onSelect={setSelected} selectedId={selected?.id} disabled={busy} renderPreview={renderSelectedPreview} />
+            <GroupChips label={t("themeGroupContent")} items={visible.contentThemes} onSelect={setSelected} selectedId={selected?.id} disabled={busy} renderPreview={renderSelectedPreview} />
+            <GroupChips label={t("themeGroupPeople")} items={visible.peopleThemes} onSelect={setSelected} selectedId={selected?.id} disabled={busy} renderPreview={renderSelectedPreview} />
           </>
         )}
 
@@ -158,10 +179,17 @@ export default function ThemeSectionPanel({ storyId, scope, existingThemeIds, di
               value={customTitle}
               onChange={(e) => setCustomTitle(e.target.value)}
             />
-            <button type="button" className="ai-btn small" onClick={addCustomRange} disabled={busy || !customFrom || !customTo}>
-              {t("addCustomThemeBtn")}
-            </button>
           </div>
+          {rangeTheme && (
+            <ThemePreview
+              storyId={storyId}
+              theme={rangeTheme}
+              delay={300}
+              adding={busy}
+              disabled={disabled}
+              onAdd={addCustomRange}
+            />
+          )}
         </div>
 
         <div className="theme-candidate-group">
@@ -180,17 +208,24 @@ export default function ThemeSectionPanel({ storyId, scope, existingThemeIds, di
               value={queryTitle}
               onChange={(e) => setQueryTitle(e.target.value)}
             />
-            <button type="button" className="ai-btn small" onClick={addQuery} disabled={busy || !query.trim()}>
-              {t("addQueryThemeBtn")}
-            </button>
           </div>
+          {queryTheme && (
+            <ThemePreview
+              storyId={storyId}
+              theme={queryTheme}
+              delay={600}
+              adding={busy}
+              disabled={disabled}
+              onAdd={addQuery}
+            />
+          )}
         </div>
 
         <button
           type="button"
           className="ai-btn"
           onClick={addLeftover}
-          disabled={busy || existingThemeIds.has("leftover")}
+          disabled={anyDisabled || existingThemeIds.has("leftover")}
         >
           {existingThemeIds.has("leftover") ? t("leftoverAlreadyAdded") : t("addLeftoverBtn")}
         </button>

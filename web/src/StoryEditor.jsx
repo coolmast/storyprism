@@ -62,6 +62,8 @@ export default function StoryEditor({ story, onSaved }) {
   const [backdropPickerFor, setBackdropPickerFor] = useState(null);
   const [showPdfPreview, setShowPdfPreview] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const isThemePlan = draft.sourceType === "theme_plan" || draft.sourceType === "album_plan";
+  const [addSectionOpen, setAddSectionOpen] = useState(draft.stops.length === 0);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [pendingRemoveStopId, setPendingRemoveStopId] = useState(null);
   const stopsListRef = useRef(null);
@@ -478,6 +480,37 @@ export default function StoryEditor({ story, onSaved }) {
         onApplySuggestion={(stopId, patch) => updateStop(stopId, patch)}
       />
 
+      {isThemePlan && draft.sourceConfig && (
+        <details
+          className={`add-section-card ${draft.stops.length === 0 ? "is-empty" : ""}`}
+          open={addSectionOpen}
+          onToggle={(e) => setAddSectionOpen(e.currentTarget.open)}
+        >
+          <summary>
+            {draft.stops.length === 0 ? (
+              <>
+                <span className="add-section-title">{t("emptyBookTitle")}</span>
+                <span className="add-section-sub">{t("emptyBookHint")}</span>
+              </>
+            ) : (
+              <span className="add-section-title">+ {t("addSectionLabel")}</span>
+            )}
+          </summary>
+          <ThemeSectionPanel
+            storyId={draft.id}
+            scope={
+              draft.sourceType === "album_plan"
+                ? { albumUid: draft.sourceConfig.albumUid }
+                : { from: draft.sourceConfig.from, to: draft.sourceConfig.to }
+            }
+            existingThemeIds={new Set((draft.sourceConfig.themes || []).map((th) => th.id))}
+            disabled={dirty}
+            onAdded={handleThemeSectionAdded}
+          />
+        </details>
+      )}
+
+      {draft.stops.length > 0 && (
       <div className="stops-toolbar">
         <button className="link-btn" onClick={() => setAllStopsCollapsed(false)}>
           {t("expandAll")}
@@ -486,6 +519,7 @@ export default function StoryEditor({ story, onSaved }) {
           {t("collapseAll")}
         </button>
       </div>
+      )}
 
       <div className="stops-list" ref={stopsListRef}>
       {draft.stops.map((stop, i) => {
@@ -800,23 +834,6 @@ export default function StoryEditor({ story, onSaved }) {
               {checkingUpdates ? t("checkingUpdates") : t("checkUpdatesBtn")}
             </button>
             {dirty && <p className="route-embed-hint">{t("checkUpdatesDirtyHint")}</p>}
-          </div>
-        )}
-
-        {(draft.sourceType === "theme_plan" || draft.sourceType === "album_plan") && draft.sourceConfig && (
-          <div className="settings-section">
-            <span className="control-label">{t("addSectionLabel")}</span>
-            <ThemeSectionPanel
-              storyId={draft.id}
-              scope={
-                draft.sourceType === "album_plan"
-                  ? { albumUid: draft.sourceConfig.albumUid }
-                  : { from: draft.sourceConfig.from, to: draft.sourceConfig.to }
-              }
-              existingThemeIds={new Set((draft.sourceConfig.themes || []).map((th) => th.id))}
-              disabled={dirty}
-              onAdded={handleThemeSectionAdded}
-            />
           </div>
         )}
 

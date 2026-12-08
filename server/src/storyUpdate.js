@@ -1,8 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { db } from "./db.js";
-import { getAlbumPhotos, getPhotosByDateRange, getPhotosByQuery, queryNamesAlbum } from "./photoprism.js";
+import {
+  getAlbumPhotos,
+  getPhotosByDateRange,
+  getPhotosByQuery,
+  getPhotosInScope,
+  queryNamesAlbum,
+  thumbUrl,
+} from "./photoprism.js";
 import { buildItinerary } from "./itinerary.js";
-import { planThemeStops, getStory, curatedIncluded } from "./stories.js";
+import {
+  planThemeStops,
+  getStory,
+  curatedIncluded,
+  photosForTheme,
+  sampleEvenly,
+  MAX_THEME_STOP_PHOTOS,
+} from "./stories.js";
 
 // "Check for new photos": re-runs the query that created a story (stored as
 // source_type/source_config, see db.js) and merges in whatever now matches
@@ -228,6 +242,74 @@ function loadExistingStopState(storyId) {
 // photo pool comes from differs (a date range vs. one album), which
 // planThemeStops reads straight off the story's source_config.
 const isThemePlan = (type) => type === "theme_plan" || type === "album_plan";
+
+// The whole pool of a story is re-read from PhotoPrism for trip/place
+// previews; clicking through several candidates in a row shouldn't repeat
+// that every time, so it is kept briefly.
+const POOL_CACHE_MS = 30_000;
+const poolCache = new Map();
+
+async function cachedPool(scope) {
+  const key = JSON.stringify(scope);
+  const hit = poolCache.get(key);
+  if (hit && Date.now() - hit.at < POOL_CACHE_MS) return hit.photos;
+  const photos = await getPhotosInScope(scope);
+  poolCache.set(key, { at: Date.now(), photos });
+  if (poolCache.size > 8) poolCache.delete(poolCache.keys().next().value);
+  return photos;
+}
+
+const PREVIEW_THUMBS = 8;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// What adding `theme` to this story *would* do, without touching it: how
+// many photos it matches, their time span, a handful of thumbnails, and how
+// many of them are already in the book (another section claims them too).
+// Uses exactly the selection the real add uses (photosForTheme).
+export async function previewThemeForStory(storyId, theme) {
+  const raw = db.prepare("SELECT * FROM stories WHERE id = ?").get(storyId);
+  if (!raw) throw new Error("Story not found");
+  if (!isThemePlan(raw.source_type)) throw new Error("This story isn't a yearbook.");
+  const config = JSON.parse(raw.source_config || "{}");
+
+  if (!theme || typeof theme !== "object") throw new Error("theme is required");
+  if (theme.type === "query" && !String(theme.query || "").trim()) throw new Error("query is required");
+  if (theme.type === "trip" && !(DATE_RE.test(theme.from) && DATE_RE.test(theme.to))) {
+    throw new Error("from and to (YYYY-MM-DD) are required");
+  }
+
+  let photos;
+  try {
+    const needsPool = theme.type === "trip" || theme.type === "place";
+    const pool = needsPool ? await cachedPool(config) : null;
+    photos = await photosForTheme(theme, config, pool);
+  } catch (err) {
+    // PhotoPrism answers a search it can't parse with a bare 400 - that is
+    // the user's typo, not a server fault, so say so instead of a 5xx.
+    if (theme.type === "query" && /: 400 /.test(err.message)) return { invalidQuery: true };
+    throw err;
+  }
+  if (!photos) throw new Error(`Unknown theme type "${theme.type}"`);
+
+  photos = [...photos].sort((a, b) => new Date(a.takenAt) - new Date(b.takenAt));
+  const inBook = new Set(
+    db
+      .prepare("SELECT sp.photo_uid FROM stop_photos sp JOIN stops s ON s.id = sp.stop_id WHERE s.story_id = ?")
+      .all(storyId)
+      .map((r) => r.photo_uid)
+  );
+  return {
+    photoCount: photos.length,
+    // Only this many make it into a section; the rest are dropped (see planThemeStops).
+    sectionCap: MAX_THEME_STOP_PHOTOS,
+    from: photos[0]?.takenAt ?? null,
+    to: photos[photos.length - 1]?.takenAt ?? null,
+    alreadyInBook: photos.filter((p) => inBook.has(p.uid)).length,
+    thumbs: sampleEvenly(photos, PREVIEW_THUMBS)
+      .filter((p) => p.thumbHash)
+      .map((p) => thumbUrl(p.thumbHash, "tile_224")),
+  };
+}
 
 export async function addThemeToStory(storyId, theme) {
   const raw = db.prepare("SELECT * FROM stories WHERE id = ?").get(storyId);
