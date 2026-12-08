@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { db } from "./db.js";
-import { getAlbumPhotos, getPhotosByDateRange } from "./photoprism.js";
+import { getAlbumPhotos, getPhotosByDateRange, getPhotosByQuery, queryNamesAlbum } from "./photoprism.js";
 import { buildItinerary } from "./itinerary.js";
 import { planThemeStops, getStory, curatedIncluded } from "./stories.js";
 
@@ -229,6 +229,20 @@ export async function addThemeToStory(storyId, theme) {
   if (!raw) throw new Error("Story not found");
   if (raw.source_type !== "theme_plan") throw new Error("This story isn't a yearbook, so it can't have theme sections added.");
   const config = JSON.parse(raw.source_config || "{}");
+
+  // A hand-typed search that matches nothing is rejected up front instead
+  // of being saved as a dead section: it would otherwise be skipped
+  // silently (no photos -> no stop) and then re-run, still empty, on every
+  // later "check for new photos".
+  if (theme.type === "query" && !config.themes.some((t) => t.id === theme.id)) {
+    const hits = await getPhotosByQuery(theme.query, config.from, config.to);
+    if (hits.length === 0) {
+      throw new Error(
+        `No photos match "${theme.query}"` +
+          (queryNamesAlbum(theme.query) ? " - check the album name's spelling." : " within this story's date range.")
+      );
+    }
+  }
 
   if (!config.themes.some((t) => t.id === theme.id)) {
     config.themes = [...config.themes, theme];

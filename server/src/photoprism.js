@@ -280,9 +280,20 @@ export async function getPhotosBySubject(uid, from, to) {
 // route handler surfaces to the user - PhotoPrism's own error text is too
 // generic to say which part of the query was wrong, so the UI just asks
 // them to check it).
+//
+// A query that names an album (`album:"..."`) is *not* narrowed to the
+// story's date range: an album already says exactly which photos belong,
+// and they routinely fall outside the story's own span (an "Advent
+// calendar 2026" album filling a story that only covers December's last
+// week) - applying the range anyway silently matched nothing.
+export function queryNamesAlbum(query) {
+  return /(^|[\s(,|])-?album:/i.test(query);
+}
+
 export async function getPhotosByQuery(query, from, to) {
+  const range = queryNamesAlbum(query) ? "" : `&after=${from}&before=${inclusiveBefore(to)}`;
   const photos = await fetchAllPages(
-    `/api/v1/photos?q=${encodeURIComponent(query)}&after=${from}&before=${inclusiveBefore(to)}&order=oldest&merged=true`
+    `/api/v1/photos?q=${encodeURIComponent(query)}${range}&order=oldest&merged=true`
   );
   return photos.map(mapPhoto);
 }
