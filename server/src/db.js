@@ -132,6 +132,7 @@ db.exec(`
     photo_position REAL NOT NULL DEFAULT 0
   );
 `);
+ensureColumn("stop_subheadings", "line_placement", "TEXT NOT NULL DEFAULT 'top'");
 ensureColumn("stop_subheadings", "style", "TEXT NOT NULL DEFAULT 'line'");
 ensureColumn("stop_info_cards", "book_hidden", "INTEGER NOT NULL DEFAULT 0");
 // "full" = the info card is a whole double page; "compact" = one page (photo +

@@ -5,8 +5,7 @@ import {
   chapterSpread,
   infoCardSpread,
   infoCardHostSpread,
-  subheadingBandHeight,
-  subheadingElements,
+  layoutWithLines,
   tilePlaceholder,
   tilesToText,
   COMPACT_CARD_MAX_PHOTOS,
@@ -262,17 +261,13 @@ export function planBook(story, { product: productId, strings } = {}) {
     const tiles = layoutFamilyOf(layoutId) === "anne" && photos.length >= 5 ? allSubs.filter((h) => h.style === "tile") : [];
     const subheadings = allSubs.filter((h) => !tiles.includes(h));
     if (tiles.length) photos = [...tiles.map(tilePlaceholder), ...photos];
-    // Sub-headings take a strip off the top; the template is built into the
-    // remaining height and shifted down below it.
-    const band = subheadings.length ? subheadingBandHeight(spreadSize, ctx, subheadings) : 0;
-    const size = band ? { ...spreadSize, h: spreadSize.h - band } : spreadSize;
-    let { elements, paper } = SPREAD_LAYOUTS[layoutId].build(photos, size, ctx);
-    if (band) {
-      elements = [
-        ...elements.map((el) => (el.frame ? { ...el, frame: { ...el.frame, y: el.frame.y + band } } : el)),
-        ...subheadingElements(spreadSize, ctx, subheadings),
-      ];
-    }
+    // Sub-heading lines take a strip off the spread (see layoutWithLines).
+    let { elements, paper } = layoutWithLines(
+      (size) => SPREAD_LAYOUTS[layoutId].build(photos, size, ctx),
+      spreadSize,
+      ctx,
+      subheadings
+    );
     if (tiles.length) elements = tilesToText(elements, ctx);
     const captions = elements.flatMap((el) => captionOverlaysFor(el, ctx));
     return { layoutId, elements: [...elements, ...captions], paper: paper || "#ffffff" };
@@ -399,7 +394,7 @@ export function planBook(story, { product: productId, strings } = {}) {
       .filter((h) => String(h.title || "").trim())
       .forEach((h) => {
         const at = Math.max(0, Math.min(chunks.length - 1, Math.round((h.photoPosition ?? 0) * (chunks.length - 1))));
-        subsBySpread.set(at, [...(subsBySpread.get(at) || []), { title: h.title, subtitle: h.subtitle, style: h.style }]);
+        subsBySpread.set(at, [...(subsBySpread.get(at) || []), { title: h.title, subtitle: h.subtitle, style: h.style, placement: h.linePlacement }]);
       });
     const photoSpreads = chunks.map(
       (s, idx) => {
@@ -441,8 +436,11 @@ export function planBook(story, { product: productId, strings } = {}) {
     // The route map (a similar overview-up-front element) comes right after
     // whichever spread carries the stop title; info cards are free-placed
     // among the stop's own photo spreads instead - see below.
-    const lead = stopSpreads.length ? stopSpreads : photoSpreads.slice(0, 1);
-    const photosAfterLead = [...(stopSpreads.length ? photoSpreads : photoSpreads.slice(1))];
+    // Without a chapter page the first photo spread leads the stop (it carries
+    // the stop heading); a compact info card may be hosted there too, so a
+    // card placed "right after the heading" really opens the section.
+    const hostPool = [...photoSpreads];
+    const leadCount = stopSpreads.length ? 0 : Math.min(1, photoSpreads.length);
     // A card's own spread lands after `photoPosition` (0-1) of the way
     // through the stop's photo spreads - free placement instead of the old
     // fixed top/middle/end three-way choice, so a card can be pushed to
@@ -473,8 +471,8 @@ export function planBook(story, { product: productId, strings } = {}) {
       cards
         .filter((c) => c.bookSize === "compact")
         .forEach((card) => {
-          const target = cardFraction(card) * Math.max(0, photosAfterLead.length - 1);
-          const host = photosAfterLead
+          const target = cardFraction(card) * Math.max(0, hostPool.length - 1);
+          const host = hostPool
             .map((sp, i) => ({ sp, i, chunk: chunkOf.get(sp) }))
             .filter(({ sp, i, chunk }) => chunk && !sp.hasSubheading && !taken.has(i) && chunk.photos.length <= COMPACT_CARD_MAX_PHOTOS)
             .sort((a, b) => Math.abs(a.i - target) - Math.abs(b.i - target))[0];
@@ -487,8 +485,9 @@ export function planBook(story, { product: productId, strings } = {}) {
             hero: heroForCard(card, stop) || feat || included[0] || null,
             photos: host.chunk.photos,
             side: host.i % 2 === 0 ? "left" : "right",
+            title: !showChapterSpread && host.i === 0 ? stop.heading : null,
           });
-          photosAfterLead[host.i] = {
+          hostPool[host.i] = {
             ...host.sp,
             layoutId: "info-card-compact",
             layoutLabel: "Anne: info card + photos",
@@ -499,6 +498,8 @@ export function planBook(story, { product: productId, strings } = {}) {
         });
     }
 
+    const lead = stopSpreads.length ? stopSpreads : hostPool.slice(0, leadCount);
+    const photosAfterLead = stopSpreads.length ? hostPool : hostPool.slice(leadCount);
     const positioned = cards
       .filter((card) => !hostedCards.has(card))
       .map((card) => {

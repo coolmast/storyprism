@@ -20,6 +20,8 @@ const OUT = join(here, "../server/src/photobook/ceweFonts.json");
 const OFFERED = {
   Chalkboard: ["handwriting", "Regular", "Bold"],
   "Marker Felt": ["handwriting", "Thin", "Wide"],
+  // CEWE's own fonts (bundled with its software, not on a stock Mac).
+  Casual: ["handwriting", "Regular", null],
   "Apple Chancery": ["script", "Chancery", null],
   "Brush Script MT": ["script", "Italic", null],
   Baskerville: ["serif", "Regular", "Bold"],
@@ -29,6 +31,7 @@ const OFFERED = {
   Georgia: ["serif", "Regular", "Bold"],
   "Hoefler Text": ["serif", "Regular", "Black"],
   "American Typewriter": ["serif", "Regular", "Bold"],
+  Function: ["text", "Light", null],
   Futura: ["text", "Medium", "Bold"],
   "Gill Sans": ["text", "Regular", "Bold"],
   Optima: ["text", "Regular", "Bold"],

@@ -11,7 +11,7 @@ export default function Subheadings({ subheadings, onChange }) {
   const add = () => {
     const last = subheadings.at(-1);
     const next = last ? Math.min(1, (last.photoPosition ?? 0) + 0.2) : 0;
-    onChange([...subheadings, { id: uid(), title: "", subtitle: "", style: "line", photoPosition: next }]);
+    onChange([...subheadings, { id: uid(), title: "", subtitle: "", style: "line", linePlacement: "top", photoPosition: next }]);
   };
   return (
     <div className="subheadings">
@@ -44,6 +44,17 @@ export default function Subheadings({ subheadings, onChange }) {
             <option value="line">{t("subheadingStyleLine")}</option>
             <option value="tile">{t("subheadingStyleTile")}</option>
           </select>
+          {h.style !== "tile" && (
+            <select
+              className="settings-select"
+              value={h.linePlacement || "top"}
+              onChange={(e) => update(h.id, { linePlacement: e.target.value })}
+            >
+              <option value="top">{t("subheadingPlaceTop")}</option>
+              <option value="between">{t("subheadingPlaceBetween")}</option>
+              <option value="bottom">{t("subheadingPlaceBottom")}</option>
+            </select>
+          )}
           <input
             type="range"
             min="0"
