@@ -714,8 +714,12 @@ const subheadingSize = (ctx) => 26 * ctx.typeScale * (ctx.textScale?.title || 1)
 
 export function subheadingBandHeight(spread, ctx, items) {
   const size = subheadingSize(ctx);
-  return items.length * size * SAAL_LINE * 1.5;
+  return subheadingTopPad(spread) + items.length * size * SAAL_LINE * 1.5;
 }
+
+// Space above the text, so it doesn't sit on the paper edge (and, in a book,
+// in the trim zone): about the page margin of the photo grids below.
+const subheadingTopPad = (spread) => spread.h * 0.035;
 
 export function subheadingElements(spread, ctx, items) {
   const size = subheadingSize(ctx);
@@ -723,7 +727,7 @@ export function subheadingElements(spread, ctx, items) {
   const x = spread.w * 0.022;
   return items.map((h, i) => ({
     kind: "text",
-    frame: { x, y: i * rowH + rowH * 0.1, w: spread.w - 2 * x, h: rowH * 0.95 },
+    frame: { x, y: subheadingTopPad(spread) + i * rowH, w: spread.w - 2 * x, h: rowH * 0.95 },
     paragraphs: [
       {
         text: h.subtitle ? `${h.title} \u00b7 ${h.subtitle}` : h.title,
