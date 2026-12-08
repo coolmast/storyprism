@@ -20,6 +20,8 @@ const OUT = join(here, "../server/src/photobook/ceweFonts.json");
 const OFFERED = {
   Chalkboard: ["handwriting", "Regular", "Bold"],
   "Marker Felt": ["handwriting", "Thin", "Wide"],
+  // CEWE's own fonts (bundled with its software, not on a stock Mac).
+  Casual: ["handwriting", "Regular", null],
   "Apple Chancery": ["script", "Chancery", null],
   "Brush Script MT": ["script", "Italic", null],
   Baskerville: ["serif", "Regular", "Bold"],
@@ -29,14 +31,12 @@ const OFFERED = {
   Georgia: ["serif", "Regular", "Bold"],
   "Hoefler Text": ["serif", "Regular", "Black"],
   "American Typewriter": ["serif", "Regular", "Bold"],
+  Function: ["text", "Light", null],
   Futura: ["text", "Medium", "Bold"],
   "Gill Sans": ["text", "Regular", "Bold"],
   Optima: ["text", "Regular", "Bold"],
   "Helvetica Neue": ["text", "Regular", "Bold"],
   "Andale Mono": ["mono", "Regular", null],
-  // CEWE's own fonts (not on a stock Mac): if their files are in the fonts
-  // dir, uncomment to replace the estimated entries in ceweFonts.json -
-  // Casual: ["handwriting", "Regular", "Bold"], Function: ["text", "Regular", "Bold"],
 };
 
 const CHARSET = [...Array(95).keys()].map((i) => String.fromCharCode(32 + i)).join("") +
