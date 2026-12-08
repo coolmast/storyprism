@@ -705,29 +705,25 @@ function anneCaption(title, frame, size, ctx) {
 
 // --- Sub-headings ---------------------------------------------------------
 //
-// A short heading line (e.g. "Day 2 - 14 April") above a photo spread. The
-// band takes a strip off the top of the spread; the template is built into
-// the remaining height (see buildWithSubheadings) so photos never run under
-// the text.
+// A short heading line (e.g. "Day 2 - 14 April") on a photo spread: above the
+// photos (placement "top"), at the foot of the spread ("bottom"), or between
+// two rows of photos ("between", on a page where a row boundary exists - else
+// it moves to the top). Each line takes a strip off the spread; the template
+// is built into the remaining height (layoutWithLines) so photos never run
+// under the text.
 
 const subheadingSize = (ctx) => 26 * ctx.typeScale * (ctx.textScale?.title || 1);
+const lineRowH = (ctx) => subheadingSize(ctx) * SAAL_LINE * 1.5;
+// Space kept clear above/below a line at the paper edge, so it doesn't sit
+// in the trim zone: about the page margin of the photo grids.
+const edgePad = (spread) => spread.h * 0.035;
 
-export function subheadingBandHeight(spread, ctx, items) {
+function lineElements(items, ctx, { x, w, y }) {
   const size = subheadingSize(ctx);
-  return subheadingTopPad(spread) + items.length * size * SAAL_LINE * 1.5;
-}
-
-// Space above the text, so it doesn't sit on the paper edge (and, in a book,
-// in the trim zone): about the page margin of the photo grids below.
-const subheadingTopPad = (spread) => spread.h * 0.035;
-
-export function subheadingElements(spread, ctx, items) {
-  const size = subheadingSize(ctx);
-  const rowH = size * SAAL_LINE * 1.5;
-  const x = spread.w * 0.022;
+  const rowH = lineRowH(ctx);
   return items.map((h, i) => ({
     kind: "text",
-    frame: { x, y: subheadingTopPad(spread) + i * rowH, w: spread.w - 2 * x, h: rowH * 0.95 },
+    frame: { x, y: y + i * rowH, w, h: rowH * 0.95 },
     paragraphs: [
       {
         text: h.subtitle ? `${h.title} \u00b7 ${h.subtitle}` : h.title,
@@ -739,6 +735,72 @@ export function subheadingElements(spread, ctx, items) {
       },
     ],
   }));
+}
+
+// Row boundaries of one page: y where a new row of frames starts and no frame
+// crosses.
+function rowBoundaries(elements, page, spreadW) {
+  const half = spreadW / 2;
+  const onPage = (el) => (el.frame.x + el.frame.w / 2 < half) === (page === "left");
+  const frames = elements.filter((el) => el.kind === "image" && el.frame && onPage(el)).map((el) => el.frame);
+  const tops = [...new Set(frames.map((f) => Math.round(f.y)))].sort((a, b) => a - b).slice(1);
+  return tops.filter((t) => !frames.some((f) => f.y < t - 2 && f.y + f.h > t + 2));
+}
+
+// Builds a template with sub-heading lines. `build(spreadSize)` -> { elements,
+// paper }; `lines` = [{ title, subtitle, placement }].
+export function layoutWithLines(build, spread, ctx, lines) {
+  if (!lines.length) return build(spread);
+  const rowH = lineRowH(ctx);
+  const pad = edgePad(spread);
+  const group = (placement) => lines.filter((l) => l.placement === placement);
+  let top = group("top");
+  const bottom = group("bottom");
+  let between = group("between");
+  // Unknown placement = top.
+  top = [...top, ...lines.filter((l) => !["top", "bottom", "between"].includes(l.placement))];
+  const bandOf = (n, padded) => (n ? n * rowH + (padded ? pad : 0) : 0);
+
+  const attempt = (topItems, betweenItems) => {
+    const bandTop = bandOf(topItems.length, true);
+    const bandBottom = bandOf(bottom.length, true);
+    const bandBetween = bandOf(betweenItems.length, false);
+    const built = build({ ...spread, h: spread.h - bandTop - bandBottom - bandBetween });
+    let elements = built.elements.map((el) => (el.frame ? { ...el, frame: { ...el.frame, y: el.frame.y + bandTop } } : el));
+    let boundary = null;
+    if (betweenItems.length) {
+      const mid = (spread.h - bandBetween) / 2;
+      for (const page of ["left", "right"]) {
+        const cands = rowBoundaries(built.elements, page, spread.w);
+        if (!cands.length) continue;
+        const t = cands.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0];
+        boundary = { page, y: t + bandTop };
+        break;
+      }
+      if (!boundary) return null;
+      const half = spread.w / 2;
+      elements = elements.map((el) => {
+        if (!el.frame || el.frame.y < boundary.y - 2) return el;
+        const onPage = (el.frame.x + el.frame.w / 2 < half) === (boundary.page === "left");
+        return onPage ? { ...el, frame: { ...el.frame, y: el.frame.y + bandBetween } } : el;
+      });
+    }
+    const x = spread.w * 0.022;
+    const half = spread.w / 2;
+    const extra = [
+      ...lineElements(topItems, ctx, { x, w: spread.w - 2 * x, y: pad }),
+      ...lineElements(bottom, ctx, { x, w: spread.w - 2 * x, y: spread.h - bandBottom }),
+      ...(boundary
+        ? lineElements(betweenItems, ctx, {
+            x: boundary.page === "left" ? x : half + x,
+            w: half - 2 * x,
+            y: boundary.y,
+          })
+        : []),
+    ];
+    return { elements: [...elements, ...extra], paper: built.paper };
+  };
+  return attempt(top, between) || attempt([...top, ...between], []);
 }
 
 // Tile variant (Anne grids): the heading is a square cell inside the photo
@@ -753,20 +815,35 @@ export function tilesToText(elements, ctx) {
     const { frame } = el;
     const pad = Math.min(frame.w, frame.h) * 0.08;
     const inner = { x: frame.x + pad, y: frame.y + pad, w: frame.w - 2 * pad, h: frame.h - 2 * pad };
-    const block = textBlock(inner, {
-      title: item.title,
-      subtitle: item.subtitle || null,
-      color: "#2b2b2b",
-      accent: ctx.accentColor || "#5c7a89",
-      typeScale: ctx.typeScale,
-      textScale: ctx.textScale,
-      fonts: ctx.fonts,
-      titleSize: 34,
-    });
-    // Vertically centered in the square.
-    const h = Math.min(inner.h, block.estimatedHeight);
-    block.frame = { ...inner, y: inner.y + (inner.h - h) / 2, h };
-    block.paragraphs = block.paragraphs.map((p) => ({ ...p, align: "center" }));
+    const ts = ctx.typeScale;
+    const tt = ts * (ctx.textScale?.title || 1);
+    const tb = ts * (ctx.textScale?.body || 1);
+    const accent = ctx.accentColor || "#5c7a89";
+    // Title and subtitle shrink together until both fit the square (the
+    // subtitle follows the title size, not the body text size).
+    const measure = (k) => {
+      const tSize = 34 * tt * k;
+      const sSize = Math.max(11 * tb, 17 * tt) * k;
+      const tH = estimateLines(item.title, inner.w, tSize, ctx.fonts.title) * tSize * SAAL_LINE;
+      const sH = item.subtitle ? estimateLines(item.subtitle, inner.w, sSize, ctx.fonts.body) * sSize * SAAL_LINE : 0;
+      return { tSize, sSize, h: (tH + sH) * 1.1 + tSize * SAAL_LINE * 0.35 };
+    };
+    let k = 1.2;
+    let m = measure(k);
+    while (k > 0.3 && m.h > inner.h) {
+      k -= 0.05;
+      m = measure(k);
+    }
+    const block = {
+      kind: "text",
+      frame: { ...inner, y: inner.y + Math.max(0, (inner.h - m.h) / 2), h: Math.min(inner.h, m.h) },
+      paragraphs: [
+        { text: item.title, role: "title", font: ctx.fonts.title, size: m.tSize, color: accent, align: "center" },
+        ...(item.subtitle
+          ? [{ text: item.subtitle, role: "subtitle", font: ctx.fonts.body, size: m.sSize, color: "#2b2b2b", align: "center" }]
+          : []),
+      ],
+    };
     return block;
   });
 }

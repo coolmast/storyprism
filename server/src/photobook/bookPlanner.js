@@ -5,8 +5,7 @@ import {
   chapterSpread,
   infoCardSpread,
   infoCardHostSpread,
-  subheadingBandHeight,
-  subheadingElements,
+  layoutWithLines,
   tilePlaceholder,
   tilesToText,
   COMPACT_CARD_MAX_PHOTOS,
@@ -262,17 +261,13 @@ export function planBook(story, { product: productId, strings } = {}) {
     const tiles = layoutFamilyOf(layoutId) === "anne" && photos.length >= 5 ? allSubs.filter((h) => h.style === "tile") : [];
     const subheadings = allSubs.filter((h) => !tiles.includes(h));
     if (tiles.length) photos = [...tiles.map(tilePlaceholder), ...photos];
-    // Sub-headings take a strip off the top; the template is built into the
-    // remaining height and shifted down below it.
-    const band = subheadings.length ? subheadingBandHeight(spreadSize, ctx, subheadings) : 0;
-    const size = band ? { ...spreadSize, h: spreadSize.h - band } : spreadSize;
-    let { elements, paper } = SPREAD_LAYOUTS[layoutId].build(photos, size, ctx);
-    if (band) {
-      elements = [
-        ...elements.map((el) => (el.frame ? { ...el, frame: { ...el.frame, y: el.frame.y + band } } : el)),
-        ...subheadingElements(spreadSize, ctx, subheadings),
-      ];
-    }
+    // Sub-heading lines take a strip off the spread (see layoutWithLines).
+    let { elements, paper } = layoutWithLines(
+      (size) => SPREAD_LAYOUTS[layoutId].build(photos, size, ctx),
+      spreadSize,
+      ctx,
+      subheadings
+    );
     if (tiles.length) elements = tilesToText(elements, ctx);
     const captions = elements.flatMap((el) => captionOverlaysFor(el, ctx));
     return { layoutId, elements: [...elements, ...captions], paper: paper || "#ffffff" };
@@ -399,7 +394,7 @@ export function planBook(story, { product: productId, strings } = {}) {
       .filter((h) => String(h.title || "").trim())
       .forEach((h) => {
         const at = Math.max(0, Math.min(chunks.length - 1, Math.round((h.photoPosition ?? 0) * (chunks.length - 1))));
-        subsBySpread.set(at, [...(subsBySpread.get(at) || []), { title: h.title, subtitle: h.subtitle, style: h.style }]);
+        subsBySpread.set(at, [...(subsBySpread.get(at) || []), { title: h.title, subtitle: h.subtitle, style: h.style, placement: h.linePlacement }]);
       });
     const photoSpreads = chunks.map(
       (s, idx) => {

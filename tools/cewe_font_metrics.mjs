@@ -34,6 +34,9 @@ const OFFERED = {
   Optima: ["text", "Regular", "Bold"],
   "Helvetica Neue": ["text", "Regular", "Bold"],
   "Andale Mono": ["mono", "Regular", null],
+  // CEWE's own fonts (not on a stock Mac): if their files are in the fonts
+  // dir, uncomment to replace the estimated entries in ceweFonts.json -
+  // Casual: ["handwriting", "Regular", "Bold"], Function: ["text", "Regular", "Bold"],
 };
 
 const CHARSET = [...Array(95).keys()].map((i) => String.fromCharCode(32 + i)).join("") +
