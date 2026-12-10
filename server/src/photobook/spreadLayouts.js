@@ -900,7 +900,14 @@ function pageTitle(title, frame, size, align, ctx) {
 export function summaryExcerpt(text, max = 240) {
   const clean = String(text || "").replace(/\s+/g, " ").trim();
   if (!clean) return "";
-  const sentences = clean.match(/[^.!?…]+(?:[.!?…]+|$)/g) || [clean];
+  // A period after a short number ("im 12. Jahrhundert") or a common
+  // abbreviation doesn't end a sentence.
+  const notAnEnd = /(?:^|[\s(])(?:\d{1,2}|\p{L}|ca|bzw|usw|etc|Nr|St|Dr|Mt|ff)\.\s*$/u;
+  const sentences = [];
+  for (const part of clean.match(/[^.!?…]+(?:[.!?…]+|$)/g) || [clean]) {
+    if (sentences.length && notAnEnd.test(sentences.at(-1))) sentences[sentences.length - 1] += part;
+    else sentences.push(part);
+  }
   let out = sentences[0].trim();
   if (sentences[1] && (out + " " + sentences[1].trim()).length <= max) out += " " + sentences[1].trim();
   if (out.length > max) out = out.slice(0, out.lastIndexOf(" ", max) > 0 ? out.lastIndexOf(" ", max) : max).trim() + "…";

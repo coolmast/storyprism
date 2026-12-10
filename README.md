@@ -410,11 +410,17 @@ hold it legibly.
   compact card takes one page next to the photos right after it, a
   sub-heading is a line or a square cell at its spot (Anne style also: a
   text box filling the space beside a tall photo, if that spread has a
-  portrait photo). In the Anne style a stop can also "start on the right
+  portrait photo). In every style a stop can also "start on the right
   page" (toggle in the book preview, `bookStartRight`): the previous stop's
   last photos take the left page of its opening spread. Items saved before
   that only carry `photoPosition` (0-1) / `placement`, which map to the
-  same fraction of the photo sequence. and an optional `heroPhotoHash`, picked from the
+  same fraction of the photo sequence.
+
+  Which options exist is the same in every layout style; how a single page
+  looks (margins, photo arrangement, shadows, heading) is described per
+  style in `pageStyles.js`. `npm run book-test --workspace server` plans
+  fixed books in all styles and fails if any of them changed (add
+  `-- --update` after an intended change). Each card also has an optional `heroPhotoHash`, picked from the
   stop's photos that matched the same place name/label used to generate
   the card (`getMatchingPhotosForPlace` in `stories.js`, reusing the
   exact place-matching logic from suggestion detection). It also tries to

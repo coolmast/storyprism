@@ -40,8 +40,8 @@ import { embedKind, komootImageUrl, stravaActivityInfo } from "../embeds.js";
 //     chosen by how well the photos' shapes suit each layout, with variety
 //     penalties so the book doesn't repeat itself
 //   - info cards: one spread each (place photo + facts), at their placement
-//   - Anne style, "start on the right page": the previous stop's last photos
-//     move to a left page, this stop opens on the right page next to them
+//   - "start on the right page": the previous stop's last photos move to a
+//     left page, this stop opens on the right page next to them
 
 // Most photos a single spread can take (the densest layout's capacity).
 // Per template family (a style's templates are never mixed with another's).
@@ -318,7 +318,7 @@ export function planBook(story, { product: productId, strings } = {}) {
   // Can `stop` open on a single page? Needs photos or a story text, and a
   // story short enough for that page.
   const canStartRight = (stop) => {
-    if (!anne || !stop?.bookStartRight) return false;
+    if (!stop?.bookStartRight) return false;
     const text = !stop.bookHideText && (stop.narrative || stop.pullQuote);
     if (!text) return stop.photos.some((p) => p.included);
     return openerTextFits(spreadSize, baseCtx, { title: stop.heading, narrative: stop.narrative, pullQuote: stop.pullQuote });
@@ -572,7 +572,7 @@ export function planBook(story, { product: productId, strings } = {}) {
         kind: "info",
         ...tag,
         layoutId: "info-card-compact",
-        layoutLabel: "Anne: info card + photos",
+        layoutLabel: "Info card + photos",
         toggle: { target: "info", stopId: stop.id, cardIndex: allCards.indexOf(card) },
         elements: [...elements, ...elements.flatMap((el) => captionOverlaysFor(el, ctx))],
         paper,
@@ -603,7 +603,7 @@ export function planBook(story, { product: productId, strings } = {}) {
         kind: "shared",
         ...tag,
         layoutId: "shared-start",
-        layoutLabel: "Anne: new section on the right page",
+        layoutLabel: "New section on the right page",
         ...(hasText ? { toggle: { target: "chapter", stopId: stop.id } } : {}),
         ...sharedSpread(spreadSize, ctx, {
           left,
@@ -625,7 +625,7 @@ export function planBook(story, { product: productId, strings } = {}) {
         if (it.type === "sub") {
           if (it.h.style === "tile" && packFamily === "anne") seg.push(tilePlaceholder({ title: it.h.title, subtitle: it.h.subtitle }));
           else lines.push({ h: { title: it.h.title, subtitle: it.h.subtitle, side: it.h.style === "side" && anne }, at: seg.length });
-        } else if (packFamily === "anne" && it.c.bookSize === "compact") {
+        } else if (it.c.bookSize === "compact") {
           const nextPos = qi < items.length ? items[qi].pos : pool.length;
           const consumed = hostCompact(it.c, i, nextPos);
           if (consumed === null) {

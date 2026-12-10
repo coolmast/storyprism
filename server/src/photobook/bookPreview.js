@@ -177,9 +177,9 @@ export function buildBookPreviewHtml(story) {
     </figure>`;
   };
 
-  // Anne style: every section but the first can open on a right-hand page.
+  // Every section but the first can open on a right-hand page.
   const startRightBtn = (stop) => {
-    if (packFamily !== "anne" || stop.id === story.stops[0]?.id) return "";
+    if (stop.id === story.stops[0]?.id) return "";
     const on = !!stop.bookStartRight;
     const failed = on && !plan.startedRight.has(stop.id);
     const data = escapeHtml(JSON.stringify({ target: "start-right", stopId: stop.id, hidden: !on }));
