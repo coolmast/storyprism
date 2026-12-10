@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { photoAspect, coverRetention, collage, pickBackdrop, cardLayout, resolutionFitness } from "../pdfLayoutEngine.js";
-import { planAnneGrid, planAnneTallGrid, captionHeight, planAnnePageGrid, annePageContent, gridInBox, ANNE_GAP, ANNE_MAX_PER_PAGE } from "./anneLayouts.js";
+import { planAnneGrid, planAnneTallGrid, captionHeight, ANNE_MAX_PER_PAGE } from "./anneLayouts.js";
 
 // Spread layouts for printed photobooks, modeled on the user's hand-made Saal
 // books: a lay-flat double page is designed as one canvas - a background
@@ -852,7 +852,86 @@ export function tilesToText(elements, ctx) {
   });
 }
 
-// --- Anne's compact info card ---------------------------------------------
+// --- Single pages ----------------------------------------------------------
+//
+// ctx.pageStyle (pageStyles.js) says how the book's style fills one page.
+
+// `photos` arranged in `box`, with the style's print look.
+function pagePhotos(photos, box, ctx, variant = ctx.variant) {
+  if (!photos.length) return [];
+  const frames = ctx.pageStyle.frames(photos, box, variant);
+  return photos.map((p, i) => image(p, frames[i], ctx.pageStyle.shadow ? { shadow: true } : {}));
+}
+
+const pageTitleSize = (ctx) => ctx.pageStyle.titleSize * ctx.typeScale * (ctx.textScale?.title || 1);
+
+// A page of photos with an optional heading caption at its foot, and optional
+// sub-heading lines at its top.
+function photoPage(spread, side, ctx, { photos, title = null, headings = [] }) {
+  if (ctx.pageStyle.bleed && photos.length && photos.length <= 4) return bleedPage(spread, side, ctx, { photos, title, headings });
+  const box = ctx.pageStyle.box(spread, side);
+  const size = pageTitleSize(ctx);
+  const capH = title ? captionHeight(size) : 0;
+  const top = headings.length * lineRowH(ctx);
+  const grid = { ...box, y: box.y + top, h: box.h - top - (capH ? capH + ctx.pageStyle.gap : 0) };
+  return [
+    ...lineElements(headings, ctx, { x: box.x, w: box.w, y: box.y }),
+    ...pagePhotos(photos, grid, ctx),
+    ...(title ? [pageTitle(title, { ...box, y: box.y + box.h - capH, h: capH }, size, ctx.pageStyle.titleAlign, ctx)] : []),
+  ];
+}
+
+// One photo over the whole page, the others as prints on it. The title sits in
+// a free corner; with sub-headings, title and sub-headings share a dark band
+// along the top so they stay readable on any photo.
+function bleedPage(spread, side, ctx, { photos, title, headings }) {
+  const page = pageBox(spread, side);
+  const bgIdx = chooseBackdrop(photos, page.w / page.h, 0.6);
+  const bg = photos[bgIdx];
+  const cards = photos.filter((_, i) => i !== bgIdx);
+  const faces = facesInSpread(bg, page);
+  const m = page.w * 0.07;
+  const size = pageTitleSize(ctx);
+  const titleH = title && headings.length ? estimateLines(title, page.w - 2 * m, size, ctx.fonts.title) * size * SAAL_LINE : 0;
+  const bandH = headings.length ? titleH + headings.length * lineRowH(ctx) + m : 0;
+  const area = { ...page, y: page.y + bandH, h: page.h - bandH };
+  const pick = leastFaceCost(
+    [0, 1, 2, 3].map((d) => {
+      const c = cardsOn(cards, area, ctx.variant + d, 0.9);
+      return { ...c, boxes: c.frames };
+    }),
+    faces
+  );
+  const elements = [
+    image(bg, page, { background: true }),
+    ...cards.map((p, i) => image(p, pick.frames[i], { shadow: true })),
+  ];
+  if (bandH) {
+    elements.push({ kind: "panel", frame: { ...page, h: bandH }, color: "#101018", opacity: 0.5 });
+    const x = page.x + m;
+    const w = page.w - 2 * m;
+    if (title) elements.push(pageTitle(title, { x, y: page.y + m / 2, w, h: titleH }, size, "left", ctx, "#ffffff"));
+    elements.push(
+      ...lineElements(headings, ctx, { x, w, y: page.y + m / 2 + titleH }).map((el) => ({
+        ...el,
+        paragraphs: el.paragraphs.map((p) => ({ ...p, color: "#ffffff" })),
+      }))
+    );
+  } else if (title) {
+    elements.push(titleElement(title, page, titleCorner(title, page, pick.freeCorners, ctx, faces), ctx));
+  }
+  return elements;
+}
+
+function pageTitle(title, frame, size, align, ctx, color = ctx.accentColor || "#333333") {
+  return {
+    kind: "text",
+    frame,
+    paragraphs: [{ text: title, role: "title", font: ctx.fonts.title, size, color, align }],
+  };
+}
+
+// --- Compact info card -----------------------------------------------------
 //
 // The full info card (infoCardSpread) takes a whole double page and leaves
 // most of the text page white. The compact one is one page - a photo over
@@ -864,7 +943,14 @@ export function tilesToText(elements, ctx) {
 export function summaryExcerpt(text, max = 240) {
   const clean = String(text || "").replace(/\s+/g, " ").trim();
   if (!clean) return "";
-  const sentences = clean.match(/[^.!?…]+(?:[.!?…]+|$)/g) || [clean];
+  // A period after a short number ("im 12. Jahrhundert") or a common
+  // abbreviation doesn't end a sentence.
+  const notAnEnd = /(?:^|[\s(])(?:\d{1,2}|\p{L}|ca|bzw|usw|etc|Nr|St|Dr|Mt|ff)\.\s*$/u;
+  const sentences = [];
+  for (const part of clean.match(/[^.!?…]+(?:[.!?…]+|$)/g) || [clean]) {
+    if (sentences.length && notAnEnd.test(sentences.at(-1))) sentences[sentences.length - 1] += part;
+    else sentences.push(part);
+  }
   let out = sentences[0].trim();
   if (sentences[1] && (out + " " + sentences[1].trim()).length <= max) out += " " + sentences[1].trim();
   if (out.length > max) out = out.slice(0, out.lastIndexOf(" ", max) > 0 ? out.lastIndexOf(" ", max) : max).trim() + "…";
@@ -872,12 +958,14 @@ export function summaryExcerpt(text, max = 240) {
 }
 
 export function compactInfoCardElements(spread, side, ctx, { card, hero }) {
-  const box = annePageContent(spread, side);
+  const box = ctx.pageStyle.box(spread, side);
   const ts = ctx.typeScale;
   const accent = ctx.accentColor || "#5c7a89";
   const ink = "#2b2b2b";
-  const imageH = box.h * 0.64;
-  const textTop = box.y + imageH + ANNE_GAP;
+  const { bleed, gap, shadow } = ctx.pageStyle;
+  const page = pageBox(spread, side);
+  const photoFrame = bleed ? { ...page, h: page.h * 0.66 } : { x: box.x, y: box.y, w: box.w, h: box.h * 0.64 };
+  const textTop = photoFrame.y + photoFrame.h + gap;
   const textH = box.y + box.h - textTop;
   const body = summaryExcerpt(card.summary) || String(card.subtitle || "");
   const height = (t, size, font) => estimateLines(t, box.w, size, font) * size * SAAL_LINE;
@@ -915,24 +1003,18 @@ export function compactInfoCardElements(spread, side, ctx, { card, hero }) {
     result = layout(k);
   }
   const elements = [];
-  if (hero) elements.push(image(hero, { x: box.x, y: box.y, w: box.w, h: imageH }));
+  if (hero) elements.push(image(hero, photoFrame, bleed ? { background: true } : shadow ? { shadow: true } : {}));
   elements.push(...result.els);
   return elements;
 }
 
-// A spread: the compact card on `side`, `photos` as a grid on the other page.
+// A spread: the compact card on `side`, `photos` on the other page.
 // `title` (the stop heading, when this spread opens a stop without a chapter
-// page) goes as the usual caption under the photo grid.
+// page) goes as a caption under the photos.
 export function infoCardHostSpread(spread, ctx, { card, hero, photos, side, title = null }) {
   const other = side === "left" ? "right" : "left";
-  const capSize = anneCaptionSize(ctx);
-  const grid = planAnnePageGrid(photos, spread, other, { variant: ctx.variant, captionH: title ? captionHeight(capSize) : 0 });
   return {
-    elements: [
-      ...compactInfoCardElements(spread, side, ctx, { card, hero }),
-      ...photos.map((p, i) => image(p, grid.frames[i])),
-      ...(title && grid.caption ? [anneCaption(title, grid.caption, capSize, ctx)] : []),
-    ],
+    elements: [...compactInfoCardElements(spread, side, ctx, { card, hero }), ...photoPage(spread, other, ctx, { photos, title })],
     paper: "#ffffff",
   };
 }
@@ -942,15 +1024,20 @@ export const COMPACT_CARD_MAX_PHOTOS = ANNE_MAX_PER_PAGE;
 // --- A section starting on the right-hand page ----------------------------
 //
 // One spread shared by two sections: the last photos of the previous one on
-// the left page, the opening of the next one on the right - its heading over a
-// photo grid, or (with a story text) a photo over the heading and text.
+// the left page, the opening of the next one on the right - its heading over
+// its photos, or (with a story text) a photo over the heading and text.
 
 // The text block of such an opening page, or null when the story is too long
 // to fit one page (the section then gets its usual full chapter spread).
 function openerText(spread, ctx, { title, narrative, pullQuote }) {
-  const box = annePageContent(spread, "right");
+  const box = ctx.pageStyle.box(spread, "right");
+  // Full-page photo styles put the text on a panel like the chapter spread's.
+  const page = pageBox(spread, "right");
+  const frame = ctx.pageStyle.bleed
+    ? { x: page.x + page.w * 0.1 + PANEL_PAD, y: page.y, w: page.w * 0.8 - 2 * PANEL_PAD, h: page.h * 0.7 }
+    : { ...box, h: box.h * 0.65 };
   const block = textBlock(
-    { ...box, h: box.h * 0.65 },
+    frame,
     {
       title,
       body: splitParagraphs(narrative),
@@ -965,50 +1052,61 @@ function openerText(spread, ctx, { title, narrative, pullQuote }) {
   return block.estimatedHeight <= block.frame.h ? block : null;
 }
 
+const PANEL_PAD = 130;
+
 export const openerTextFits = (spread, ctx, text) => Boolean(openerText(spread, ctx, text));
+
+// The opening page with a story text in a full-page photo style: the photo
+// over the whole page, text (and sub-headings) on a translucent panel placed
+// where it hides the fewest faces.
+function bleedOpener(spread, ctx, right) {
+  const page = pageBox(spread, "right");
+  const block = openerText(spread, ctx, right);
+  const textH = block.estimatedHeight;
+  const panelH = textH + right.headings.length * lineRowH(ctx) + 2 * PANEL_PAD;
+  const faces = right.hero ? facesInSpread(right.hero, page) : [];
+  const candidates = [0.9, 0.5, 0.1].map((pos) => {
+    const y = page.y + Math.max(page.h * 0.04, (page.h - panelH) * pos);
+    const panel = { x: page.x + page.w * 0.1, y, w: page.w * 0.8, h: panelH };
+    return { panel, boxes: [panel] };
+  });
+  const { panel } = leastFaceCost(candidates, faces);
+  const textY = panel.y + PANEL_PAD;
+  return [
+    ...(right.hero ? [image(right.hero, page, { background: true })] : []),
+    { kind: "panel", frame: panel, color: "#ffffff", opacity: right.hero ? 0.82 : 0 },
+    { ...block, frame: { ...block.frame, y: textY, h: textH } },
+    ...lineElements(right.headings, ctx, { x: block.frame.x, w: block.frame.w, y: textY + textH }),
+  ];
+}
 
 // `left` = { photos, title, headings }, `right` = { photos, title, headings,
 // narrative, pullQuote, hero }; `headings` = sub-headings [{ title, subtitle }].
 export function sharedSpread(spread, ctx, { left, right }) {
-  const elements = [];
+  const elements = photoPage(spread, "left", ctx, left);
+  const { gap, shadow } = ctx.pageStyle;
   const rowH = lineRowH(ctx);
-
-  const leftBox = annePageContent(spread, "left");
-  const capSize = anneCaptionSize(ctx);
-  const capH = left.title ? captionHeight(capSize) : 0;
-  const leftTop = left.headings.length * rowH;
-  const leftGrid = gridInBox(
-    left.photos,
-    { ...leftBox, y: leftBox.y + leftTop, h: leftBox.h - leftTop - (capH ? capH + ANNE_GAP : 0) },
-    { preferCols: ctx.variant % 2 === 1 }
-  );
-  elements.push(...lineElements(left.headings, ctx, { x: leftBox.x, w: leftBox.w, y: leftBox.y }));
-  elements.push(...left.photos.map((p, i) => image(p, leftGrid.frames[i])));
-  if (capH) elements.push(anneCaption(left.title, { ...leftBox, y: leftBox.y + leftBox.h - capH, h: capH }, capSize, ctx));
-
-  const box = annePageContent(spread, "right");
-  if (right.narrative || right.pullQuote) {
+  const box = ctx.pageStyle.box(spread, "right");
+  const hasText = right.narrative || right.pullQuote;
+  if (ctx.pageStyle.bleed && hasText) {
+    elements.push(...bleedOpener(spread, ctx, right));
+  } else if (ctx.pageStyle.bleed && right.photos.length) {
+    elements.push(...photoPage(spread, "right", ctx, right));
+  } else if (hasText) {
     const block = openerText(spread, ctx, right);
     const textH = block.estimatedHeight;
-    const headingsH = right.headings.length * rowH;
-    const photoH = box.h - textH - headingsH - ANNE_GAP;
-    if (right.hero) elements.push(image(right.hero, { ...box, h: photoH }));
-    const textY = right.hero ? box.y + photoH + ANNE_GAP : box.y;
+    const photoH = box.h - textH - right.headings.length * rowH - gap;
+    if (right.hero) elements.push(image(right.hero, { ...box, h: photoH }, shadow ? { shadow: true } : {}));
+    const textY = right.hero ? box.y + photoH + gap : box.y;
     elements.push({ ...block, frame: { ...box, y: textY, h: textH } });
     elements.push(...lineElements(right.headings, ctx, { x: box.x, w: box.w, y: textY + textH }));
   } else {
-    const titleH = estimateLines(right.title, box.w, capSize, ctx.fonts.title) * capSize * SAAL_LINE * 1.15;
-    elements.push({
-      kind: "text",
-      frame: { ...box, h: titleH },
-      paragraphs: [
-        { text: right.title, role: "title", font: ctx.fonts.title, size: capSize, color: ctx.accentColor || "#333333", align: "left" },
-      ],
-    });
+    const size = pageTitleSize(ctx);
+    const titleH = estimateLines(right.title, box.w, size, ctx.fonts.title) * size * SAAL_LINE * 1.15;
+    elements.push(pageTitle(right.title, { ...box, h: titleH }, size, "left", ctx));
     elements.push(...lineElements(right.headings, ctx, { x: box.x, w: box.w, y: box.y + titleH }));
-    const top = titleH + right.headings.length * rowH + ANNE_GAP * 0.5;
-    const grid = gridInBox(right.photos, { ...box, y: box.y + top, h: box.h - top }, { preferCols: false });
-    if (grid) elements.push(...right.photos.map((p, i) => image(p, grid.frames[i])));
+    const top = titleH + right.headings.length * rowH + gap * 0.5;
+    elements.push(...pagePhotos(right.photos, { ...box, y: box.y + top, h: box.h - top }, ctx, 0));
   }
   return { elements: [...elements, ...elements.flatMap((el) => captionOverlaysFor(el, ctx))], paper: "#ffffff" };
 }

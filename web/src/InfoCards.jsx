@@ -13,7 +13,7 @@ import GhostwriterPanel from "./GhostwriterPanel.jsx";
 // - it's just candidate names, nothing is generated until the user clicks
 // one, so a wrong guess (an occasional person's name PhotoPrism detected
 // as a photo's subject) costs nothing but an ignored chip.
-export default function InfoCards({ storyId, stopId, suggestedPlaces, infoCards, onChange, bookLayoutPack }) {
+export default function InfoCards({ storyId, stopId, suggestedPlaces, infoCards, onChange }) {
   const { t } = useI18n();
   const [manualName, setManualName] = useState("");
   const [busyPlace, setBusyPlace] = useState(null);
@@ -221,9 +221,6 @@ export default function InfoCards({ storyId, stopId, suggestedPlaces, infoCards,
                 <option value="full">{t("infoCardSizeFull")}</option>
                 <option value="compact">{t("infoCardSizeCompact")}</option>
               </select>
-              {card.bookSize === "compact" && bookLayoutPack !== "anne" && (
-                <p className="route-embed-hint">{t("infoCardSizeCompactHint")}</p>
-              )}
             </div>
             <div className="info-card-placement">
               <span className="control-label">{t("placementLabel")}</span>
