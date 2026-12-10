@@ -23,24 +23,43 @@ const KIND_LABEL = {
 // glyphs Saal uses; otherwise the Google Fonts version is loaded.
 const SAAL_FONT_DIR = join(DATA_DIR, "saal-fonts");
 
+// CEWE's own fonts (Casual, Function) aren't installed on viewers' devices.
+// When their files are copied from the CEWE software into <data>/cewe-fonts as
+// "<Name>-regular.ttf" (optionally -bold, -italic, -bolditalic), the preview
+// loads them from /api/cewe-fonts. Licensed files: never part of the repo or
+// the image.
+const CEWE_FONT_DIR = join(DATA_DIR, "cewe-fonts");
+
+const STYLES = [
+  ["Regular", 400, "normal"],
+  ["Bold", 700, "normal"],
+  ["Italic", 400, "italic"],
+  ["BoldItalic", 700, "italic"],
+];
+
+// [file name, weight, style] of the font files available for `f`.
+function localFaces(f) {
+  const cewe = f.key.startsWith("CEWE-");
+  const dir = cewe ? CEWE_FONT_DIR : SAAL_FONT_DIR;
+  return STYLES.map(([style, weight, fstyle]) => ({
+    file: cewe ? `${f.name}-${style.toLowerCase()}.ttf` : `${f.key}-${style}.otf`,
+    weight,
+    fstyle,
+  }))
+    .filter(({ file }) => existsSync(join(dir, file)))
+    .map((face) => ({ ...face, url: `/api/${cewe ? "cewe" : "saal"}-fonts/${encodeURIComponent(face.file)}` }));
+}
+
 function fontHead(fonts) {
   const used = [...new Map([fonts.title, fonts.body].map((f) => [f.key, f])).values()];
-  const local = used.filter((f) => existsSync(join(SAAL_FONT_DIR, `${f.key}-Regular.otf`)));
+  const local = used.filter((f) => localFaces(f).some((face) => face.weight === 400 && face.fstyle === "normal"));
   const google = used.filter((f) => !local.includes(f) && f.google);
-  const styles = [
-    ["Regular", 400, "normal"],
-    ["Bold", 700, "normal"],
-    ["Italic", 400, "italic"],
-    ["BoldItalic", 700, "italic"],
-  ];
   const faces = local
     .flatMap((f) =>
-      styles
-        .filter(([style]) => existsSync(join(SAAL_FONT_DIR, `${f.key}-${style}.otf`)))
-        .map(
-          ([style, weight, fstyle]) =>
-            `@font-face { font-family: 'SB-${f.key}'; src: url('/api/saal-fonts/${f.key}-${style}.otf') format('opentype'); font-weight: ${weight}; font-style: ${fstyle}; font-display: block; }`
-        )
+      localFaces(f).map(
+        ({ url, weight, fstyle }) =>
+          `@font-face { font-family: 'SB-${f.key}'; src: url('${url}'); font-weight: ${weight}; font-style: ${fstyle}; font-display: block; }`
+      )
     )
     .join("\n");
   return `${faces ? `<style>${faces}</style>` : ""}${

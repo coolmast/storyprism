@@ -107,7 +107,8 @@ function textSvg(el, id, mode) {
       const font = p.font || fontInfo();
       // Saal's own font file when extracted locally (@font-face "SB-<key>",
       // see bookPreview.js), the Google Fonts version otherwise.
-      const generic = font.kind === "serif" ? "serif" : font.kind === "mono" ? "monospace" : "cursive";
+      // Fallback when neither the font file nor an installed font is there.
+      const generic = { serif: "serif", mono: "monospace", text: "sans-serif" }[font.kind] || "cursive";
       const family = `'SB-${font.key}', '${font.name}', ${generic}`;
       return `<p style="margin:0;font-family:${xmlEscape(family)};font-weight:${p.bold ? 700 : 400};font-style:${p.italic ? "italic" : "normal"};font-size:${n(p.size * SAAL_EM)}px;line-height:${n(p.size * SAAL_LINE)}px;color:${p.color};text-align:${p.align};white-space:pre-wrap">${xmlEscape(p.text)}</p>`;
     })

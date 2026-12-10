@@ -2245,6 +2245,10 @@ textarea {
   border: 1px solid var(--preview-border);
   background: var(--preview-surface-2);
   color: var(--preview-text);
+  /* Long product names must not push the select off a phone screen. */
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
 }
 
 .pdf-live-frame {

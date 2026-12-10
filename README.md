@@ -728,6 +728,11 @@ docker compose up --build
   mounted at `/data` (`STORYPRISM_DATA_DIR`). Optional Saal fonts go in
   `/data/saal-fonts` (see the commented bind mount in the compose file) -
   they are never baked into the image.
+- **CEWE's own fonts** (Casual, Function): to show them in the book preview,
+  copy the files from the CEWE software into `/data/cewe-fonts` as
+  `Casual-regular.ttf` and `Function-regular.ttf` (they're licensed, so they
+  are neither in the repo nor in the image). Without them the preview uses a
+  substitute; the exported project is not affected.
 - `PHOTOPRISM_BASE_URL` must be reachable *from inside the container*.
 - SQLite in WAL mode means **one replica** with a local (not NFS) volume -
   relevant for Kubernetes (`replicas: 1`, `strategy: Recreate`).
