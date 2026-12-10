@@ -5,7 +5,7 @@
 name: Docker image
 
 on:
-  push;
+  push:
     branches: [main]
     paths-ignore:
       - "**.md"
