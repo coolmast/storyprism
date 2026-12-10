@@ -331,6 +331,7 @@ export default function StoryEditor({ story, onSaved }) {
     if (target === "intro") markDirty((d) => ({ ...d, bookHideIntro: hidden }));
     else if (target === "outro") markDirty((d) => ({ ...d, bookHideOutro: hidden }));
     else if (target === "chapter") updateStop(stopId, { bookHideText: hidden });
+    else if (target === "start-right") updateStop(stopId, { bookStartRight: hidden });
     else if (target === "info")
       markDirty((d) => ({
         ...d,

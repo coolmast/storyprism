@@ -8,6 +8,8 @@ import {
   layoutWithLines,
   tilePlaceholder,
   tilesToText,
+  sharedSpread,
+  openerTextFits,
   routeMapSpread,
   coverSpread,
   resolveFonts,
@@ -18,6 +20,7 @@ import {
   maxPhotosPerSpread,
   FALLBACK_LAYOUT,
 } from "./spreadLayouts.js";
+import { planAnneTallGrid } from "./anneLayouts.js";
 import { photoAspect, coverRetention } from "../pdfLayoutEngine.js";
 import { dateRange } from "../render.js";
 import { getTheme } from "../themes.js";
@@ -36,6 +39,8 @@ import { embedKind, komootImageUrl, stravaActivityInfo } from "../embeds.js";
 //     chosen by how well the photos' shapes suit each layout, with variety
 //     penalties so the book doesn't repeat itself
 //   - info cards: one spread each (place photo + facts), at their placement
+//   - Anne style, "start on the right page": the previous stop's last photos
+//     move to a left page, this stop opens on the right page next to them
 
 // Most photos a single spread can take (the densest layout's capacity).
 // Per template family (a style's templates are never mixed with another's).
@@ -306,8 +311,25 @@ export function planBook(story, { product: productId, strings } = {}) {
     });
   }
 
-  story.stops.forEach((stop) => {
-    if (isStopEmpty(stop)) return;
+  const anne = packFamilyOf(layoutPack) === "anne";
+  // Can `stop` open on a single page? Needs photos or a story text, and a
+  // story short enough for that page.
+  const canStartRight = (stop) => {
+    if (!anne || !stop?.bookStartRight) return false;
+    const text = !stop.bookHideText && (stop.narrative || stop.pullQuote);
+    if (!text) return stop.photos.some((p) => p.included);
+    return openerTextFits(spreadSize, baseCtx, { title: stop.heading, narrative: stop.narrative, pullQuote: stop.pullQuote });
+  };
+  const filled = story.stops.filter((s) => !isStopEmpty(s));
+  // The previous stop's last photos, waiting to become the left page of the
+  // spread the next stop opens on.
+  let carry = null;
+  const startedRight = new Set();
+
+  filled.forEach((stop, stopIndex) => {
+    const nextStartsRight = canStartRight(filled[stopIndex + 1]);
+    const left = carry;
+    carry = null;
     const allIncludedHere = stop.photos.filter((p) => p.included);
     const { kept: included, skipped } = story.bookKeepBursts
       ? { kept: allIncludedHere, skipped: [] }
@@ -332,10 +354,15 @@ export function planBook(story, { product: productId, strings } = {}) {
     const manualBackdrop = stop.bookChapterBackdropHash
       ? included.find((p) => p.hash === stop.bookChapterBackdropHash)
       : null;
-    const showChapterSpread = hasText || Boolean(manualBackdrop);
+    const showChapterSpread = !left && (hasText || Boolean(manualBackdrop));
 
     let pool = included;
-    if (showChapterSpread) {
+    // Starting on the right page with a story: one photo goes above the text.
+    let openerHero = null;
+    if (left && hasText) {
+      openerHero = manualBackdrop || feat || included[0] || null;
+      pool = included.filter((p) => p !== openerHero);
+    } else if (showChapterSpread) {
       const spreadAspect = spreadSize.w / spreadSize.h;
       const backdrop =
         manualBackdrop ||
@@ -452,19 +479,42 @@ export function planBook(story, { product: productId, strings } = {}) {
     let seg = []; // photos (and tile placeholders) since the last break
     let lines = []; // sub-heading lines waiting for their segment: { h, at }
     let pinCursor = 0;
-    let titleOpen = !showChapterSpread; // the stop heading rides on the first photo spread
+    let titleOpen = !showChapterSpread && !left; // the stop heading rides on the first photo spread
     const pins = stop.bookSpreadCounts || [];
 
+    let lastBuilt = null; // the latest photo spread, to add late sub-headings to
     const flush = () => {
-      if (!seg.length) return;
+      // Sub-headings without any photo wait for the next spread.
+      if (!seg.some((p) => !p.__tile)) {
+        lines = [...lines, ...seg.map((p) => ({ h: p.__tile }))].map((l) => ({ h: l.h, at: 0 }));
+        seg = [];
+        return;
+      }
       const chunks = chunkIntoSpreads(seg, weights, spreadSize, nextVariant, pins.slice(pinCursor));
       let start = 0;
       chunks.forEach((c, idx) => {
         const end = start + c.photos.length;
         const last = idx === chunks.length - 1;
-        const mine = lines
+        let mine = lines
           .filter((l) => (l.at >= start && l.at < end) || (last && l.at >= end))
           .map((l) => ({ ...l.h, after: Math.min(c.photos.length, Math.max(0, l.at - start)) }));
+        // A "text box" sub-heading turns its spread into the tall-photo
+        // layout and fills the space beside that photo. Without a portrait
+        // photo there (or with another layout pinned) it stays a line.
+        let layoutId = c.layoutId;
+        let sideText = mine.find((h) => h.side);
+        // (Squares next to fewer than 5 photos become lines, see build().)
+        const realPhotos = c.photos.filter((p) => !p.__tile);
+        const cells = realPhotos.length < 5 ? realPhotos : c.photos;
+        if (
+          sideText &&
+          (!c.layoutPinned || c.layoutId === "anne-tall-grid") &&
+          planAnneTallGrid(cells, spreadSize, { variant: c.variant, textBox: true })
+        ) {
+          layoutId = "anne-tall-grid";
+          mine = mine.filter((h) => h !== sideText);
+        } else sideText = undefined;
+        const extra = { title: titleOpen ? stop.heading : null, lines: mine, sideText };
         out.push({
           kind: "photos",
           ...tag,
@@ -472,8 +522,9 @@ export function planBook(story, { product: productId, strings } = {}) {
           photoCount: c.photos.filter((p) => !p.__tile).length,
           pinned: c.pinned,
           layoutPinned: c.layoutPinned,
-          ...build(c.layoutId, c.photos, c.variant, { title: titleOpen ? stop.heading : null, lines: mine }),
+          ...build(layoutId, c.photos, c.variant, extra),
         });
+        lastBuilt = { entry: out.at(-1), layoutId, photos: c.photos, variant: c.variant, extra };
         titleOpen = false;
         start = end;
       });
@@ -528,12 +579,49 @@ export function planBook(story, { product: productId, strings } = {}) {
 
     let i = 0;
     let qi = 0;
+    if (left) {
+      // Sub-headings at the very start belong on the opening page.
+      let photos = [];
+      if (!hasText) {
+        const nextPos = items.find((it) => it.pos > 0)?.pos ?? pool.length;
+        let take = Math.min(PAGE_WINDOW, nextPos, pool.length);
+        // Don't leave a single photo behind for a spread of its own.
+        if (pool.length - take === 1 && nextPos >= pool.length) take = pool.length;
+        photos = pool.slice(0, take);
+        i = take;
+      }
+      // ... as do all of them when no photo is left for a later spread.
+      const headings = items.filter((it) => it.type === "sub" && (it.pos === 0 || i >= pool.length));
+      const rest = items.filter((it) => !headings.includes(it));
+      items.length = 0;
+      items.push(...rest);
+      const ctx = { ...baseCtx, variant: nextVariant() };
+      stopSpreads.push({
+        kind: "shared",
+        ...tag,
+        layoutId: "shared-start",
+        layoutLabel: "Anne: new section on the right page",
+        ...(hasText ? { toggle: { target: "chapter", stopId: stop.id } } : {}),
+        ...sharedSpread(spreadSize, ctx, {
+          left,
+          right: {
+            title: stop.heading,
+            narrative: hasText ? stop.narrative : null,
+            pullQuote: hasText ? stop.pullQuote : null,
+            hero: openerHero,
+            photos,
+            headings: headings.map((it) => it.h),
+          },
+        }),
+      });
+      startedRight.add(stop.id);
+    }
     for (;;) {
       while (qi < items.length && items[qi].pos <= i) {
         const it = items[qi++];
         if (it.type === "sub") {
           if (it.h.style === "tile" && packFamily === "anne") seg.push(tilePlaceholder({ title: it.h.title, subtitle: it.h.subtitle }));
-          else lines.push({ h: { title: it.h.title, subtitle: it.h.subtitle }, at: seg.length });
+          else lines.push({ h: { title: it.h.title, subtitle: it.h.subtitle, side: it.h.style === "side" && anne }, at: seg.length });
         } else if (packFamily === "anne" && it.c.bookSize === "compact") {
           const nextPos = qi < items.length ? items[qi].pos : pool.length;
           const consumed = hostCompact(it.c, i, nextPos);
@@ -550,7 +638,38 @@ export function planBook(story, { product: productId, strings } = {}) {
       seg.push(pool[i]);
       i++;
     }
+    if (nextStartsRight) {
+      // Hold the last photos back: they become the left page of the next
+      // stop's opening spread. (Nothing to hold back if this stop doesn't end
+      // on photos - the next one then starts normally.)
+      const real = seg.filter((p) => !p.__tile).length;
+      const keep = real <= 6 ? real : real <= 8 ? 4 : 5;
+      let cut = seg.length;
+      for (let n = 0; n < keep; ) if (!seg[--cut].__tile) n++;
+      if (keep > 0) {
+        if (real === keep) cut = 0;
+        const tail = seg.slice(cut);
+        const tailLines = lines.filter((l) => l.at >= cut);
+        lines = lines.filter((l) => l.at < cut);
+        seg = seg.slice(0, cut);
+        const headings = [...tail.filter((p) => p.__tile).map((p) => p.__tile), ...tailLines.map((l) => l.h)];
+        // Sub-headings of the part that stays behind still need a spread.
+        if (!seg.length) {
+          headings.unshift(...lines.map((l) => l.h));
+          lines = [];
+        }
+        flush();
+        carry = { photos: tail.filter((p) => !p.__tile), headings, title: titleOpen ? stop.heading : null };
+      }
+    }
     flush();
+    // Sub-headings after the stop's last photo go to the foot of its last
+    // photo spread.
+    if (lines.length && lastBuilt) {
+      const { entry, layoutId, photos, variant: v, extra } = lastBuilt;
+      const late = lines.map((l) => ({ ...l.h, after: photos.length }));
+      Object.assign(entry, build(layoutId, photos, v, { ...extra, lines: [...extra.lines, ...late] }));
+    }
 
     // The route map comes right after the first spread (the one carrying the
     // stop title, or the chapter page).
@@ -637,6 +756,7 @@ export function planBook(story, { product: productId, strings } = {}) {
     childArticleID: childArticleIdFor(product, numPages),
     blankSpreads: blanks,
     hiddenItems,
+    startedRight,
     burstSkips,
   };
 }

@@ -567,6 +567,7 @@ export function getStory(id) {
         bookLayoutOverride: s.book_layout_override || null,
         bookSpreadCounts: parseSpreadCounts(s.book_spread_counts),
         bookHideText: !!s.book_hide_text,
+        bookStartRight: !!s.book_start_right,
         bookChapterBackdropHash: s.book_chapter_backdrop_hash || null,
         suggestedPlaces: suggestPlacesForStop(
           includedRows.map((p) => ({ title: p.title, placeLabel: p.place_label }))
@@ -595,7 +596,7 @@ export function getStory(id) {
           id: h.id,
           title: h.title,
           subtitle: h.subtitle,
-          style: h.style === "tile" ? "tile" : "line",
+          style: ["tile", "side"].includes(h.style) ? h.style : "line",
           afterPhotoId: h.after_photo_id ?? null,
           photoPosition: h.photo_position,
         })),
@@ -638,8 +639,8 @@ const updateStoryStmt = db.prepare(
 // Position is included so inserting a stop in the middle (or reordering)
 // is reflected, same as photos already work.
 const upsertStopStmt = db.prepare(`
-  INSERT INTO stops (id, story_id, position, lat, lng, place_label, started_at, ended_at, heading, narrative, research, pull_quote, pdf_template_override, book_layout_override, book_spread_counts, book_hide_text, book_chapter_backdrop_hash)
-  VALUES (@id, @storyId, @position, @lat, @lng, @placeLabel, @startedAt, @endedAt, @heading, @narrative, @research, @pullQuote, @pdfTemplateOverride, @bookLayoutOverride, @bookSpreadCounts, @bookHideText, @bookChapterBackdropHash)
+  INSERT INTO stops (id, story_id, position, lat, lng, place_label, started_at, ended_at, heading, narrative, research, pull_quote, pdf_template_override, book_layout_override, book_spread_counts, book_hide_text, book_chapter_backdrop_hash, book_start_right)
+  VALUES (@id, @storyId, @position, @lat, @lng, @placeLabel, @startedAt, @endedAt, @heading, @narrative, @research, @pullQuote, @pdfTemplateOverride, @bookLayoutOverride, @bookSpreadCounts, @bookHideText, @bookChapterBackdropHash, @bookStartRight)
   ON CONFLICT(id) DO UPDATE SET
     position = excluded.position,
     lat = excluded.lat,
@@ -655,6 +656,7 @@ const upsertStopStmt = db.prepare(`
     book_layout_override = excluded.book_layout_override,
     book_spread_counts = excluded.book_spread_counts,
     book_hide_text = excluded.book_hide_text,
+    book_start_right = excluded.book_start_right,
     book_chapter_backdrop_hash = excluded.book_chapter_backdrop_hash
 `);
 // Matched by id alone (a photo's id is globally unique, not just within its
@@ -756,6 +758,7 @@ export function updateStory(id, data) {
         bookLayoutOverride: SPREAD_LAYOUT_IDS.includes(stop.bookLayoutOverride) ? stop.bookLayoutOverride : null,
         bookSpreadCounts: serializeSpreadCounts(stop.bookSpreadCounts),
         bookHideText: stop.bookHideText ? 1 : 0,
+        bookStartRight: stop.bookStartRight ? 1 : 0,
         bookChapterBackdropHash: stop.bookChapterBackdropHash || null,
         heading: stop.heading ?? "",
         narrative: stop.narrative ?? "",
@@ -809,7 +812,7 @@ export function updateStory(id, data) {
           stopId: stop.id,
           title: String(h.title).trim(),
           subtitle: String(h.subtitle || "").trim(),
-          style: h.style === "tile" ? "tile" : "line",
+          style: ["tile", "side"].includes(h.style) ? h.style : "line",
           afterPhotoId: typeof h.afterPhotoId === "string" ? h.afterPhotoId : null,
           position: index,
           photoPosition:

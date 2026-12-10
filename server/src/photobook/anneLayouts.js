@@ -224,7 +224,10 @@ export function pickTallPhoto(photos) {
 // bleeds off the top, bottom and - when it hugs the outer edge - the side),
 // a caption / a few small photos in the rest of its page, a grid on the
 // other page. `photos` keeps its order; the tall one is lifted out of it.
-export function planAnneTallGrid(photos, spread, { variant = 0, captionH = 0 } = {}) {
+// With `textBox` the free strip holds a sub-heading box (`textFrame`, under
+// the caption if there is one); small photos only stay in the strip when the
+// grid page couldn't take them all.
+export function planAnneTallGrid(photos, spread, { variant = 0, captionH = 0, textBox = false } = {}) {
   const tallIdx = pickTallPhoto(photos);
   if (tallIdx < 0) return null;
   const tall = photos[tallIdx];
@@ -253,7 +256,9 @@ export function planAnneTallGrid(photos, spread, { variant = 0, captionH = 0 } =
 
   // A short column of small photos in the strip when there are enough photos;
   // otherwise the strip holds the caption (or stays white).
-  const inStrip = stripUsable && rest.length >= 6 ? Math.min(3, Math.floor(rest.length / 3)) : 0;
+  if (textBox && !stripUsable) return null;
+  const wanted = stripUsable && rest.length >= 6 ? Math.min(3, Math.floor(rest.length / 3)) : 0;
+  const inStrip = textBox && rest.length <= ANNE_MAX_PER_PAGE - 2 ? 0 : wanted;
   const stripPhotos = rest.slice(0, inStrip);
   const gridPhotos = rest.slice(inStrip);
   if (gridPhotos.length < 2) return null;
@@ -267,6 +272,19 @@ export function planAnneTallGrid(photos, spread, { variant = 0, captionH = 0 } =
   let strip = null;
   let caption = null;
   let stripCost = 0;
+  if (textBox) {
+    const capH = captionH ? captionH + ANNE_GAP : 0;
+    const free = { ...stripBox, y: stripBox.y + capH, h: stripBox.h - capH };
+    const textFrame = inStrip ? { ...free, h: free.h * 0.45 } : free;
+    if (inStrip) {
+      const below = { ...free, y: free.y + textFrame.h + ANNE_GAP, h: free.h - textFrame.h - ANNE_GAP };
+      strip = gridInBox(stripPhotos, below, { preferCols: false });
+      if (!strip) return null;
+      stripCost = strip.cost;
+    }
+    if (captionH) caption = captionBoxFor(stripBox);
+    return { ...finish(tallIdx, tallFrame, grid, strip, caption, stripCost, stripPhotos, gridPhotos), textFrame };
+  }
   if (inStrip) {
     const capH = captionH && stripUsable ? captionH + ANNE_GAP : 0;
     const box = { ...stripBox, y: stripBox.y + capH, h: stripBox.h - capH };
