@@ -27,9 +27,14 @@ const prints = ({ margin, gap, fill, shadow, perPage }) => ({
   frames: (photos, box, variant) => collage(photos, box, { gap, fillTolerance: fill, variant }).boxes,
 });
 
+// Photobook and Classic fill a page like their double pages do: one photo
+// running off all edges with up to three prints on it. The margins only
+// matter for text.
+const bleed = (options) => ({ ...prints(options), bleed: true });
+
 const PAGE_STYLES = {
-  photobook: prints({ margin: 190, gap: 60, fill: 0.9, shadow: true, perPage: 5 }),
-  classic: prints({ margin: 230, gap: 90, fill: 0.9, shadow: true, perPage: 4 }),
+  photobook: bleed({ margin: 190, gap: 60, fill: 0.9, shadow: true, perPage: 3 }),
+  classic: bleed({ margin: 230, gap: 90, fill: 0.9, shadow: true, perPage: 3 }),
   airy: prints({ margin: 320, gap: 200, fill: 2, shadow: true, perPage: 3 }),
   dense: prints({ margin: 130, gap: 25, fill: 0.8, shadow: false, perPage: 5 }),
   // Anne: a tidy grid edge to edge of the content area, centered captions.
