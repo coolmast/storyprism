@@ -177,6 +177,16 @@ app.use(
   })
 );
 
+// CEWE's own fonts, if copied into the data directory (see bookPreview.js).
+app.use(
+  "/api/cewe-fonts",
+  express.static(path.join(DATA_DIR, "cewe-fonts"), {
+    index: false,
+    maxAge: "7d",
+    setHeaders: (res) => res.set("Access-Control-Allow-Origin", "*"),
+  })
+);
+
 app.get("/api/book-products", (req, res) => {
   res.json({
     products: Object.entries(BOOK_PRODUCTS).map(([id, p]) => ({ id, label: p.label, vendor: p.vendor || "saal" })),
