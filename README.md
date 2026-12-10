@@ -742,11 +742,12 @@ docker compose up --build
 - Browser: `CHROME_EXECUTABLE_PATH` (set to the image's Chromium) and
   `CHROME_NO_SANDBOX=1` are preset in the image; outside a container the
   installed Google Chrome is used as before.
-- **CI image build**: `.github/workflows/docker.yml` is a manual workflow
-  (Actions tab -> "Docker image" -> Run workflow). It lints, builds the web UI
-  and builds the image for `linux/amd64`. Tick **push** to publish it to
-  `ghcr.io/<owner>/<repo>` (tags: the commit sha, plus the optional extra tag
-  you type in). The package is linked to this (public) repository, so it is
+- **CI image build**: `.github/workflows/docker.yml` runs on every push to
+  `main` (docs-only changes are skipped): it lints, builds the web UI, builds
+  the image for `linux/amd64` and publishes it to `ghcr.io/<owner>/<repo>`
+  (tags: `main` and the commit sha). It can also be run by hand (Actions tab ->
+  "Docker image" -> Run workflow), where publishing only happens if **push** is
+  ticked. The package is linked to this (public) repository, so it is
   public too and can be pulled without credentials.
 
 ### Exposing the dev server through a reverse proxy
@@ -827,7 +828,7 @@ from nginx itself, not from this app). Raise it to match, e.g.
       from Coastal, which had ended up sharing a heading font and a very
       similar palette
 - [x] Containerized: `Dockerfile` + `docker-compose.yml` (see "Running in
-      Docker"), plus a manual GitHub Actions image build/push. Still open:
+      Docker"), plus an automatic GitHub Actions image build/push. Still open:
       Kubernetes manifests
 - [x] Rebuilt the PDF export as a real print-design system: 8 page
       templates, 3 layout packs, 4 paper sizes/aspect ratios, automatic
