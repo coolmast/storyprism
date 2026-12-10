@@ -408,7 +408,11 @@ hold it legibly.
   (`bookPlanner.js`) treats the markers as part of the sequence - a full
   card splits the photos into two runs that are laid out separately, a
   compact card takes one page next to the photos right after it, a
-  sub-heading is a line or a square cell at its spot. Items saved before
+  sub-heading is a line or a square cell at its spot (Anne style also: a
+  text box filling the space beside a tall photo, if that spread has a
+  portrait photo). In the Anne style a stop can also "start on the right
+  page" (toggle in the book preview, `bookStartRight`): the previous stop's
+  last photos take the left page of its opening spread. Items saved before
   that only carry `photoPosition` (0-1) / `placement`, which map to the
   same fraction of the photo sequence. and an optional `heroPhotoHash`, picked from the
   stop's photos that matched the same place name/label used to generate

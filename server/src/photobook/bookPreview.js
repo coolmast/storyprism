@@ -177,6 +177,17 @@ export function buildBookPreviewHtml(story) {
     </figure>`;
   };
 
+  // Anne style: every section but the first can open on a right-hand page.
+  const startRightBtn = (stop) => {
+    if (packFamily !== "anne" || stop.id === story.stops[0]?.id) return "";
+    const on = !!stop.bookStartRight;
+    const failed = on && !plan.startedRight.has(stop.id);
+    const data = escapeHtml(JSON.stringify({ target: "start-right", stopId: stop.id, hidden: !on }));
+    return `<button type="button" class="bp-toggle bp-start-right${on ? " bp-on" : ""}" data-toggle="${data}" aria-pressed="${on}">${on ? "✓ " : ""}Start on right page</button>${
+      failed ? `<span class="bp-warn" title="The previous section has to end with photos, and a story text has to fit on one page">⚠ not possible here</span>` : ""
+    }`;
+  };
+
   const groupsHtml = groups
     .map((g) => {
       const stop = stopsById.get(g.key);
@@ -187,6 +198,7 @@ export function buildBookPreviewHtml(story) {
                 ? ` <button type="button" class="bp-reset" data-stop-id="${escapeHtml(stop.id)}" title="Let the photos of this stop be paced automatically again">↺ Auto</button>`
                 : ""
             }</span>
+            ${startRightBtn(stop)}
             <select class="bp-override" data-stop-id="${escapeHtml(stop.id)}">
               <option value="">Automatic</option>
               ${layoutOptions
@@ -225,6 +237,9 @@ ${fontHead(plan.fonts)}
   .bp-summary b { color: #fff; }
   .bp-warn { color: #f5c26b; }
   .bp-group { margin-bottom: 18px; }
+  .bp-start-right { font-weight: 400; margin-left: auto; }
+  .bp-on { border-color: #e08a52; color: #ffd2b0; }
+  .bp-group-head { flex-wrap: wrap; }
   .bp-group-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 2px 8px; font-weight: 600; font-size: 14px; }
   .bp-override { font: inherit; font-size: 13px; font-weight: 400; padding: 4px 6px; border-radius: 6px; border: 1px solid #666; background: #444; color: #eee; max-width: 55%; }
   .bp-spread-override { font: inherit; font-size: 12px; padding: 3px 5px; border-radius: 6px; border: 1px solid #666; background: #444; color: #eee; max-width: 40%; }
