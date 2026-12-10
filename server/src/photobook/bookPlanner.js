@@ -21,6 +21,7 @@ import {
   FALLBACK_LAYOUT,
 } from "./spreadLayouts.js";
 import { planAnneTallGrid } from "./anneLayouts.js";
+import { getPageStyle, tailSize } from "./pageStyles.js";
 import { photoAspect, coverRetention } from "../pdfLayoutEngine.js";
 import { dateRange } from "../render.js";
 import { getTheme } from "../themes.js";
@@ -249,7 +250,9 @@ export function planBook(story, { product: productId, strings } = {}) {
   const layoutPack = getBookLayoutPack(story.bookLayoutPack);
   // User text size choice (Photobook panel), on top of the product scale.
   const textScale = { title: story.bookTitleScale || 1, body: story.bookBodyScale || 1 };
-  const baseCtx = { typeScale, accentColor: theme.accent, fonts, textScale };
+  // How this style fills a single page (pageStyles.js).
+  const pageStyle = getPageStyle(story.bookLayoutPack);
+  const baseCtx = { typeScale, accentColor: theme.accent, fonts, textScale, pageStyle };
   // Text parts the user took out of the book (re-addable in the preview).
   const hiddenItems = [];
 
@@ -535,7 +538,7 @@ export function planBook(story, { product: productId, strings } = {}) {
 
     // Photos a compact card shares its spread with: up to a page worth, never
     // across another placeholder.
-    const PAGE_WINDOW = 5;
+    const PAGE_WINDOW = pageStyle.perPage;
     const hostCompact = (card, i, nextPos) => {
       const after = pool.slice(i, Math.min(i + PAGE_WINDOW, nextPos, pool.length));
       let photos;
@@ -643,7 +646,7 @@ export function planBook(story, { product: productId, strings } = {}) {
       // stop's opening spread. (Nothing to hold back if this stop doesn't end
       // on photos - the next one then starts normally.)
       const real = seg.filter((p) => !p.__tile).length;
-      const keep = real <= 6 ? real : real <= 8 ? 4 : 5;
+      const keep = tailSize(pageStyle, real);
       let cut = seg.length;
       for (let n = 0; n < keep; ) if (!seg[--cut].__tile) n++;
       if (keep > 0) {
