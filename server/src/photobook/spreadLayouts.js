@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { photoAspect, coverRetention, collage, pickBackdrop, cardLayout, resolutionFitness } from "../pdfLayoutEngine.js";
-import { planAnneGrid, planAnneTallGrid, captionHeight, ANNE_MAX_PER_PAGE } from "./anneLayouts.js";
+import { planAnneGrid, planAnneTallGrid, pickTallPhoto, captionHeight, ANNE_MAX_PER_PAGE } from "./anneLayouts.js";
 
 // Spread layouts for printed photobooks, modeled on the user's hand-made Saal
 // books: a lay-flat double page is designed as one canvas - a background
@@ -966,6 +966,44 @@ export function headingSquareSpread(cells, spread, ctx) {
     ],
     paper: "#ffffff",
   };
+}
+
+// A double page with a text box beside a tall photo, for the styles without
+// Anne's tall-photo grid: the most upright photo shares a page with the box,
+// the other photos fill the facing page the style's usual way. Needs a
+// portrait photo among `photos`.
+export function textBesideSpread(photos, spread, ctx) {
+  const tallIdx = pickTallPhoto(photos);
+  const tall = photos[tallIdx];
+  const rest = photos.filter((_, i) => i !== tallIdx);
+  const side = ctx.variant % 2 ? "right" : "left";
+  const other = side === "left" ? "right" : "left";
+  const page = pageBox(spread, side);
+  const { bleed, shadow } = ctx.pageStyle;
+  // Full-page styles run the tall photo off the page's outer edge; the others
+  // keep it inside their margins, like their prints.
+  const area = bleed ? page : ctx.pageStyle.box(spread, side);
+  const photoW = area.w * (bleed ? 0.62 : 0.56);
+  const photoH = bleed ? area.h : Math.min(area.h, photoW / Math.max(0.6, photoAspect(tall)));
+  const photoFrame = {
+    x: side === "left" ? area.x : area.x + area.w - photoW,
+    y: area.y + (area.h - photoH) / 2,
+    w: photoW,
+    h: photoH,
+  };
+  const pad = page.w * 0.04;
+  const textX = side === "left" ? photoFrame.x + photoW + pad : area.x + (bleed ? pad : 0);
+  const textFrame = { x: textX, y: area.y + area.h * 0.2, w: area.w - photoW - (bleed ? 2 * pad : pad), h: area.h * 0.6 };
+  const elements = [
+    image(tall, photoFrame, !bleed && shadow ? { shadow: true } : {}),
+    ...tilesToText([{ frame: textFrame, photo: tilePlaceholder(ctx.sideText) }], ctx),
+    ...photoPage(spread, other, ctx, { photos: rest }),
+  ];
+  if (ctx.title) {
+    const frame = { x: textFrame.x, y: area.y + (bleed ? pad * 2 : 0), w: textFrame.w, h: area.h * 0.15 };
+    elements.push(pageTitle(ctx.title, frame, pageTitleSize(ctx) * 0.9, "center", ctx));
+  }
+  return { elements, paper: "#ffffff" };
 }
 
 // --- Compact info card -----------------------------------------------------
