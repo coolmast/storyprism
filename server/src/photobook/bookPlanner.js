@@ -133,6 +133,13 @@ function chunkIntoSpreads(photos, weights, spread, nextVariant, pinned = []) {
       }
       if (!best) best = { id: FALLBACK_LAYOUT[family], k: 1 };
     }
+    // A pinned layout can end up with fewer photos than it can hold (photos
+    // removed since, or an info card splitting the run): pick one that fits
+    // instead. The saved pin stays and applies again once there are enough.
+    const count = Math.min(best.k, remaining);
+    if (best.layoutPinned && count < SPREAD_LAYOUTS[best.id].photos.min) {
+      best = { ...best, id: bestLayoutFor(photos.slice(i, i + count), weights, spread, recent), layoutPinned: false };
+    }
     spreads.push({
       layoutId: best.id,
       photos: photos.slice(i, i + best.k),
