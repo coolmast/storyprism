@@ -56,7 +56,11 @@ function makeStory(options) {
   ];
   stops[0].infoCards = [card("p1-6", "full")];
   stops[3].subheadings = [sub("A", "line", "p4-7")];
-  if (options === "opener") {
+  if (options === "cards") {
+    // Compact info cards with a portrait photo, on either side.
+    stops[0].infoCards = [{ ...card("p1-4", "compact"), bookCardStyle: "tall-left" }];
+    stops[3].infoCards = [{ ...card("p4-9", "compact"), bookCardStyle: "tall-right", bookHostCount: 4 }];
+  } else if (options === "opener") {
     // The tall-photo chapter opener and a rectangle heading.
     stops[1].bookChapterStyle = "tall";
     stops[3].subheadings.push(sub("D", "rect", "p4-5"));
@@ -90,6 +94,10 @@ for (const product of PRODUCTS) {
     for (const options of [false, true]) {
       const plan = planBook({ ...makeStory(options), bookLayoutPack: pack }, { product });
       results[`${product} / ${pack} / ${options ? "with section options" : "plain"}`] = [plan.cover, ...plan.spreads].map(fingerprint);
+    }
+    {
+      const plan = planBook({ ...makeStory("cards"), bookLayoutPack: pack }, { product });
+      results[`${product} / ${pack} / with portrait info cards`] = [plan.cover, ...plan.spreads].map(fingerprint);
     }
     {
       const plan = planBook({ ...makeStory("opener"), bookLayoutPack: pack }, { product });

@@ -675,12 +675,25 @@ export function planBook(story, { product: productId, strings } = {}) {
         photos = tail;
         side = "right";
       }
+      // A portrait card takes the most upright of the photos beside it (unless
+      // the user picked the card's photo), so it is not shown twice.
+      let hero = heroFor(card);
+      let heroTaken = 0;
+      if (card.bookCardStyle?.startsWith("tall")) {
+        const picked = heroForCard(card, stop);
+        const at = picked || photos.length <= 2 ? -1 : pickTallPhoto(photos);
+        if (at >= 0) {
+          hero = photos[at];
+          photos = photos.filter((_, k) => k !== at);
+          heroTaken = 1;
+        } else hero = picked || included[pickTallPhoto(included)] || hero;
+      }
       const hostTitle = titleOpen && !seg.length && !out.length ? stop.heading : null;
       flush();
       const ctx = { ...baseCtx, variant: nextVariant() };
       const { elements, paper } = infoCardHostSpread(spreadSize, ctx, {
         card,
-        hero: heroFor(card),
+        hero,
         photos,
         side,
         title: hostTitle,
@@ -691,7 +704,7 @@ export function planBook(story, { product: productId, strings } = {}) {
         ...tag,
         layoutId: "info-card-compact",
         layoutLabel: "Info card + photos",
-        host: { stopId: stop.id, cardIndex: allCards.indexOf(card), count: photos.length, max: HOST_MAX, pinned: Number.isInteger(card.bookHostCount) && card.bookHostCount >= 2 },
+        host: { stopId: stop.id, cardIndex: allCards.indexOf(card), count: photos.length + heroTaken, max: HOST_MAX, pinned: Number.isInteger(card.bookHostCount) && card.bookHostCount >= 2 },
         toggle: { target: "info", stopId: stop.id, cardIndex: allCards.indexOf(card) },
         elements: [...elements, ...elements.flatMap((el) => captionOverlaysFor(el, ctx))],
         paper,

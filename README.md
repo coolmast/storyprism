@@ -355,7 +355,10 @@ hold it legibly.
   marker between the photos (`IncludedPhotoGrid.jsx`); the planner
   (`bookPlanner.js`) treats the markers as part of the sequence - a full
   card splits the photos into two runs that are laid out separately, a
-  compact card takes one page next to the photos right after it, a
+  compact card takes one page next to the photos right after it (landscape
+  photo above the text, or with `bookCardStyle` `tall-left`/`tall-right` a
+  portrait photo beside it; `bookHostCount` sets how many photos stand beside
+  it), a
   sub-heading is a line or a square among the photos at its spot (or, in every style, a
   text box filling the space beside a tall photo, if that spread has a
   portrait photo). In every style a stop can also "start on the right

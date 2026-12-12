@@ -150,6 +150,8 @@ ensureColumn("stop_info_cards", "book_hidden", "INTEGER NOT NULL DEFAULT 0");
 ensureColumn("stop_info_cards", "book_size", "TEXT NOT NULL DEFAULT 'full'");
 // How many photos a compact card shares its spread with (NULL = automatic).
 ensureColumn("stop_info_cards", "book_host_count", "INTEGER");
+// Compact card layout: NULL = landscape photo above the text, else 'tall-left' / 'tall-right' (portrait photo on that side of its page, text beside it).
+ensureColumn("stop_info_cards", "book_card_style", "TEXT");
 ensureColumn("stories", "book_title_scale", "REAL NOT NULL DEFAULT 1");
 ensureColumn("stories", "book_body_scale", "REAL NOT NULL DEFAULT 1");
 // The query that created this story - re-run later by "check for new

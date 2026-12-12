@@ -222,6 +222,20 @@ export default function InfoCards({ storyId, stopId, suggestedPlaces, infoCards,
                 <option value="compact">{t("infoCardSizeCompact")}</option>
               </select>
             </div>
+            {card.bookSize === "compact" && (
+              <div className="info-card-size">
+                <span className="control-label">{t("infoCardStyleLabel")}</span>
+                <select
+                  className="settings-select"
+                  value={card.bookCardStyle === "tall-left" || card.bookCardStyle === "tall-right" ? card.bookCardStyle : ""}
+                  onChange={(e) => updateCard(card.id, { bookCardStyle: e.target.value || null })}
+                >
+                  <option value="">{t("infoCardStyleLandscape")}</option>
+                  <option value="tall-left">{t("infoCardStyleTallLeft")}</option>
+                  <option value="tall-right">{t("infoCardStyleTallRight")}</option>
+                </select>
+              </div>
+            )}
             <div className="info-card-placement">
               <span className="control-label">{t("placementLabel")}</span>
               <p className="route-embed-hint">{t("placementDragHint")}</p>

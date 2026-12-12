@@ -603,6 +603,7 @@ export function getStory(id) {
           bookHidden: !!c.book_hidden,
           bookSize: c.book_size === "compact" ? "compact" : "full",
           bookHostCount: c.book_host_count >= 2 ? c.book_host_count : null,
+          bookCardStyle: c.book_card_style === "tall-left" || c.book_card_style === "tall-right" ? c.book_card_style : null,
           placeName: c.place_name,
           subtitle: c.subtitle,
           summary: c.summary,
@@ -682,8 +683,8 @@ const insertSubheadingStmt = db.prepare(`
   VALUES (@id, @stopId, @title, @subtitle, @position, @photoPosition, @style, @afterPhotoId)
 `);
 const insertInfoCardStmt = db.prepare(`
-  INSERT INTO stop_info_cards (id, stop_id, place_name, subtitle, summary, facts, position, placement, photo_position, hero_photo_hash, website_url, book_hidden, book_size, book_host_count, after_photo_id)
-  VALUES (@id, @stopId, @placeName, @subtitle, @summary, @facts, @position, @placement, @photoPosition, @heroPhotoHash, @websiteUrl, @bookHidden, @bookSize, @bookHostCount, @afterPhotoId)
+  INSERT INTO stop_info_cards (id, stop_id, place_name, subtitle, summary, facts, position, placement, photo_position, hero_photo_hash, website_url, book_hidden, book_size, book_host_count, book_card_style, after_photo_id)
+  VALUES (@id, @stopId, @placeName, @subtitle, @summary, @facts, @position, @placement, @photoPosition, @heroPhotoHash, @websiteUrl, @bookHidden, @bookSize, @bookHostCount, @bookCardStyle, @afterPhotoId)
 `);
 const touchStoryStmt = db.prepare("UPDATE stories SET updated_at = @now WHERE id = @id");
 
@@ -832,6 +833,7 @@ export function updateStory(id, data) {
           bookHidden: card.bookHidden ? 1 : 0,
           bookSize: card.bookSize === "compact" ? "compact" : "full",
           bookHostCount: Number.isInteger(card.bookHostCount) && card.bookHostCount >= 2 ? Math.min(card.bookHostCount, 12) : null,
+          bookCardStyle: card.bookCardStyle === "tall-left" || card.bookCardStyle === "tall-right" ? card.bookCardStyle : null,
           afterPhotoId: typeof card.afterPhotoId === "string" ? card.afterPhotoId : null,
           stopId: stop.id,
           placeName: card.placeName || "",
