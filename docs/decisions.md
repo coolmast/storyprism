@@ -1,0 +1,124 @@
+# Decisions and their reasons
+
+A log of product and process decisions, so that the reason survives the chat
+it was made in. Newest section last. Add to it when you and the maintainer
+settle something that the code alone does not explain. Format: what was
+decided, **why**, and what to do differently because of it.
+
+Related: `docs/ui-style-guide.md` (how UI looks), `docs/photo-counts.md`
+(what the photo numbers mean), `AGENTS.md` (workflow and checks),
+`docs/local-testing.md` (how to run and test locally).
+
+## Book layout
+
+**Every option exists in every layout style.** The tall-photo chapter opener,
+the sub-heading variants (line, square, wide rectangle, text box beside a tall
+photo) and the portrait info card are offered in all five packs; only the
+geometry differs per style (`pageStyles.js`, `anneLayouts.js`).
+*Why:* users switch styles on the same book and expect the same options; a
+feature that exists in one style only looks like a bug in the others.
+
+**New layout behaviour is opt-in and existing books never change.** A new flag
+defaults to off, `book-test` must pass without `--update`.
+*Why:* finished books are printed; a silent re-layout after an update would
+break them. Re-record snapshots only for an intended change and say so in the PR.
+
+**Anne: the tall opener and the portrait card run edge to edge.** The photo
+bleeds to the page edge, top to bottom; the text strip uses Anne's margins.
+*Why:* the maintainer meant "borderless" by "tall in Anne style"; the first
+version kept the page margin and looked wrong. In the other styles the photo
+runs the full height of the text box.
+
+**Portrait ("tall") info card = photo beside the text, optionally left or
+right; the landscape card stays as it was** (photo on top, title and text
+below). It takes the most upright photo from those beside it unless the user
+picked the card's photo. The card text follows the book's title/body text
+scale (`ctx.textScale`), like every other text. The title shrinks until no
+word is cut and it fits two lines.
+*Why:* two shapes cover portrait and landscape source photos without a
+separate card per orientation.
+
+**A tall chapter opener needs at least 3 photos including a portrait one, a
+story text that fits beside the photo, and no "start on the right page".**
+Otherwise the section opens normally and the planner logs
+`book-tall-opener-fallback`; the preview shows "not possible here".
+*Why:* better a normal opener than a broken one; the log line explains it.
+
+**Photo counts per spread, per info card and per right-page start are all
+editable, and each has an "Auto" button.** Maximum 12 photos in Anne, 5 in
+the other styles. Per spread and per section use the same "Auto" button
+instead of a separate pin icon. Details: `docs/photo-counts.md`.
+*Why:* one visible way to return to automatic; "5" was a cautious first limit
+that users hit.
+
+## Editor
+
+**Opener options live in one "Opener" fold in the section** (layout, start on
+the right page, story text in the book, chapter background), like info cards
+and sub-headings. The preview's buttons stay for now (may be removed later).
+*Why:* consistent grouping; secondary options are collapsible, the editor stays calm.
+
+**Multi-select move: tick photos, then one bar picks the target section and
+"to the start" / "to the end".** The bar exists once per story and is sticky
+right below the top bar, so it is always on screen.
+*Why (the trail):* a floating bar at the screen bottom was overlooked in the
+first section; one bar per section scrolled out of view on long sections; a
+single sticky bar fixes both. Making it stick required removing the overflow
+boxes on `.app-body.single` / `.content` (see the style guide, "Sticky").
+
+**Every photo tile has a "open in PhotoPrism" link** (not only photos that are
+in no section), plus the thumbnails of photos taken out of the book. The
+address is `PHOTOPRISM_PUBLIC_URL`, else `PHOTOPRISM_BASE_URL` (the maintainer's
+local address is fine for this deployment). The link opens the library filtered
+to that photo (`uid:` search, verified against a real instance); PhotoPrism's
+edit dialog cannot be deep-linked. Manually adding a photo to a section stays
+as the fallback for photos without a date.
+*Why:* fix missing metadata (tags, dates) at the source instead of searching
+the photo by hand.
+
+**Dialogs are centred with a margin on every side, never a bottom sheet.**
+*Why:* confirmed on a real phone; overrides the original design brief.
+
+## Operations
+
+**Logging is for single-user problems.** Structured logfmt lines on stdout
+(read with `kubectl logs`), a request id per request, client events via
+`POST /api/client-log`, `LOG_LEVEL`. The planner logs why a request could not be
+honoured (`plan.notes`). See README "Logging".
+*Why:* problems like "the +/- button misbehaves for one user" cannot be
+reproduced on demand; the log must already contain the cause.
+
+**The live instance is in k3s and used by other people.** Merging to `main`
+builds the Docker image and Renovate rolls it out, so the live version can lag
+behind `main` (a bug report may predate a merged fix: check the merge before
+debugging). Never run bulk previews or all-stories runs against it; the first
+preview of an unseen story is minutes of CPU. Test locally with a throwaway
+data directory. Real stories are never modified.
+*Why:* real data and real users; photo analysis is expensive.
+
+**A human merges.** Agents push a branch and open a PR; they never push or
+commit to `main` and never edit `.github/workflows/` (the agent token has no
+`workflow` scope). Add new CI steps (`ui-rules`, `count-test`) by asking a
+maintainer.
+
+## Process lessons
+
+**Stacked PRs lose work if merged in the wrong order.** PR #38 was merged into
+the branch of #37 after #37 had already gone to `main`, so its changes never
+reached `main` (re-opened as #39). Prefer independent PRs off `main`. If one
+must build on another, target the parent branch, list the merge order, and
+retarget the child to `main` (`gh pr edit --base main`) once the parent is in.
+After merging, check that `main` really contains the change
+(`git log --oneline main`), then delete the merged branches (remote and local).
+
+**A bug fixed twice usually has no test.** The +/- count bug and the missing
+select styling came back because nothing checked them. Rule: a bug fix comes
+with the check that would have caught it (`count-test`, `ui-rules`, a smoke
+check), or the PR says why not.
+
+## Open points
+
+- The preview's opener buttons duplicate the editor's "Opener" fold; remove
+  later if the fold proves enough.
+- `ui-rules` and `count-test` are not yet run in CI (a maintainer must add them).
+- Sonar findings are to be worked through in a later pass.

@@ -53,7 +53,7 @@ section, all five layout styles, sub-headings of every kind, compact cards
 with and without a portrait photo, start-on-right sections, random pins) and
 checks:
 
-1. no photo is lost and none is on two photo spreads;
+1. no photo is lost, none is on two photo spreads, and no sub-heading is lost;
 2. `photoCount` equals the photos really drawn; `cellCount >= photoCount`;
 3. the preview's `data-count` is `cellCount`, its badge is `photoCount`, and
    a pinned spread's saved entry is `cellCount`;

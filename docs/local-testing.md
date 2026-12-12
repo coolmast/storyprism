@@ -1,0 +1,51 @@
+# Testing a change locally
+
+Never test on the live instance (see `docs/decisions.md`, Operations). Use a
+throwaway instance with its own data directory.
+
+## Throwaway instance
+
+```
+set -a; . server/.env; set +a            # PhotoPrism access (never commit it)
+export STORYPRISM_DATA_DIR=$(mktemp -d)  # the instance's own database
+(cd server && PORT=3101 node src/index.js) &
+(cd web && BACKEND_URL=http://localhost:3101 npx vite --port 5301 --strictPort) &
+```
+
+- **The backend does not hot-reload.** After any change under `server/`,
+  restart it; otherwise you are testing the old code. Vite reloads the web part.
+- Create test stories through the API (`POST /api/stories` with an album uid),
+  never touch real ones, and delete them afterwards.
+- When done: stop both processes (`ss -ltnp "sport = :3101"` to find them) and
+  remove the data directory.
+
+## Checks
+
+```
+npm run lint --workspace web
+npm run build --workspace web
+npm run ui-rules --workspace web
+npm run book-test --workspace server       # no --update unless the layout change is intended
+npm run count-test --workspace server      # more books: COUNT_TEST_BOOKS=2000
+SMOKE_FRONTEND_URL=http://localhost:5301 SMOKE_BACKEND_URL=http://localhost:3101 \
+  npm run smoke-test --workspace server
+```
+
+## Looking at it
+
+Headless Chrome through `playwright-core` (channel `chrome`), at about 390 px
+and 1280 px, light and dark. Check: no horizontal overflow
+(`document.documentElement.scrollWidth > innerWidth`), no console errors, click
+through the flow, and **look at the screenshots**. A passing script does not
+see a missing style.
+
+## What the automatic checks do not cover
+
+Be honest about this in the PR text.
+
+- Geometry of a layout (overlaps, text overflow, a photo cropped badly): only
+  `book-test` for the fixed books, and your eyes on a preview.
+- The exported Saal/CEWE files: open them in the vendor software.
+- Real photo content (burst detection, tall-photo choice) on real albums.
+- Behaviour on a phone beyond the 390 px headless check.
+- Anything that needs the live PhotoPrism UI (the ↗ link target).

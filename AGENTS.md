@@ -5,6 +5,13 @@ Storyprism turns a PhotoPrism album into a story and a printable photobook
 are written down instead of living in someone's head. Read this before you
 change anything. `CONTRIBUTING.md` covers licensing and sign-off.
 
+## More documents
+
+- `docs/decisions.md`: product and process decisions with their reasons. Read
+  it before you change behaviour that was decided on purpose; add to it when
+  you settle something new.
+- `docs/ui-style-guide.md`, `docs/photo-counts.md`, `docs/local-testing.md`.
+
 ## Layout
 
 - `server/` Node/Express. `src/photobook/` is the product: planner
@@ -20,8 +27,12 @@ change anything. `CONTRIBUTING.md` covers licensing and sign-off.
 
 - Never commit to or push `main`. Work on a branch (`feat/…`, `fix/…`,
   `chore/…`, `docs/…`), push it, open a pull request. **A human merges.**
-- One topic per PR. If a PR builds on an open one, say so in the description
-  and target that branch; list the merge order.
+- One topic per PR, independent of other open PRs where possible (branch off
+  `main`). If a PR must build on an open one, target that branch, say so and
+  list the merge order, and retarget it to `main` once the parent is merged
+  (`gh pr edit --base main`). After merges check `git log main` contains the
+  change and delete the merged branches. Why: `docs/decisions.md`.
+- A bug fix comes with the check that would have caught it, or the PR says why not.
 - Commit messages explain *why*. Add the trailers your tooling requires
   (e.g. `Co-Authored-By`) and a `Signed-off-by` for human authors.
 - Merging to `main` builds the Docker image and rolls it out to the live
