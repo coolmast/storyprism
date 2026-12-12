@@ -352,12 +352,16 @@
 
 .app-body.single {
   display: block;
-  overflow-y: auto;
+  /* No overflow here: the page itself scrolls, and an overflow box would stop
+     the editor's sticky toolbar and selection bar from sticking. */
 }
 
 .app-body.single .content {
   max-width: 900px;
   margin: 0 auto;
+  /* .app-body scrolls, not .content: with its own overflow the editor's sticky
+     toolbar and selection bar could never stick. */
+  overflow-y: visible;
 }
 
 /* The New Story tab's sidebar+content split assumes desktop width - on a
@@ -893,8 +897,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem 1.5rem;
-  position: sticky;
-  top: 0;
+  /* Not sticky: it never was (see .app-body.single), and sticking would cover the top bar. */
+  position: static;
   background: var(--paper);
   padding: 0.5rem 0;
   z-index: 10;
@@ -2027,6 +2031,10 @@ textarea {
   font-size: 0.75rem;
 }
 .selection-bar {
+  /* Stays in view below the editor toolbar while photos are selected. */
+  position: sticky;
+  top: calc(var(--topbar-h, 4rem) + 0.5rem);
+  z-index: 9;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2036,9 +2044,19 @@ textarea {
   background: var(--surface);
   border: 2px solid var(--terracotta);
   border-radius: 12px;
+  box-shadow: var(--shadow);
 }
 .selection-count {
   font-weight: 600;
+}
+@media (max-width: 480px) {
+  .selection-bar {
+    padding: 0.4rem 0.7rem;
+    gap: 0.3rem 0.6rem;
+  }
+  .selection-target .control-label {
+    display: none;
+  }
 }
 .selection-target {
   display: flex;

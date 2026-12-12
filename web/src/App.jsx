@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   fetchAlbums,
   fetchItinerary,
@@ -71,6 +71,17 @@ function readInitialSidebarCollapsed() {
 }
 
 export default function App() {
+  // The top bar's height, for things that stick right below it (--topbar-h).
+  const topbarRef = useRef(null);
+  useEffect(() => {
+    const el = topbarRef.current;
+    if (!el) return undefined;
+    const set = () => document.documentElement.style.setProperty("--topbar-h", `${el.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const { lang, setLang, t } = useI18n();
   const [tab, setTab] = useState("new"); // "new" | "stories" | "editor"
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readInitialSidebarCollapsed);
@@ -287,7 +298,7 @@ export default function App() {
       </aside>
 
       <div className="app-main">
-        <header className="app-topbar">
+        <header className="app-topbar" ref={topbarRef}>
           {tab === "editor" && (
             <button className="topbar-back" onClick={() => goTo("stories")} aria-label={t("backToStories")}>
               <BackIcon />

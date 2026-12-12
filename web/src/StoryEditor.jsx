@@ -210,11 +210,7 @@ export default function StoryEditor({ story, onSaved }) {
   // Photos ticked for a joint move (ids, across all sections).
   const photoLink = usePhotoprismLink();
   const [selection, setSelection] = useState(() => new Set());
-  // The section whose photos were ticked last: the selection bar shows there,
-  // right above the photos, where the options are noticed.
-  const [selectionStopId, setSelectionStopId] = useState(null);
-  const selectPhotos = useCallback((ids, on, stopId) => {
-    if (on && stopId) setSelectionStopId(stopId);
+  const selectPhotos = useCallback((ids, on) => {
     setSelection((prev) => {
       const next = new Set(prev);
       for (const id of ids) {
@@ -226,9 +222,6 @@ export default function StoryEditor({ story, onSaved }) {
   }, []);
   // Only photos that are still in the book count (they may have been removed).
   const liveSelection = new Set(draft.stops.flatMap((s) => s.photos.filter((p) => p.included && selection.has(p.id)).map((p) => p.id)));
-  const barStopId = draft.stops.some((s) => s.id === selectionStopId && s.photos.some((p) => liveSelection.has(p.id)))
-    ? selectionStopId
-    : draft.stops.find((s) => s.photos.some((p) => liveSelection.has(p.id)))?.id;
   function moveSelection(toStopId, where) {
     markDirty((d) => moveSelectedPhotos(d, liveSelection, toStopId, where));
     setSelection(new Set());
@@ -610,6 +603,11 @@ export default function StoryEditor({ story, onSaved }) {
         onApplied={handleFilterApplied}
       />
 
+      {/* One bar for the whole list, sticky below the toolbar: always in view while photos are selected. */}
+      {liveSelection.size > 0 && (
+        <PhotoSelectionBar count={liveSelection.size} stops={draft.stops} onMove={moveSelection} onClear={() => setSelection(new Set())} />
+      )}
+
       <div className="stops-list" ref={stopsListRef}>
       {draft.stops.map((stop, i) => {
         const isCollapsed = collapsedStops.has(stop.id);
@@ -833,15 +831,12 @@ export default function StoryEditor({ story, onSaved }) {
                       <button
                         type="button"
                         className="link-btn select-all-btn"
-                        onClick={() => selectPhotos(includedPhotos.map((p) => p.id), !includedPhotos.every((p) => liveSelection.has(p.id)), stop.id)}
+                        onClick={() => selectPhotos(includedPhotos.map((p) => p.id), !includedPhotos.every((p) => liveSelection.has(p.id)))}
                       >
                         {includedPhotos.every((p) => liveSelection.has(p.id)) ? t("selectionNoneInSection") : t("selectionAllInSection")}
                       </button>
                     )}
                   </div>
-                  {barStopId === stop.id && (
-                    <PhotoSelectionBar count={liveSelection.size} stops={draft.stops} onMove={moveSelection} onClear={() => setSelection(new Set())} />
-                  )}
 
 
                   <IncludedPhotoGrid
@@ -850,7 +845,7 @@ export default function StoryEditor({ story, onSaved }) {
                     onReorder={reorderPhotos}
                     onMove={movePhoto}
                     selected={liveSelection}
-                    onSelect={(ids, on) => selectPhotos(ids, on, stop.id)}
+                    onSelect={selectPhotos}
                     photoLink={photoLink}
                     onUpdatePhoto={updatePhoto}
                     onToggleFeatured={toggleFeatured}
