@@ -2219,6 +2219,27 @@ textarea {
   }
 }
 
+/* Phones: the controls alone can fill the screen, which left the preview
+   no room. The whole drawer scrolls instead; the frame always gets a full
+   viewport below the controls. */
+@media (max-width: 640px) {
+  .pdf-live-preview {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .pdf-live-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--preview-bg);
+  }
+  .pdf-live-frame {
+    flex: none;
+    height: calc(100dvh - 3.5rem);
+    min-height: 60vh;
+  }
+}
+
 .pdf-live-head {
   display: flex;
   align-items: center;
@@ -2500,11 +2521,45 @@ textarea {
   gap: 0.5rem;
   margin-top: 0.5rem;
 }
-.subheading-title {
-  flex: 1 1 10rem;
+.subheadings-head {
+  flex-wrap: wrap;
+  justify-content: space-between;
 }
+.subheadings-head .link-btn {
+  white-space: nowrap;
+}
+.subheading-title,
 .subheading-subtitle {
+  flex: 1 1 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  font: inherit;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.subheading-title::placeholder,
+.subheading-subtitle::placeholder {
+  color: var(--muted);
+}
+.subheading-title:focus,
+.subheading-subtitle:focus {
+  outline: 1px solid var(--terracotta);
+  outline-offset: 0;
+}
+.subheading-row .settings-select {
   flex: 1 1 10rem;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+@media (min-width: 641px) {
+  .subheading-title,
+  .subheading-subtitle {
+    flex: 1 1 10rem;
+  }
 }
 .subheading-row input[type="range"] {
   flex: 1 1 8rem;
@@ -2532,4 +2587,17 @@ textarea {
 .marker-label {
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .info-card-fact-row {
+    flex-wrap: wrap;
+  }
+  .info-card-fact-label,
+  .info-card-fact-value {
+    flex: 1 1 100%;
+  }
+  .info-card-fact-row .link-btn {
+    margin-left: auto;
+  }
 }
