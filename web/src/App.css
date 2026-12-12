@@ -744,7 +744,7 @@
   color: var(--on-accent);
   font-weight: bold;
   border: 2px solid var(--on-accent);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); /* ui-rules-ok: shadow on a photo */
 }
 
 .stop-list {
@@ -1064,7 +1064,7 @@
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  border: 1px solid rgba(0, 0, 0, 0.15);
+  border: 1px solid rgba(0, 0, 0, 0.15); /* ui-rules-ok: edge of a colour swatch */
   margin-left: -5px;
 }
 
@@ -1110,6 +1110,18 @@
   padding: 0.5rem 0.7rem;
   background: var(--surface);
   color: var(--ink);
+}
+
+/* Base look for every <select>: a plain one can never show up unstyled.
+   (Classes like .settings-select refine it, they are not required.) */
+select {
+  font: inherit;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  max-width: 100%;
 }
 
 textarea {
@@ -2213,7 +2225,7 @@ textarea {
   display: flex;
   flex-direction: column;
   background: var(--preview-bg);
-  box-shadow: -4px 0 18px rgba(0, 0, 0, 0.25);
+  box-shadow: -4px 0 18px rgba(0, 0, 0, 0.25); /* ui-rules-ok: drawer shadow */
 }
 
 @media (min-width: 1000px) {
@@ -2562,7 +2574,7 @@ textarea {
   justify-content: center;
   text-align: center;
   min-height: 7rem;
-  border: 2px dashed var(--accent, #c8764a);
+  border: 2px dashed var(--accent, #c8764a); /* ui-rules-ok: token with fallback */
   background: transparent;
 }
 .photo-card.marker-card .drag-handle {

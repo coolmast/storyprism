@@ -223,7 +223,7 @@
 }
 
 .ui-modal::backdrop {
-  background: rgba(20, 16, 12, 0.45);
+  background: rgba(20, 16, 12, 0.45); /* ui-rules-ok: dialog backdrop */
 }
 
 .ui-modal-title {

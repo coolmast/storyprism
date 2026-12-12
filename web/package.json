@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
+    "ui-rules": "node scripts/check-ui-rules.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
