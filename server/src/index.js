@@ -13,6 +13,7 @@ import {
   initPhotoPrism,
   fetchThumbBuffer,
   fetchOriginalBuffer,
+  photoprismLinkPrefix,
 } from "./photoprism.js";
 import { buildItinerary } from "./itinerary.js";
 import { findContentThemeCandidates, findPersonThemeCandidates, findPlaceThemeCandidates, detectTripClusters } from "./photoThemes.js";
@@ -148,6 +149,11 @@ app.get("/api/embeds/strava-map", async (req, res) => {
     logError(req, err);
     res.status(502).json({ error: err.message });
   }
+});
+
+// Where a photo's PhotoPrism page is: prefix + the photo's uid.
+app.get("/api/photoprism-link", (req, res) => {
+  res.json({ prefix: photoprismLinkPrefix() });
 });
 
 app.get("/api/themes", (req, res) => {

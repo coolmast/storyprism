@@ -346,6 +346,11 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
       await grid.locator(".photo-select").nth(2).click({ modifiers: ["Shift"] });
       const bar = page.locator(".selection-bar");
       check(`[${tag}] selecting photos shows the selection bar with the count`, (await bar.count()) === 1 && (await grid.locator(".photo-card.selected").count()) === 3);
+      check(
+        `[${tag}] the selection bar sits in the section, above its photos (not floating)`,
+        (await bar.evaluate((e) => getComputedStyle(e).position)) === "static" && (await bar.boundingBox()).y < (await grid.boundingBox()).y
+      );
+      check(`[${tag}] every photo tile has an "open in PhotoPrism" link`, (await grid.locator("a.photo-open").count()) === (await grid.locator("[data-photo-id]").count()));
       await bar.locator(".selection-end").click();
       await page.waitForTimeout(300);
       check(`[${tag}] moving the selection keeps the photos and clears the bar`, (await grid.locator("[data-photo-id]").count()) === before && (await page.locator(".selection-bar").count()) === 0);

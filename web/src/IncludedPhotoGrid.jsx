@@ -20,6 +20,7 @@ export default function IncludedPhotoGrid({
   onMoveMarker,
   selected,
   onSelect,
+  photoLink,
 }) {
   const { t } = useI18n();
   const gridRef = useRef(null);
@@ -164,6 +165,18 @@ export default function IncludedPhotoGrid({
             >
               {selected?.has(photo.id) ? "✓" : ""}
             </button>
+          )}
+          {photoLink?.(photo) && (
+            <a
+              className="photo-act photo-open"
+              href={photoLink(photo)}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={t("openInPhotoprism")}
+              aria-label={t("openInPhotoprism")}
+            >
+              ↗
+            </a>
           )}
           {photo.thumbUrl && (
             <div

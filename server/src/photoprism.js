@@ -26,6 +26,8 @@ const PUBLIC_URL = (process.env.PHOTOPRISM_PUBLIC_URL || process.env.PHOTOPRISM_
 // A link into PhotoPrism's library showing exactly this photo (its edit
 // dialog opens from there).
 export const photoprismPhotoUrl = (uid) => `${PUBLIC_URL}/library/browse?q=${encodeURIComponent(`uid:${uid}`)}`;
+// The same link without the uid, for the browser to complete (one request, then every photo).
+export const photoprismLinkPrefix = () => `${PUBLIC_URL}/library/browse?q=${encodeURIComponent("uid:")}`;
 const USERNAME = process.env.PHOTOPRISM_USERNAME;
 const APP_PASSWORD = process.env.PHOTOPRISM_APP_PASSWORD;
 const STATIC_TOKEN = process.env.PHOTOPRISM_API_TOKEN;
