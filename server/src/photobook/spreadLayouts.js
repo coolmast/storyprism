@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { photoAspect, coverRetention, collage, pickBackdrop, cardLayout, resolutionFitness } from "../layoutEngine.js";
-import { planAnneGrid, planAnneTallGrid, pickTallPhoto, captionHeight, ANNE_MAX_PER_PAGE } from "./anneLayouts.js";
+import { planAnneGrid, planAnneTallGrid, pickTallPhoto, captionHeight, clampAspect, ANNE_MAX_PER_PAGE, ANNE_MARGIN, ANNE_GAP } from "./anneLayouts.js";
 
 // Spread layouts for printed photobooks, modeled on the user's hand-made Saal
 // books: a lay-flat double page is designed as one canvas - a background
@@ -1047,6 +1047,18 @@ function tallCardElements(spread, side, ctx, { card, hero }) {
   const page = pageBox(spread, side);
   const { bleed, shadow } = ctx.pageStyle;
   const photoLeft = card.bookCardStyle === "tall-left";
+  if (ctx.pageStyle.edgeToEdge) {
+    // Anne: the tall photo runs from the top edge to the bottom edge of the
+    // page, flush with the page edge on its side, like the chapter opener's.
+    const photoW = Math.min(page.w * 0.62, Math.max(page.w * 0.3, page.h * clampAspect(photoAspect(hero))));
+    const photoFrame = { x: photoLeft ? page.x : page.x + page.w - photoW, y: page.y, w: photoW, h: page.h };
+    const x0 = photoLeft ? photoFrame.x + photoW + ANNE_GAP : page.x + ANNE_MARGIN;
+    const x1 = photoLeft ? page.x + page.w - ANNE_MARGIN : photoFrame.x - ANNE_GAP;
+    const strip = { x: x0, y: page.y + ANNE_MARGIN, w: x1 - x0, h: page.h - 2 * ANNE_MARGIN };
+    if (strip.w < page.w * 0.22) return null;
+    const text = tallOpenerText(strip, ctx, { title: card.placeName, narrative: summaryExcerpt(card.summary) || String(card.subtitle || ""), pullQuote: null }, 36);
+    return text ? [image(hero, photoFrame), ...text] : null;
+  }
   // Only the page's outer edge may bleed; towards the fold the photo keeps its margin.
   const edgeBleed = bleed && photoLeft === (side === "left");
   // A tall photo over the whole page height, like the tall-photo chapter opener

@@ -40,6 +40,8 @@ const PAGE_STYLES = {
   // Anne: a tidy grid edge to edge of the content area, centered captions.
   anne: {
     perPage: 5,
+    // Tall photos run edge to edge, top to bottom (the tall-photo layouts).
+    edgeToEdge: true,
     gap: ANNE_GAP,
     titleSize: 44,
     titleAlign: "center",
