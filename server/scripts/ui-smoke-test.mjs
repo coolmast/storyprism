@@ -297,6 +297,37 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
     check(`[${tag}] dragging a photo into another section's grid moves it there`, landedInTarget === 1);
   }
 
+  // --- Editing a section's filter, and photos not in any section
+  // These write straight to the story, so the editor wants it saved first.
+  const saveBtn = page.locator(".editor-toolbar .save-btn").first();
+  if (await saveBtn.isEnabled().catch(() => false)) {
+    await saveBtn.click();
+    await page.waitForTimeout(1200);
+  }
+  const filterBtn = page.locator(".stop-filter-btn").first();
+  if (await filterBtn.count()) {
+    await filterBtn.scrollIntoViewIfNeeded();
+    await filterBtn.click();
+    await page.waitForTimeout(400);
+    const dialogOpen = await isOpenModalVisible(page);
+    check(`[${tag}] a filter-made section opens its filter dialog`, dialogOpen);
+    const summary = page.locator("dialog[open] .theme-preview-summary");
+    await summary.waitFor({ timeout: 20000 }).catch(() => {});
+    check(`[${tag}] the filter dialog previews what the filter matches`, (await summary.count()) === 1);
+    await page.locator("dialog[open] .link-btn").first().click();
+    await page.waitForTimeout(300);
+  }
+  const unassignedCard = page.locator(".unassigned-card");
+  check(`[${tag}] the "photos not in any section" card is shown`, (await unassignedCard.count()) === 1);
+  if (await unassignedCard.count()) {
+    await unassignedCard.locator("summary").click();
+    await page.waitForTimeout(1500);
+    const tiles = await unassignedCard.locator(".unassigned-tile").count();
+    const empty = await unassignedCard.locator(".hint").count();
+    check(`[${tag}] it lists photos or says there are none`, tiles > 0 || empty > 0);
+    await unassignedCard.locator("summary").click();
+  }
+
   // --- Section (stop) drag-reordering - this story is guaranteed several
   // sections (a theme + a custom section + a chronological tail), unlike
   // the small disposable album story used below.

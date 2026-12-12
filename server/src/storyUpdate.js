@@ -58,7 +58,7 @@ const insertStopRow = db.prepare(`
   VALUES (@id, @storyId, @position, @lat, @lng, @placeLabel, @startedAt, @endedAt, @heading, '', @themeId)
 `);
 
-async function mergeAlbumPhotos(albumUids) {
+export async function mergeAlbumPhotos(albumUids) {
   const lists = await Promise.all(albumUids.map((uid) => getAlbumPhotos(uid)));
   const seen = new Set();
   const photos = [];
@@ -241,7 +241,7 @@ function loadExistingStopState(storyId) {
 // Both yearbook flavors share all the section machinery - only where the
 // photo pool comes from differs (a date range vs. one album), which
 // planThemeStops reads straight off the story's source_config.
-const isThemePlan = (type) => type === "theme_plan" || type === "album_plan";
+export const isThemePlan = (type) => type === "theme_plan" || type === "album_plan";
 
 // The whole pool of a story is re-read from PhotoPrism for trip/place
 // previews; clicking through several candidates in a row shouldn't repeat
@@ -249,7 +249,7 @@ const isThemePlan = (type) => type === "theme_plan" || type === "album_plan";
 const POOL_CACHE_MS = 30_000;
 const poolCache = new Map();
 
-async function cachedPool(scope) {
+export async function cachedPool(scope) {
   const key = JSON.stringify(scope);
   const hit = poolCache.get(key);
   if (hit && Date.now() - hit.at < POOL_CACHE_MS) return hit.photos;
@@ -260,7 +260,7 @@ async function cachedPool(scope) {
 }
 
 const PREVIEW_THUMBS = 8;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 // What adding `theme` to this story *would* do, without touching it: how
 // many photos it matches, their time span, a handful of thumbnails, and how
