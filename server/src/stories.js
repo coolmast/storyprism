@@ -549,6 +549,7 @@ export function getStory(id) {
 
       return {
         id: s.id,
+        themeId: s.theme_id || null,
         position: s.position,
         lat: s.lat,
         lng: s.lng,

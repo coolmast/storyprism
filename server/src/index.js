@@ -28,6 +28,7 @@ import {
   getMatchingPhotosForPlace,
 } from "./stories.js";
 import { checkStoryUpdates, addThemeToStory, previewThemeForStory } from "./storyUpdate.js";
+import { listUnassignedPhotos, addUnassignedPhotos, previewSectionEdit, applySectionEdit } from "./sectionEdit.js";
 import { LANGUAGES, NATIVE_LANGUAGE_NAMES, languageName } from "./i18n.js";
 import { getProvider } from "./ai/index.js";
 import { BOOK_PRODUCTS } from "./photobook/products.js";
@@ -364,6 +365,46 @@ app.post("/api/stories/:id/theme-sections", async (req, res) => {
     }
     const result = await addThemeToStory(req.params.id, theme);
     res.json(result);
+  } catch (err) {
+    console.error(err);
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Photos inside the story's scope that no section holds yet (see sectionEdit.js).
+app.get("/api/stories/:id/unassigned", async (req, res) => {
+  try {
+    const offset = Math.max(0, Number.parseInt(req.query.offset, 10) || 0);
+    const limit = Math.min(200, Math.max(1, Number.parseInt(req.query.limit, 10) || 60));
+    res.json(await listUnassignedPhotos(req.params.id, { offset, limit }));
+  } catch (err) {
+    console.error(err);
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post("/api/stories/:id/stops/:stopId/add-photos", async (req, res) => {
+  try {
+    res.json(await addUnassignedPhotos(req.params.id, req.params.stopId, req.body.photoUids));
+  } catch (err) {
+    console.error(err);
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Edit the filter of a section that came from one (date range / search).
+app.post("/api/stories/:id/theme-sections/:themeId/preview-edit", async (req, res) => {
+  try {
+    res.json(await previewSectionEdit(req.params.id, req.params.themeId, req.body.patch));
+  } catch (err) {
+    console.error(err);
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.patch("/api/stories/:id/theme-sections/:themeId", async (req, res) => {
+  try {
+    res.json(await applySectionEdit(req.params.id, req.params.themeId, req.body.patch));
   } catch (err) {
     console.error(err);
     res.status(400).json({ error: err.message });

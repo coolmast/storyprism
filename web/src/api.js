@@ -169,3 +169,29 @@ export const previewThemeSection = (id, theme) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ theme }),
   }).then(json);
+
+// Sections that came from a filter: what an edit would change, and applying it.
+export const previewSectionEdit = (id, themeId, patch) =>
+  fetch(`/api/stories/${id}/theme-sections/${encodeURIComponent(themeId)}/preview-edit`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ patch }),
+  }).then(json);
+
+export const applySectionEdit = (id, themeId, patch) =>
+  fetch(`/api/stories/${id}/theme-sections/${encodeURIComponent(themeId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ patch }),
+  }).then(json);
+
+// Photos in the story's scope that no section holds, and adding some by hand.
+export const fetchUnassignedPhotos = (id, offset = 0, limit = 60) =>
+  fetch(`/api/stories/${id}/unassigned?offset=${offset}&limit=${limit}`).then(json);
+
+export const addPhotosToStop = (id, stopId, photoUids) =>
+  fetch(`/api/stories/${id}/stops/${stopId}/add-photos`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ photoUids }),
+  }).then(json);

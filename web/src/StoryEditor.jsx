@@ -22,6 +22,8 @@ import InfoCards from "./InfoCards.jsx";
 import Subheadings from "./Subheadings.jsx";
 import Fold from "./Fold.jsx";
 import ThemeSectionPanel from "./ThemeSectionPanel.jsx";
+import SectionFilterEdit from "./SectionFilterEdit.jsx";
+import UnassignedPhotos from "./UnassignedPhotos.jsx";
 import { useI18n } from "./i18n.jsx";
 import { uid } from "./uid.js";
 import { Modal, SegmentedControl, useToast } from "./ui/index.js";
@@ -59,6 +61,8 @@ export default function StoryEditor({ story, onSaved }) {
   const [languages, setLanguages] = useState([]);
   const [aiTextModels, setAiTextModels] = useState({ models: [], defaultModel: "" });
   const [collapsedStops, setCollapsedStops] = useState(() => new Set());
+  // The filter-edit dialog: the theme (date range / search) of the section being edited.
+  const [editingTheme, setEditingTheme] = useState(null);
   const [backdropPickerFor, setBackdropPickerFor] = useState(null);
   const [showPdfPreview, setShowPdfPreview] = useState(false);
   // Photo whose spread the preview should scroll to (set by a click on its tile).
@@ -394,6 +398,27 @@ export default function StoryEditor({ story, onSaved }) {
     showToast(t("newPhotosFound", summary.newPhotoCount, summary.newStopCount), { tone: "ok" });
   }
 
+  // A section's filter was edited, or photos were put into a section by hand:
+  // the server already wrote it, so swap its answer into the editor.
+  function handleFilterApplied({ summary, story: updated }) {
+    setDraft(updated);
+    onSaved?.(updated);
+    setEditingTheme(null);
+    showToast(t("editFilterDone", summary.added, summary.removed), { tone: "ok" });
+  }
+
+  function handlePhotosAdded({ added, story: updated }) {
+    setDraft(updated);
+    onSaved?.(updated);
+    showToast(t("unassignedAdded", added), { tone: "ok" });
+  }
+
+  // Only sections made from a date range or a search have a filter to edit.
+  function themeOfStop(stop) {
+    const theme = stop.themeId && (draft.sourceConfig?.themes || []).find((th) => th.id === stop.themeId);
+    return theme && ["trip", "query"].includes(theme.type) ? theme : null;
+  }
+
   async function handleDraftCaption(stopId, photoId) {
     setBusy(photoId);
     setAiError(null);
@@ -525,6 +550,24 @@ export default function StoryEditor({ story, onSaved }) {
         </details>
       )}
 
+      {draft.sourceType && draft.stops.length > 0 && (
+        <UnassignedPhotos
+          storyId={draft.id}
+          stops={draft.stops}
+          disabled={dirty}
+          refreshKey={draft.updatedAt}
+          onAdded={handlePhotosAdded}
+        />
+      )}
+
+      <SectionFilterEdit
+        open={editingTheme != null}
+        onClose={() => setEditingTheme(null)}
+        storyId={draft.id}
+        theme={editingTheme}
+        onApplied={handleFilterApplied}
+      />
+
       <div className="stops-list" ref={stopsListRef}>
       {draft.stops.map((stop, i) => {
         const isCollapsed = collapsedStops.has(stop.id);
@@ -580,6 +623,17 @@ export default function StoryEditor({ story, onSaved }) {
                     onChange={(e) => updateStop(stop.id, { heading: e.target.value })}
                   />
                   <span className="stop-dates">{formatRange(stop.startedAt, stop.endedAt, locale)}</span>
+                  {themeOfStop(stop) && (
+                    <button
+                      type="button"
+                      className="link-btn small stop-filter-btn"
+                      onClick={() => setEditingTheme(themeOfStop(stop))}
+                      disabled={dirty}
+                      title={dirty ? t("editFilterDirty") : t("editFilterTitle")}
+                    >
+                      ⚙ {t("editFilterBtn")}
+                    </button>
+                  )}
                   {draft.stops.length > 1 && (
                     <button
                       type="button"

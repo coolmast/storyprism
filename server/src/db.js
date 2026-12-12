@@ -204,3 +204,6 @@ ensureColumn("stories", "ai_text_model", "TEXT");
 ensureColumn("stories", "ai_style_prompt", "TEXT");
 // A photo shown big on a spread of its own in the book (separate from the older "featured" flag).
 ensureColumn("stop_photos", "book_big", "INTEGER NOT NULL DEFAULT 0");
+// A photo the user put into a section by hand (from the "not in any section"
+// list). Editing the section's filter later never removes such a photo.
+ensureColumn("stop_photos", "manual", "INTEGER NOT NULL DEFAULT 0");
