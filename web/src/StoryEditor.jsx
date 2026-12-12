@@ -30,7 +30,7 @@ import { logClient } from "./clientLog.js";
 import { moveSelectedPhotos } from "./photoMove.js";
 import PhotoSelectionBar from "./PhotoSelectionBar.jsx";
 import { usePhotoprismLink } from "./usePhotoprismLink.js";
-import { Modal, SegmentedControl, useToast } from "./ui/index.js";
+import { Modal, SegmentedControl, Toggle, useToast } from "./ui/index.js";
 
 const THEME_LABEL_KEY = {
   coastal: "themeCoastal",
@@ -706,6 +706,36 @@ export default function StoryEditor({ story, onSaved }) {
                     onChange={(e) => updateStop(stop.id, { pullQuote: e.target.value })}
                   />
 
+                  <Fold
+                    title={t("foldOpener")}
+                    count={(stop.bookChapterStyle ? 1 : 0) + (stop.bookStartRight ? 1 : 0) + (stop.bookHideText ? 1 : 0) + (stop.bookChapterBackdropHash ? 1 : 0)}
+                  >
+                  <div className="opener-options">
+                    <span className="control-label">{t("openerLayout")}</span>
+                    <SegmentedControl
+                      ariaLabel={t("openerLayout")}
+                      value={stop.bookChapterStyle === "tall" ? "tall" : "standard"}
+                      onChange={(v) => updateStop(stop.id, { bookChapterStyle: v === "tall" ? "tall" : null })}
+                      options={[
+                        { value: "standard", label: t("openerStandard") },
+                        { value: "tall", label: t("openerTall"), title: t("openerTallHint") },
+                      ]}
+                    />
+                    {stop.id !== draft.stops[0]?.id && (
+                      <Toggle
+                        checked={!!stop.bookStartRight}
+                        onChange={(v) => updateStop(stop.id, { bookStartRight: v })}
+                        label={t("openerStartRight")}
+                        hint={t("openerStartRightHint")}
+                      />
+                    )}
+                    <Toggle
+                      checked={!stop.bookHideText}
+                      onChange={(v) => updateStop(stop.id, { bookHideText: !v })}
+                      label={t("openerShowText")}
+                      hint={t("openerShowTextHint")}
+                    />
+                  </div>
                   <button
                     type="button"
                     className={`hero-picker-toggle ${backdropPickerFor === stop.id ? "open" : ""}`}
@@ -752,6 +782,7 @@ export default function StoryEditor({ story, onSaved }) {
                       </div>
                     </div>
                   )}
+                  </Fold>
                 </div>
 
                 <div className="stop-section stop-enrich">
