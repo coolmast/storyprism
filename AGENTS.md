@@ -30,6 +30,17 @@ change anything. `CONTRIBUTING.md` covers licensing and sign-off.
 
 ## Checks before every PR
 
+The whole suite is slow. **While developing, run only the checks that touch
+what you changed** (for example `book-test` and `count-test` for the planner,
+`lint` and `ui-rules` for the web). **Run the full suite once, right before
+the PR**, with `npm run pre-pr` (adds the smoke test when `SMOKE_*` is set).
+
+**Before that full run, settle the scope with the maintainer:** say what the
+PR contains, what you left out on purpose, and what else came up. Ask whether
+it is complete or whether more belongs in it. Only then run everything and open
+the PR, so one expensive run covers the finished change instead of several
+half-finished ones.
+
 ```
 npm run lint --workspace web
 npm run build --workspace web
