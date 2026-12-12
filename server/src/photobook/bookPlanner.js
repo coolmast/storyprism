@@ -102,6 +102,8 @@ function chunkIntoSpreads(photos, weights, spread, nextVariant, pinned = []) {
         ? pin.layoutId
         : null;
     let best = null;
+    let ignored = null; // why a pinned layout was not used, for the logs
+    if (typeof pin === "object" && pin?.layoutId && !pinnedLayoutId) ignored = SPREAD_LAYOUTS[pin.layoutId] ? "other-style" : "unknown-layout";
     // Photos marked "big in the book" (bookBig) get a spread of their own. A
     // user's pin for this spread still wins; auto-chunks stop short of the
     // next big photo so it can start its own spread.
@@ -154,6 +156,18 @@ function chunkIntoSpreads(photos, weights, spread, nextVariant, pinned = []) {
     const count = Math.min(best.k, remaining);
     if (best.layoutPinned && count < SPREAD_LAYOUTS[best.id].photos.min) {
       best = { ...best, id: bestLayoutFor(photos.slice(i, i + count), weights, spread, recent), layoutPinned: false };
+      ignored = "too-few-photos";
+    }
+    let why = null;
+    if (pinnedCount && best.k !== pinnedCount) {
+      why =
+        remaining < pinnedCount
+          ? "not-enough-photos-left"
+          : pinnedLayoutId && SPREAD_LAYOUTS[pinnedLayoutId].photos.max < pinnedCount
+            ? "layout-max"
+            : maxPerSpread < pinnedCount
+              ? "style-max"
+              : "other";
     }
     spreads.push({
       layoutId: best.id,
@@ -161,6 +175,9 @@ function chunkIntoSpreads(photos, weights, spread, nextVariant, pinned = []) {
       variant: nextVariant(),
       pinned: !!best.pinned,
       layoutPinned: !!best.layoutPinned,
+      asked: pinnedCount || 0,
+      why,
+      ignored,
     });
     i += best.k;
     recent.push(best.id);
@@ -285,6 +302,8 @@ export function planBook(story, { product: productId, strings } = {}) {
   const baseCtx = { typeScale, accentColor: theme.accent, fonts, textScale, pageStyle };
   // Text parts the user took out of the book (re-addable in the preview).
   const hiddenItems = [];
+  // Things the user asked for that the plan could not do as asked (logged by planLog.js).
+  const notes = [];
 
   const spreads = [];
   let burstSkips = 0;
@@ -604,12 +623,17 @@ export function planBook(story, { product: productId, strings } = {}) {
           builder = headingSquareSpread;
           mine = mine.filter((h) => h !== square);
         }
+        if (c.why || c.ignored || (c.asked && c.asked !== c.photos.length)) {
+          notes.push({ stop: stop.id, spread: pinCursor + idx, asked: c.asked, got: c.photos.length, why: c.why || (c.ignored ? `layout-pin-${c.ignored}` : "merged-with-neighbour") });
+        }
         const extra = { title: titleOpen ? stop.heading : null, lines: mine, sideText, builder };
         out.push({
           kind: "photos",
           ...tag,
           photoIndex: pinCursor + idx,
           photoCount: c.photos.filter((p) => !p.__tile).length,
+          // What a pinned count counts: photos and heading squares alike.
+          cellCount: c.photos.length,
           pinned: c.pinned,
           layoutPinned: c.layoutPinned,
           ...(builder ? { layoutLabel: builder === textBesideSpread ? "Tall photo + text box" : "Photos + heading square" } : {}),
@@ -856,6 +880,7 @@ export function planBook(story, { product: productId, strings } = {}) {
     blankSpreads: blanks,
     hiddenItems,
     startedRight,
+    notes,
     tallChapters,
     burstSkips,
   };

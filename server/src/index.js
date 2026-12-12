@@ -43,11 +43,39 @@ import { fetchArticleText } from "./article.js";
 import { stravaWidgetImage } from "./stravaWidget.js";
 import { DATA_DIR } from "./paths.js";
 import { db } from "./db.js";
+import { log, requestContext, shortId } from "./log.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const app = express();
 app.use(cors());
+
+// Every request gets a short id (all its log lines carry req=<id>) and one
+// summary line when it finishes. Probes and thumbnails only at LOG_LEVEL=debug.
+app.use((req, res, next) => {
+  const id = Math.random().toString(36).slice(2, 8);
+  const started = Date.now();
+  res.on("finish", () => {
+    const quiet = req.path === "/healthz" || req.path.startsWith("/api/photo/") || req.path.startsWith("/vendor/");
+    const ms = Date.now() - started;
+    const fields = {
+      method: req.method,
+      path: req.path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, (m) => m.slice(0, 8)),
+      status: res.statusCode,
+      ms,
+      bytes: res.getHeader("content-length"),
+      ip: (req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").toString().split(",")[0].trim(),
+    };
+    if (res.statusCode >= 500) log.error("request", fields);
+    else if (res.statusCode >= 400 || ms > 5000) log.warn("request", fields);
+    else (quiet ? log.debug : log.info)("request", fields);
+  });
+  requestContext.run({ id }, next);
+});
+
+function logError(req, err) {
+  log.error("request-failed", { method: req.method, path: req.path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, (m) => m.slice(0, 8)), err });
+}
 
 // Liveness/readiness probe for Docker and Kubernetes: cheap, touches the DB
 // (so a wedged or unmounted data volume fails it) but never PhotoPrism.
@@ -117,7 +145,7 @@ app.get("/api/embeds/strava-map", async (req, res) => {
     const buffer = await stravaWidgetImage({ activityId, token, style: style || "standard" });
     res.set("Cache-Control", "public, max-age=3600").type("image/jpeg").send(buffer);
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(502).json({ error: err.message });
   }
 });
@@ -178,7 +206,7 @@ app.get("/api/albums", async (req, res) => {
   try {
     res.json(await listAlbums());
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(502).json({ error: err.message });
   }
 });
@@ -227,7 +255,7 @@ app.get("/api/albums/itinerary", async (req, res) => {
     }));
     res.json(trimForPreview(buildItinerary(withThumbs)));
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(502).json({ error: err.message });
   }
 });
@@ -245,7 +273,7 @@ app.get("/api/itinerary/by-date", async (req, res) => {
     }));
     res.json(trimForPreview(buildItinerary(withThumbs)));
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(502).json({ error: err.message });
   }
 });
@@ -275,7 +303,7 @@ app.get("/api/theme-candidates", async (req, res) => {
       placeThemes: albumUid ? findPlaceThemeCandidates(rangePhotos) : [],
     });
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(502).json({ error: err.message });
   }
 });
@@ -305,7 +333,7 @@ app.post("/api/stories", async (req, res) => {
     }
     return res.status(400).json({ error: "albumUids, albumPlan, themePlan, or dateFrom/dateTo is required" });
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(502).json({ error: err.message });
   }
 });
@@ -337,7 +365,7 @@ app.post("/api/stories/:id/check-updates", async (req, res) => {
     const result = await checkStoryUpdates(req.params.id);
     res.json(result);
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(400).json({ error: err.message });
   }
 });
@@ -352,7 +380,7 @@ app.post("/api/stories/:id/theme-preview", async (req, res) => {
   try {
     res.json(await previewThemeForStory(req.params.id, req.body.theme));
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(400).json({ error: err.message });
   }
 });
@@ -366,7 +394,7 @@ app.post("/api/stories/:id/theme-sections", async (req, res) => {
     const result = await addThemeToStory(req.params.id, theme);
     res.json(result);
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(400).json({ error: err.message });
   }
 });
@@ -378,7 +406,7 @@ app.get("/api/stories/:id/unassigned", async (req, res) => {
     const limit = Math.min(200, Math.max(1, Number.parseInt(req.query.limit, 10) || 60));
     res.json(await listUnassignedPhotos(req.params.id, { offset, limit }));
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(400).json({ error: err.message });
   }
 });
@@ -387,7 +415,7 @@ app.post("/api/stories/:id/stops/:stopId/add-photos", async (req, res) => {
   try {
     res.json(await addUnassignedPhotos(req.params.id, req.params.stopId, req.body.photoUids));
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(400).json({ error: err.message });
   }
 });
@@ -397,7 +425,7 @@ app.post("/api/stories/:id/theme-sections/:themeId/preview-edit", async (req, re
   try {
     res.json(await previewSectionEdit(req.params.id, req.params.themeId, req.body.patch));
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(400).json({ error: err.message });
   }
 });
@@ -406,7 +434,7 @@ app.patch("/api/stories/:id/theme-sections/:themeId", async (req, res) => {
   try {
     res.json(await applySectionEdit(req.params.id, req.params.themeId, req.body.patch));
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(400).json({ error: err.message });
   }
 });
@@ -430,7 +458,7 @@ app.post("/api/stories/:id/stops/:stopId/photos/:photoId/draft-caption", async (
     });
     res.json({ caption });
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(502).json({ error: err.message });
   }
 });
@@ -449,7 +477,7 @@ app.post("/api/stories/:id/stops/:stopId/research", async (req, res) => {
     });
     res.json({ research });
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(502).json({ error: err.message });
   }
 });
@@ -473,7 +501,7 @@ app.post("/api/stories/:id/stops/:stopId/interview", async (req, res) => {
     });
     res.json({ reply });
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(502).json({ error: err.message });
   }
 });
@@ -496,7 +524,7 @@ app.post("/api/stories/:id/stops/:stopId/interview/draft", async (req, res) => {
     });
     res.json(result);
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(502).json({ error: err.message });
   }
 });
@@ -530,7 +558,7 @@ app.post("/api/stories/:id/interview", async (req, res) => {
     });
     res.json({ reply });
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(502).json({ error: err.message });
   }
 });
@@ -558,7 +586,7 @@ app.post("/api/stories/:id/interview/draft", async (req, res) => {
     });
     res.json(result);
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(502).json({ error: err.message });
   }
 });
@@ -588,7 +616,7 @@ app.post("/api/stories/:id/stops/:stopId/info-cards/interview", async (req, res)
     });
     res.json({ reply });
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(502).json({ error: err.message });
   }
 });
@@ -612,7 +640,7 @@ app.post("/api/stories/:id/stops/:stopId/info-cards/interview/draft", async (req
     });
     res.json(result);
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(502).json({ error: err.message });
   }
 });
@@ -655,7 +683,7 @@ app.post("/api/stories/:id/import-notes", async (req, res) => {
     });
     res.json({ suggestions });
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(502).json({ error: err.message });
   }
 });
@@ -676,7 +704,7 @@ app.post("/api/stories/:id/stops/:stopId/info-cards", async (req, res) => {
     });
     res.json({ placeName, ...card });
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(502).json({ error: err.message });
   }
 });
@@ -718,7 +746,7 @@ app.post("/api/stories/:id/book-preview", async (req, res) => {
     await attachInsights(story);
     res.type("html").send(buildBookPreviewHtml(story));
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(500).send(String(err.message || err));
   }
 });
@@ -743,7 +771,7 @@ app.post("/api/stories/:id/book-pdf", async (req, res) => {
       .set("Content-Disposition", `attachment; filename="${(story.title || "book").replace(/[^\w -]/g, "")}.pdf"`)
       .send(pdf);
   } catch (err) {
-    console.error(err);
+    logError(req, err);
     res.status(500).json({ error: err.message });
   }
 });
@@ -783,4 +811,21 @@ const port = process.env.PORT || 3001;
 // HOST limits the listening address (e.g. 127.0.0.1 behind a reverse proxy);
 // unset, the server listens on every interface as before.
 const host = process.env.HOST || undefined;
-app.listen(port, host, () => console.log(`storyprism server on ${host ?? ""}:${port}`));
+// Events from the browser that help to reproduce a user's problem (a +/- click
+// that did nothing, a script error). Whitelisted and size-capped; no story text.
+const CLIENT_EVENTS = new Set(["pacing", "preview-error", "script-error"]);
+app.post("/api/client-log", (req, res) => {
+  const { event, story, data } = req.body || {};
+  if (CLIENT_EVENTS.has(event)) {
+    log.info("client", { event, story: shortId(story), data: JSON.stringify(data ?? null).slice(0, 400), ua: String(req.headers["user-agent"] || "").slice(0, 80) });
+  }
+  res.status(204).end();
+});
+
+process.on("unhandledRejection", (err) => log.error("unhandled-rejection", { err }));
+process.on("uncaughtException", (err) => {
+  log.error("uncaught-exception", { err });
+  process.exit(1);
+});
+
+app.listen(port, host, () => log.info("server-start", { host: host ?? "*", port, logLevel: process.env.LOG_LEVEL || "info", dataDir: DATA_DIR }));

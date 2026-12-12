@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { logPlan } from "./planLog.js";
 import { CEWE_FONT_FOR } from "./spreadLayouts.js";
 import { join } from "node:path";
 import { DATA_DIR } from "../paths.js";
@@ -88,6 +89,7 @@ function inlineSvg(spread, size, key, isCover) {
 export function buildBookPreviewHtml(story) {
   const strings = getStrings(story.contentLanguage);
   const plan = planBook(story, { strings });
+  logPlan(plan, story, "preview");
   const stopsById = new Map(story.stops.map((s) => [s.id, s]));
   // Only the templates of the story's own style are offered (Anne's are
   // never mixed with the original ones, and vice versa).
@@ -121,7 +123,7 @@ export function buildBookPreviewHtml(story) {
     // gets clamped straight back down to 5 in the planner.
     // Spreads nobody pinned stay null: a reset of one spread must not leave
     // the others pinned to whatever they happen to show.
-    list[s.photoIndex] = s.pinned || s.layoutPinned ? { count: s.pinned ? s.photoCount : undefined, layoutId: s.layoutPinned ? s.layoutId : null } : null;
+    list[s.photoIndex] = s.pinned || s.layoutPinned ? { count: s.pinned ? s.cellCount ?? s.photoCount : undefined, layoutId: s.layoutPinned ? s.layoutId : null } : null;
     entriesByStop.set(s.stopId, list);
   });
 
@@ -146,11 +148,14 @@ export function buildBookPreviewHtml(story) {
     // photos.max) - an honest disabled state instead of a silent no-op past
     // that point once the count-vs-layoutId fix above stops most spreads
     // from ever having a layoutId here at all.
+    // A pinned count includes heading squares among the photos (Anne's grids),
+    // so +/- work on that number; the shown number stays the photos.
+    const cells = s.cellCount ?? s.photoCount;
     const maxForSpread = s.layoutPinned && SPREAD_LAYOUTS[s.layoutId] ? SPREAD_LAYOUTS[s.layoutId].photos.max : maxPhotosPerSpread(packFamily);
-    return `<span class="bp-pace" data-stop-id="${escapeHtml(s.stopId)}" data-index="${s.photoIndex}" data-count="${s.photoCount}" data-entries="${escapeHtml(JSON.stringify(entries))}">
-        <button type="button" data-delta="-1" title="Fewer photos on this spread (they move to the next one)"${s.photoCount <= 1 ? " disabled" : ""}>−</button>
+    return `<span class="bp-pace" data-stop-id="${escapeHtml(s.stopId)}" data-index="${s.photoIndex}" data-count="${cells}" data-entries="${escapeHtml(JSON.stringify(entries))}">
+        <button type="button" data-delta="-1" title="Fewer photos on this spread (they move to the next one)"${cells <= 1 ? " disabled" : ""}>−</button>
         <b>${s.photoCount} 📷${s.pinned ? " 📌" : ""}</b>
-        <button type="button" data-delta="1" title="More photos on this spread (taken from the following ones)"${isLast || s.photoCount >= maxForSpread ? " disabled" : ""}>+</button>
+        <button type="button" data-delta="1" title="More photos on this spread (taken from the following ones)"${isLast || cells >= maxForSpread ? " disabled" : ""}>+</button>
         ${
           s.pinned || s.layoutPinned
             ? `<button type="button" class="bp-reset-spread" title="Let the number of photos and the layout of this spread be chosen automatically again">↺ Auto</button>`

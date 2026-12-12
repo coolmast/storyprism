@@ -9,6 +9,7 @@ import {
 import { useI18n } from "./i18n.jsx";
 import { Toggle } from "./ui/index.js";
 import CoverPicker from "./CoverPicker.jsx";
+import { logClient } from "./clientLog.js";
 
 // Side panel (full screen on a phone) previewing the printed output for the
 // *current, unsaved* draft, re-rendered shortly after every edit:
@@ -71,7 +72,10 @@ export default function PdfLivePreview({
         setHtml(next);
         setError(null);
       } catch (e) {
-        if (!cancelled) setError(e.message);
+        if (!cancelled) {
+          setError(e.message);
+          logClient("preview-error", draft?.id, { message: String(e.message).slice(0, 200) });
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
