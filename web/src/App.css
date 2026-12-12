@@ -2000,29 +2000,6 @@ textarea {
   z-index: 1;
 }
 
-.split-here-btn {
-  position: absolute;
-  top: 0.4rem;
-  left: 0.4rem;
-  width: 22px;
-  height: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  border: none;
-  background: var(--photo-overlay-bg);
-  color: var(--terracotta);
-  cursor: pointer;
-  font-size: 0.8rem;
-  z-index: 1;
-}
-
-.split-here-btn:hover {
-  background: var(--terracotta);
-  color: var(--on-accent);
-}
-
 .add-section-btn {
   align-self: flex-start;
   font-size: 0.85rem;

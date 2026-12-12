@@ -141,16 +141,6 @@ export default function IncludedPhotoGrid({
           <span className="drag-handle" title={t("dragHandleTitle")}>
             &#10021;
           </span>
-          {onSplitHere && i > 0 && (
-            <button
-              type="button"
-              className="split-here-btn"
-              title={t("splitSectionHere")}
-              onClick={() => onSplitHere(photo.id)}
-            >
-              ✂
-            </button>
-          )}
           {photo.thumbUrl && (
             <div className="photo-frame">
               <img src={photo.thumbUrl} alt="" />
@@ -174,6 +164,17 @@ export default function IncludedPhotoGrid({
             >
               💬
             </button>
+            {onSplitHere && i > 0 && (
+              <button
+                type="button"
+                className="photo-act"
+                title={t("splitSectionHere")}
+                aria-label={t("splitSectionHere")}
+                onClick={() => onSplitHere(photo.id)}
+              >
+                ⤓
+              </button>
+            )}
           </div>
           {captionOpen && (
             <div className="photo-caption-box">
