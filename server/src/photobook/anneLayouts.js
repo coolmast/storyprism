@@ -19,7 +19,7 @@ export const ANNE_MARGIN = 130; // 13 mm from the trimmed page edge
 export const ANNE_MAX_PER_PAGE = 12;
 
 const round = (n) => Math.round(n * 100) / 100;
-const clampAspect = (a) => Math.min(2.4, Math.max(0.42, a));
+export const clampAspect = (a) => Math.min(2.4, Math.max(0.42, a));
 
 // All ways to cut n items into r consecutive groups (as arrays of sizes).
 function compositions(n, r) {
