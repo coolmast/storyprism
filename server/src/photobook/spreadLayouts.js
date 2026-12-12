@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { photoAspect, coverRetention, collage, pickBackdrop, cardLayout, resolutionFitness } from "../pdfLayoutEngine.js";
+import { photoAspect, coverRetention, collage, pickBackdrop, cardLayout, resolutionFitness } from "../layoutEngine.js";
 import { planAnneGrid, planAnneTallGrid, captionHeight, ANNE_MAX_PER_PAGE } from "./anneLayouts.js";
 
 // Spread layouts for printed photobooks, modeled on the user's hand-made Saal
@@ -270,7 +270,7 @@ export function backdropScore(photo, aspect) {
   if (photo.featured) score += 0.1;
   // A low-res photo isn't disqualified outright, just scored down sharply -
   // it's fine in a small multi-photo grid frame, just not stretched across
-  // a whole spread or page. See pdfLayoutEngine.js's resolutionFitness.
+  // a whole spread or page. See layoutEngine.js's resolutionFitness.
   score *= resolutionFitness(photo);
   return r < 0.5 ? -1 : score;
 }

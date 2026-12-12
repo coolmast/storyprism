@@ -10,7 +10,6 @@ export default function IncludedPhotoGrid({
   onReorder,
   onMove,
   onUpdatePhoto,
-  onToggleFeatured,
   onDraftCaption,
   onSplitHere,
   busy,
@@ -138,7 +137,7 @@ export default function IncludedPhotoGrid({
     // A caption stays visible when it has text; otherwise it opens on demand.
     const captionOpen = openCaptions[photo.id] ?? !!photo.caption?.trim();
     return (
-        <div className={`photo-card ${photo.featured ? "featured" : ""} ${photo.included ? "" : "excluded"}`} key={photo.id} data-photo-id={photo.id}>
+        <div className={`photo-card ${photo.included ? "" : "excluded"}`} key={photo.id} data-photo-id={photo.id}>
           <span className="drag-handle" title={t("dragHandleTitle")}>
             &#10021;
           </span>
@@ -174,15 +173,6 @@ export default function IncludedPhotoGrid({
               onClick={() => setOpenCaptions((o) => ({ ...o, [photo.id]: !captionOpen }))}
             >
               💬
-            </button>
-            <button
-              type="button"
-              className={`photo-act feature-btn ${photo.featured ? "on" : ""}`}
-              title={photo.featured ? t("featuredTitle") : t("makeFeaturedTitle")}
-              aria-pressed={!!photo.featured}
-              onClick={() => onToggleFeatured(stopId, photo.id)}
-            >
-              {photo.featured ? "★" : "☆"}
             </button>
           </div>
           {captionOpen && (

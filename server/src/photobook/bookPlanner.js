@@ -23,8 +23,8 @@ import {
 } from "./spreadLayouts.js";
 import { planAnneTallGrid } from "./anneLayouts.js";
 import { getPageStyle, tailSize } from "./pageStyles.js";
-import { photoAspect, coverRetention } from "../pdfLayoutEngine.js";
-import { dateRange } from "../render.js";
+import { photoAspect, coverRetention } from "../layoutEngine.js";
+import { dateRange } from "../textUtil.js";
 import { getTheme } from "../themes.js";
 import { embedKind, komootImageUrl, stravaActivityInfo } from "../embeds.js";
 

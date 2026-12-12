@@ -6,7 +6,6 @@ import {
   researchPlace,
   fetchThemes,
   fetchLanguages,
-  fetchPdfLayouts,
   fetchAiTextModels,
   checkStoryUpdates,
   interviewTurn,
@@ -58,7 +57,6 @@ export default function StoryEditor({ story, onSaved }) {
   const [aiError, setAiError] = useState(null);
   const [themes, setThemes] = useState([]);
   const [languages, setLanguages] = useState([]);
-  const [pdfLayouts, setPdfLayouts] = useState({ templates: [], packs: [], paperSizes: [] });
   const [aiTextModels, setAiTextModels] = useState({ models: [], defaultModel: "" });
   const [collapsedStops, setCollapsedStops] = useState(() => new Set());
   const [backdropPickerFor, setBackdropPickerFor] = useState(null);
@@ -66,22 +64,8 @@ export default function StoryEditor({ story, onSaved }) {
   const [showSettings, setShowSettings] = useState(false);
   const isThemePlan = draft.sourceType === "theme_plan" || draft.sourceType === "album_plan";
   const [addSectionOpen, setAddSectionOpen] = useState(draft.stops.length === 0);
-  const [showExportMenu, setShowExportMenu] = useState(false);
   const [pendingRemoveStopId, setPendingRemoveStopId] = useState(null);
   const stopsListRef = useRef(null);
-
-  async function handleCopyShareLink() {
-    // No ?preview=1 here on purpose: that flag only exists to show the
-    // shuffle-layout button for the creator's own fine-tuning - the link
-    // you'd actually send to family should be the plain, static page.
-    const url = `${window.location.origin}/story/${draft.id}`;
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      window.prompt(t("copyShareLink"), url);
-    }
-    showToast(t("linkCopied"), { tone: "ok" });
-  }
 
   function toggleStopCollapsed(stopId) {
     setCollapsedStops((prev) => {
@@ -104,7 +88,6 @@ export default function StoryEditor({ story, onSaved }) {
   useEffect(() => {
     fetchThemes().then(setThemes).catch(() => {});
     fetchLanguages().then(setLanguages).catch(() => {});
-    fetchPdfLayouts().then(setPdfLayouts).catch(() => {});
     fetchAiTextModels().then(setAiTextModels).catch(() => {});
   }, []);
 
@@ -131,22 +114,6 @@ export default function StoryEditor({ story, onSaved }) {
     }));
   }
 
-  function toggleFeatured(stopId, photoId) {
-    markDirty((d) => ({
-      ...d,
-      stops: d.stops.map((s) =>
-        s.id !== stopId
-          ? s
-          : {
-              ...s,
-              photos: s.photos.map((p) => ({
-                ...p,
-                featured: p.id === photoId ? !p.featured : false,
-              })),
-            }
-      ),
-    }));
-  }
 
   function reorderPhotos(stopId, oldIndex, newIndex) {
     markDirty((d) => ({
@@ -168,9 +135,7 @@ export default function StoryEditor({ story, onSaved }) {
   // The rare fix this exists for: a photo's EXIF timestamp is off, so
   // automatic clustering put it in the wrong stop entirely - dragging it
   // into the right one is the whole fix, no manual timestamp editing needed
-  // anywhere. Clears `featured`: that flag made it the *old* stop's hero,
-  // which has nothing to do with the stop it's joining (and could silently
-  // unseat that stop's own hero photo if left set).
+  // anywhere.
   function movePhoto(photoId, fromStopId, toStopId, newIndex) {
     markDirty((d) => {
       const fromIdx = d.stops.findIndex((s) => s.id === fromStopId);
@@ -186,7 +151,7 @@ export default function StoryEditor({ story, onSaved }) {
       const toStop = d.stops[toIdx];
       const toIncluded = toStop.photos.filter((p) => p.included);
       const toExcluded = toStop.photos.filter((p) => !p.included);
-      toIncluded.splice(newIndex, 0, { ...photo, included: true, featured: false });
+      toIncluded.splice(newIndex, 0, { ...photo, included: true });
       stops[toIdx] = { ...toStop, photos: [...toIncluded, ...toExcluded] };
 
       return { ...d, stops };
@@ -312,10 +277,6 @@ export default function StoryEditor({ story, onSaved }) {
 
   // Stable identity so the preview's message listener isn't re-bound on
   // every render; `updateStop` only touches state setters.
-  const handlePdfOverride = useCallback((stopId, templateId) => {
-    updateStop(stopId, { pdfTemplateOverride: templateId || null });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const handleBookOverride = useCallback((stopId, layoutId) => {
     updateStop(stopId, { bookLayoutOverride: layoutId || null });
@@ -423,9 +384,7 @@ export default function StoryEditor({ story, onSaved }) {
       {showPdfPreview && (
         <PdfLivePreview
           draft={draft}
-          pdfLayouts={pdfLayouts}
           onChange={(patch) => markDirty((d) => ({ ...d, ...patch }))}
-          onOverride={handlePdfOverride}
           onBookOverride={handleBookOverride}
           onBookSpreadCounts={handleBookSpreadCounts}
           onBookToggle={handleBookToggle}
@@ -441,10 +400,6 @@ export default function StoryEditor({ story, onSaved }) {
           >
             <span aria-hidden="true">🔍</span>
             <span className="toolbar-btn-label">{t("previewPdfLayout")}</span>
-          </button>
-          <button className="toolbar-btn" onClick={() => setShowExportMenu(true)} title={t("shareExport")}>
-            <span aria-hidden="true">⤴</span>
-            <span className="toolbar-btn-label">{t("shareExport")}</span>
           </button>
           <button className="save-btn" onClick={handleSave} disabled={saving || !dirty}>
             {saving ? t("saving") : dirty ? t("saveChanges") : t("saved")}
@@ -735,24 +690,6 @@ export default function StoryEditor({ story, onSaved }) {
                     {t("photoCountHint", includedPhotos.length, stop.photos.length)}
                   </p>
 
-                  <Fold title={t("foldAdvanced")} count={stop.pdfTemplateOverride ? 1 : 0}>
-                  <label className="pdf-override-picker">
-                    <span className="control-label">{t("pdfLayoutOverrideLabel")}</span>
-                    <select
-                      value={stop.pdfTemplateOverride || ""}
-                      onChange={(e) => updateStop(stop.id, { pdfTemplateOverride: e.target.value || null })}
-                    >
-                      <option value="">{t("pdfLayoutAutomatic")}</option>
-                      {pdfLayouts.templates
-                        .filter((tpl) => tpl.selectable)
-                        .map((tpl) => (
-                          <option key={tpl.id} value={tpl.id}>
-                            {tpl.label}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                  </Fold>
 
                   <IncludedPhotoGrid
                     stopId={stop.id}
@@ -760,7 +697,6 @@ export default function StoryEditor({ story, onSaved }) {
                     onReorder={reorderPhotos}
                     onMove={movePhoto}
                     onUpdatePhoto={updatePhoto}
-                    onToggleFeatured={toggleFeatured}
                     onDraftCaption={handleDraftCaption}
                     onSplitHere={(photoId) => splitStopAtPhoto(stop.id, photoId)}
                     busy={busy}
@@ -974,65 +910,6 @@ export default function StoryEditor({ story, onSaved }) {
           </div>
         </div>
         </Fold>
-
-        <Fold title={t("settingsGroupPdf")}>
-        <div className="settings-section">
-          <span className="control-label">{t("pdfLayoutPackLabel")}</span>
-          <SegmentedControl
-            ariaLabel={t("pdfLayoutPackLabel")}
-            value={draft.pdfLayoutPack || "photobook"}
-            onChange={(v) => markDirty((d) => ({ ...d, pdfLayoutPack: v }))}
-            options={pdfLayouts.packs.map((p) => ({ value: p.id, label: p.label }))}
-          />
-        </div>
-
-        <div className="settings-section">
-          <label className="control-label" htmlFor="pdf-paper-size-select">
-            {t("pdfPaperSizeLabel")}
-          </label>
-          <select
-            id="pdf-paper-size-select"
-            className="settings-select"
-            value={draft.pdfPaperSize || "a4-portrait"}
-            onChange={(e) => markDirty((d) => ({ ...d, pdfPaperSize: e.target.value }))}
-          >
-            {pdfLayouts.paperSizes.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        </Fold>
-      </Modal>
-
-      <Modal open={showExportMenu} onClose={() => setShowExportMenu(false)} title={t("shareExport")}>
-        <div className="export-menu">
-          <a
-            className="export-menu-item"
-            href={`/story/${draft.id}?preview=1`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <span className="export-menu-icon" aria-hidden="true">👁️</span>
-            {t("viewStory")}
-          </a>
-          <button
-            type="button"
-            className="export-menu-item"
-            onClick={() => {
-              handleCopyShareLink();
-              setShowExportMenu(false);
-            }}
-          >
-            <span className="export-menu-icon" aria-hidden="true">🔗</span>
-            {t("copyShareLink")}
-          </button>
-          <a className="export-menu-item" href={`/api/stories/${draft.id}/export/pdf`}>
-            <span className="export-menu-icon" aria-hidden="true">📄</span>
-            {t("downloadPdf")}
-          </a>
-        </div>
       </Modal>
     </div>
   );

@@ -339,14 +339,13 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
   await page.waitForTimeout(150);
   check(`[${tag}] settings modal closes on Escape`, !(await isOpenModalVisible(page)));
 
-  // --- Export modal + toast (copy share link is the 2nd menu item) ---
-  await page.locator(".editor-toolbar .toolbar-btn").nth(1).click();
-  await page.waitForTimeout(150);
-  check(`[${tag}] share/export modal opens`, await isOpenModalVisible(page));
-  await page.locator(".export-menu-item").nth(1).click();
+  // --- Book preview drawer opens and closes ---
+  await page.locator(".editor-toolbar .toolbar-btn").first().click();
+  await page.waitForTimeout(300);
+  check(`[${tag}] book preview drawer opens`, await page.locator(".pdf-live-preview").isVisible());
+  await page.locator(".pdf-live-close").click();
   await page.waitForTimeout(200);
-  check(`[${tag}] export modal closes after picking an action`, !(await isOpenModalVisible(page)));
-  check(`[${tag}] copying the share link shows a toast`, await page.locator(".ui-toast").isVisible().catch(() => false));
+  check(`[${tag}] book preview drawer closes`, (await page.locator(".pdf-live-preview").count()) === 0);
 
   // --- Remove-section confirmation modal (cancel, never confirm) ---
   const removeSectionBtn = page.locator(".link-btn.danger.small").first();

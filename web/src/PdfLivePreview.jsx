@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  fetchPdfPreviewHtml,
   fetchBookPreviewHtml,
   fetchBookProducts,
   startBookExport,
   fetchBookExport,
-  exportPdf,
 } from "./api.js";
 import { useI18n } from "./i18n.jsx";
 import { Toggle } from "./ui/index.js";
@@ -16,7 +14,6 @@ import CoverPicker from "./CoverPicker.jsx";
 //   - Photobook: the lay-flat book as it will be exported to Saal Design
 //     Software (cover + spreads), with product choice, per-stop layout
 //     pickers inside the preview and the .sswprm export
-//   - PDF: the paginated PDF export with its layout packs / paper sizes
 const VENDORS = [
   ["saal", "Saal Digital"],
   ["cewe", "CEWE"],
@@ -24,22 +21,13 @@ const VENDORS = [
 
 export default function PdfLivePreview({
   draft,
-  pdfLayouts,
   onChange,
-  onOverride,
   onBookOverride,
   onBookSpreadCounts,
   onBookToggle,
   onClose,
 }) {
   const { t } = useI18n();
-  const [mode, setMode] = useState(() => {
-    try {
-      return localStorage.getItem("storyprism-preview-mode") || "book";
-    } catch {
-      return "book";
-    }
-  });
   const [html, setHtml] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -47,10 +35,8 @@ export default function PdfLivePreview({
   const [bookLayoutPacks, setBookLayoutPacks] = useState([]);
   const [bookFonts, setBookFonts] = useState({ fonts: [], ceweFonts: [], ceweFontFor: {}, defaultFonts: {} });
   const [job, setJob] = useState(null);
-  const [pdfDownloading, setPdfDownloading] = useState(false);
-  const [pdfError, setPdfError] = useState(null);
   const iframeRef = useRef(null);
-  const scrollRef = useRef({ book: 0, pdf: 0 });
+  const scrollRef = useRef(0);
   const pollRef = useRef(null);
 
   useEffect(() => {
@@ -69,25 +55,14 @@ export default function PdfLivePreview({
     return () => clearTimeout(pollRef.current);
   }, []);
 
-  function switchMode(next) {
-    scrollRef.current[mode] = iframeRef.current?.contentWindow?.scrollY || 0;
-    setMode(next);
-    setHtml(null);
-    try {
-      localStorage.setItem("storyprism-preview-mode", next);
-    } catch {
-      /* per-viewer convenience only */
-    }
-  }
-
   useEffect(() => {
     let cancelled = false;
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const next = mode === "book" ? await fetchBookPreviewHtml(draft.id, draft) : await fetchPdfPreviewHtml(draft.id, draft);
+        const next = await fetchBookPreviewHtml(draft.id, draft);
         if (cancelled) return;
-        if (iframeRef.current?.contentWindow) scrollRef.current[mode] = iframeRef.current.contentWindow.scrollY;
+        if (iframeRef.current?.contentWindow) scrollRef.current = iframeRef.current.contentWindow.scrollY;
         setHtml(next);
         setError(null);
       } catch (e) {
@@ -100,12 +75,11 @@ export default function PdfLivePreview({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [draft, mode]);
+  }, [draft]);
 
   useEffect(() => {
     function onMessage(e) {
       if (e.source !== iframeRef.current?.contentWindow) return;
-      if (e.data?.type === "pdf-template-override") onOverride(e.data.stopId, e.data.templateId);
       if (e.data?.type === "book-layout-override") onBookOverride(e.data.stopId, e.data.layoutId);
       if (e.data?.type === "book-spread-counts" && Array.isArray(e.data.counts)) {
         onBookSpreadCounts(e.data.stopId, e.data.counts);
@@ -114,10 +88,10 @@ export default function PdfLivePreview({
     }
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [onOverride, onBookOverride, onBookSpreadCounts, onBookToggle]);
+  }, [onBookOverride, onBookSpreadCounts, onBookToggle]);
 
   function restoreScroll() {
-    iframeRef.current?.contentWindow?.scrollTo(0, scrollRef.current[mode] || 0);
+    iframeRef.current?.contentWindow?.scrollTo(0, scrollRef.current || 0);
   }
 
   async function handleExport() {
@@ -140,28 +114,6 @@ export default function PdfLivePreview({
     }
   }
 
-  // No job queue here (unlike the book export above) - the PDF export is a
-  // synchronous headless-Chromium render, fast enough to just await and
-  // hand the browser a real file download (a plain <a href> can't POST the
-  // draft, so this builds a temporary blob link instead).
-  async function handleDownloadPdf() {
-    setPdfDownloading(true);
-    setPdfError(null);
-    try {
-      const blob = await exportPdf(draft.id, draft);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${(draft.title || "story").replace(/[^\w -]/g, "")}.pdf`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (e) {
-      setPdfError(e.message);
-    } finally {
-      setPdfDownloading(false);
-    }
-  }
-
   const isCewe = bookProducts.find((p) => p.id === (draft.bookProduct || "saal-square-28"))?.vendor === "cewe";
   // CEWE books print with CEWE's own (macOS) fonts; a font chosen for the
   // other vendor shows - and is used - as its closest counterpart.
@@ -176,22 +128,14 @@ export default function PdfLivePreview({
   return (
     <aside className="pdf-live-preview">
       <div className="pdf-live-head">
-        <div className="pdf-live-tabs" role="tablist">
-          <button className={mode === "book" ? "active" : ""} onClick={() => switchMode("book")} role="tab">
-            📖 {t("bookPreviewTab")}
-          </button>
-          <button className={mode === "pdf" ? "active" : ""} onClick={() => switchMode("pdf")} role="tab">
-            📄 PDF
-          </button>
-        </div>
+        <span className="pdf-live-title">📖 {t("bookPreviewTab")}</span>
         {loading && <span className="pdf-live-status">{t("pdfLiveUpdating")}</span>}
         <button className="pdf-live-close" onClick={onClose} aria-label={t("close")}>
           ✕
         </button>
       </div>
 
-      {mode === "book" ? (
-        <div className="pdf-live-controls">
+      <div className="pdf-live-controls">
           <div className="pdf-live-packs">
             {bookLayoutPacks.map((p) => (
               <button
@@ -289,38 +233,7 @@ export default function PdfLivePreview({
             {job?.status === "running" ? t("bookExporting") : `⬇ ${t(isCewe ? "ceweExport" : "bookExport")}`}
           </button>
         </div>
-      ) : (
-        <div className="pdf-live-controls">
-          <div className="pdf-live-packs">
-            {pdfLayouts.packs.map((p) => (
-              <button
-                key={p.id}
-                className={`lang-picker-btn ${(draft.pdfLayoutPack || "photobook") === p.id ? "active" : ""}`}
-                onClick={() => onChange({ pdfLayoutPack: p.id })}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-          <select
-            value={draft.pdfPaperSize || "a4-portrait"}
-            onChange={(e) => onChange({ pdfPaperSize: e.target.value })}
-            aria-label={t("pdfPaperSizeLabel")}
-          >
-            {pdfLayouts.paperSizes.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-          <button className="pdf-live-export" onClick={handleDownloadPdf} disabled={pdfDownloading}>
-            {pdfDownloading ? t("pdfDownloading") : `⬇ ${t("downloadPdfBtn")}`}
-          </button>
-          {pdfError && <p className="error">{pdfError}</p>}
-        </div>
-      )}
-
-      {mode === "book" && job && (
+      {job && (
         <div className={`pdf-live-job ${job.status}`}>
           {job.status === "running" && (
             <>

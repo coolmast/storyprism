@@ -7,7 +7,7 @@ import { renderSpreadSvg } from "./saalSvg.js";
 import { SPREAD_LAYOUTS, layoutFamilyOf, maxPhotosPerSpread } from "./spreadLayouts.js";
 import { packFamilyOf } from "./bookLayoutPacks.js";
 import { getStrings } from "../i18n.js";
-import { escapeHtml } from "../render.js";
+import { escapeHtml } from "../textUtil.js";
 
 const KIND_LABEL = {
   intro: "Intro",

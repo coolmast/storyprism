@@ -30,12 +30,6 @@ import {
 import { checkStoryUpdates, addThemeToStory, previewThemeForStory } from "./storyUpdate.js";
 import { LANGUAGES, NATIVE_LANGUAGE_NAMES, languageName } from "./i18n.js";
 import { getProvider } from "./ai/index.js";
-import { renderStoryHtml } from "./render.js";
-import { renderStoryPdf } from "./pdf.js";
-import { buildPdfHtml } from "./pdfDocument.js";
-import { PDF_TEMPLATES } from "./pdfTemplates.js";
-import { PDF_LAYOUT_PACKS } from "./pdfLayoutPacks.js";
-import { PDF_PAPER_SIZES } from "./pdfPaperSizes.js";
 import { BOOK_PRODUCTS } from "./photobook/products.js";
 import { BOOK_LAYOUT_PACKS, packFamilyOf } from "./photobook/bookLayoutPacks.js";
 import { SPREAD_LAYOUTS, layoutFamilyOf, BOOK_FONTS, CEWE_FONTS, CEWE_FONT_FOR, DEFAULT_TITLE_FONT, DEFAULT_BODY_FONT } from "./photobook/spreadLayouts.js";
@@ -126,14 +120,6 @@ app.get("/api/embeds/strava-map", async (req, res) => {
   }
 });
 
-// Trivial same-origin page for renderStoryPdf (pdf.js) to navigate to before
-// calling page.setContent(): setContent() only overwrites the *content* of
-// whatever page is already loaded, so navigating here first (instead of
-// leaving Chromium on about:blank) gives that document a real origin -
-// this server's own - and makes the relative /api/photo/... URLs inside the
-// generated PDF HTML resolve correctly.
-app.get("/__pdf-base", (req, res) => res.type("html").send("<!doctype html><title>.</title>"));
-
 app.get("/api/themes", (req, res) => {
   res.json(
     Object.entries(THEMES).map(([id, t]) => ({ id, label: t.label, swatch: t.swatch }))
@@ -150,20 +136,6 @@ app.get("/api/ai-text-models", (req, res) => {
     models: Object.entries(AI_TEXT_MODELS).map(([id, m]) => ({ id, label: m.label })),
     defaultModel: DEFAULT_AI_TEXT_MODEL,
     defaultStylePrompt: DEFAULT_STYLE_PROMPT,
-  });
-});
-
-app.get("/api/pdf-layouts", (req, res) => {
-  res.json({
-    templates: Object.entries(PDF_TEMPLATES).map(([id, t]) => ({
-      id,
-      label: t.label,
-      photoSlots: t.photoSlots,
-      hasText: t.hasText,
-      selectable: t.selectable,
-    })),
-    packs: Object.entries(PDF_LAYOUT_PACKS).map(([id, p]) => ({ id, label: p.label })),
-    paperSizes: Object.entries(PDF_PAPER_SIZES).map(([id, p]) => ({ id, label: p.label })),
   });
 });
 
@@ -674,44 +646,6 @@ app.get("/api/stories/:id/stops/:stopId/places/:placeName/photos", (req, res) =>
   res.json(getMatchingPhotosForPlace(stop.id, req.params.placeName));
 });
 
-app.get("/story/:id", (req, res) => {
-  const story = getStory(req.params.id);
-  if (!story) return res.status(404).send("Story not found");
-  res.type("html").send(renderStoryHtml(story, { editMode: req.query.preview === "1" }));
-});
-
-// Serves the exact HTML that export/pdf below converts to a PDF - lets the
-// user (or the editor's "Preview PDF layout" link) eyeball the page
-// templates in an ordinary browser tab, including trying a different pack/
-// paper size via query params before committing to it, without generating
-// an actual PDF file each time.
-app.get("/story/:id/pdf-preview", (req, res) => {
-  const story = getStory(req.params.id);
-  if (!story) return res.status(404).send("Story not found");
-  res.type("html").send(buildPdfHtml(story, { pack: req.query.pack, paperSize: req.query.paperSize, preview: true }));
-});
-
-// Live preview for the editor: renders the *unsaved* draft the editor
-// posts, so changing the pack, paper size or a stop's layout shows up
-// immediately instead of after a save + PDF export round trip. Nothing is
-// persisted here.
-app.post("/api/stories/:id/pdf-preview", (req, res) => {
-  const draft = req.body?.story;
-  if (!draft || !Array.isArray(draft.stops)) return res.status(400).send("Missing story draft");
-  const stops = draft.stops.map((s) => ({
-    ...s,
-    photos: Array.isArray(s.photos) ? s.photos : [],
-    infoCards: Array.isArray(s.infoCards) ? s.infoCards : [],
-    embeds: Array.isArray(s.embeds) ? s.embeds : [],
-  }));
-  try {
-    res.type("html").send(buildPdfHtml({ ...draft, stops }, { editor: true }));
-  } catch (err) {
-    console.error(err);
-    res.status(500).send(String(err.message || err));
-  }
-});
-
 // The editor posts its (possibly unsaved) draft for both the book preview
 // and the Saal export, so what gets exported is exactly what was previewed.
 function draftFromBody(body) {
@@ -768,44 +702,6 @@ app.get("/api/book-exports/:jobId/download", (req, res) => {
   res.download(job.path, job.fileName);
 });
 
-app.get("/api/stories/:id/export/pdf", async (req, res) => {
-  const story = getStory(req.params.id);
-  if (!story) return res.status(404).json({ error: "Not found" });
-
-  try {
-    const pdf = await renderStoryPdf(story, { pack: req.query.pack, paperSize: req.query.paperSize });
-    res
-      .type("application/pdf")
-      .set("Content-Disposition", `attachment; filename="${story.title.replace(/[^\w -]/g, "")}.pdf"`)
-      .send(pdf);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// Same PDF export, but for the editor's live-preview panel: posts the
-// (possibly unsaved) draft, same as book-preview/book-export already do,
-// so what downloads is exactly what the "PDF" preview tab is showing - the
-// GET route above always reflects the last *saved* version instead, fine
-// for the plain share-menu link but not for a "download what I'm looking
-// at right now" button.
-app.post("/api/stories/:id/export/pdf", async (req, res) => {
-  const story = draftFromBody(req.body) || getStory(req.params.id);
-  if (!story) return res.status(404).json({ error: "Not found" });
-
-  try {
-    const pdf = await renderStoryPdf(story);
-    res
-      .type("application/pdf")
-      .set("Content-Disposition", `attachment; filename="${story.title.replace(/[^\w -]/g, "")}.pdf"`)
-      .send(pdf);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: err.message });
-  }
-});
-
 // Logs into PhotoPrism (if PHOTOPRISM_USERNAME/PHOTOPRISM_APP_PASSWORD are
 // set) and fetches its preview/download tokens before accepting requests -
 // see photoprism.js. Never rejects; a broken PhotoPrism connection is
@@ -819,7 +715,7 @@ await initPhotoPrism();
 const webDist = process.env.STORYPRISM_WEB_DIST || path.join(__dirname, "../../web/dist");
 if (fs.existsSync(path.join(webDist, "index.html"))) {
   app.use(express.static(webDist));
-  app.get(/^\/(?!api\/|story\/|vendor\/|healthz).*/, (req, res) => {
+  app.get(/^\/(?!api\/|vendor\/|healthz).*/, (req, res) => {
     res.sendFile(path.join(webDist, "index.html"));
   });
 }

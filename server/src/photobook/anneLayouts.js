@@ -1,4 +1,4 @@
-import { photoAspect } from "../pdfLayoutEngine.js";
+import { photoAspect } from "../layoutEngine.js";
 
 // Geometry for the "Anne" book style: dense, tidy photo grids on a white
 // page, as in Anne's own hand-made CEWE yearbooks (measured from one of

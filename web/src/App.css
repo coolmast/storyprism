@@ -1023,37 +1023,9 @@
 }
 
 /* Share & export modal */
-.export-menu {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
 
-.export-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  width: 100%;
-  padding: 0.65rem 0.5rem;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: 0.95rem;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-}
 
-.export-menu-item:hover {
-  background: var(--surface-2);
-}
 
-.export-menu-icon {
-  flex: none;
-  font-size: 1.1rem;
-}
 
 .theme-picker {
   display: flex;
@@ -1847,22 +1819,7 @@ textarea {
   color: var(--muted);
 }
 
-.pdf-override-picker {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.5rem;
-}
 
-.pdf-override-picker select {
-  font: inherit;
-  font-size: 0.85rem;
-  padding: 0.25rem 0.5rem;
-  border-radius: 6px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink);
-}
 
 .hero-picker-toggle {
   display: flex;
@@ -2080,10 +2037,6 @@ textarea {
   cursor: grabbing;
 }
 
-.photo-card.featured {
-  border-color: var(--terracotta);
-  box-shadow: 0 0 0 1px var(--terracotta);
-}
 
 .photo-count-hint {
   margin: 0;
@@ -2163,16 +2116,6 @@ textarea {
   color: var(--muted);
 }
 
-.feature-btn {
-  font: inherit;
-  font-size: 0.75rem;
-  border: none;
-  background: none;
-  color: var(--terracotta);
-  cursor: pointer;
-  padding: 0;
-  white-space: nowrap;
-}
 
 .photo-book-caption-toggle {
   font-size: 0.75rem;
@@ -2300,29 +2243,8 @@ textarea {
   background: var(--preview-bg);
 }
 
-.pdf-live-tabs {
-  display: flex;
-  gap: 0.25rem;
-  background: var(--preview-surface);
-  border-radius: 999px;
-  padding: 0.2rem;
-}
 
-.pdf-live-tabs button {
-  font: inherit;
-  font-size: 0.85rem;
-  border: none;
-  background: none;
-  color: var(--preview-muted-2);
-  padding: 0.3rem 0.8rem;
-  border-radius: 999px;
-  cursor: pointer;
-}
 
-.pdf-live-tabs button.active {
-  background: var(--preview-text);
-  color: var(--preview-bg);
-}
 
 .pdf-live-export {
   font: inherit;
@@ -2640,9 +2562,6 @@ textarea {
   border-color: var(--terracotta);
   color: var(--terracotta);
 }
-.photo-act.feature-btn {
-  font-size: 0.95rem;
-}
 .photo-include input {
   margin: 0;
 }
@@ -2771,4 +2690,8 @@ textarea {
 }
 .ui-modal .fold-summary {
   font-size: 1rem;
+}
+
+.pdf-live-title {
+  font-weight: bold;
 }

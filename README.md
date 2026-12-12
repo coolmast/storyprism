@@ -5,8 +5,8 @@ from photo GPS/time metadata, a map view, manual + AI-assisted captions,
 embedded Strava/Komoot/Garmin routes, AI-suggested enriched place info cards,
 an AI ghostwriter that interviews you (about a stop, the story's intro/outro,
 or an info card) and can reorganize your own existing travel writing into
-the story, and export to a shareable single-page web view, a printable PDF,
-or a real printed photobook (Saal Digital/CEWE FOTOWELT).
+the story, and export to a real printed photobook (Saal Digital/CEWE
+FOTOWELT).
 
 > **Note:** every line of code in this repository was written by Claude
 > (Anthropic's AI); no human has reviewed the code itself. The author did
@@ -21,7 +21,6 @@ or a real printed photobook (Saal Digital/CEWE FOTOWELT).
     - ["Yearbook" mode](#yearbook-mode-serversrcphotothemesjs)
     - ["Check for new photos"](#check-for-new-photos-serversrcstoryupdatejs)
     - [AI assist](#ai-assist)
-    - [The story PDF](#the-story-pdf-apistoriesidexportpdf)
     - [Photobook export (Saal Design Software / CEWE FOTOWELT)](#photobook-export-saal-design-software-cewe-fotowelt)
     - [Other server-side features](#other-server-side-features)
   - [Frontend (`web/`)](#frontend-web)
@@ -235,61 +234,10 @@ style to taste.
   (palette + font pairing + hero mood + a matching map basemap), selected
   per story and applied as CSS variables + a Google Fonts import at
   render time. Both the web view and the deck read from this one place.
-- Renders a story to a standalone HTML page (`server/src/render.js`,
-  served at `/story/:id`) — a CSS-columns masonry gallery (real aspect
-  ratios, not cropped squares) with a PhotoSwipe lightbox, an optional
-  full-width "featured" photo per stop, and an optional pull quote. The
-  per-mosaic shuffle-layout button only appears with `?preview=1` on the
-  URL (what the editor's own "View story" link uses) - the plain
-  `/story/:id` link, which is what you'd actually hand to family, is a
-  finished, static page with no layout controls on it. The editor has its
-  own "Copy share link" button so that link is one click away without
-  needing to manually strip the query param off the preview URL.
-
-#### The story PDF (`/api/stories/:id/export/pdf`)
-
-A real print-design system, not a screenshot of the web view, modeled on
-a hand-made square photobook.
-
-Photo placement is **aspect-ratio aware** (`server/src/pdfLayoutEngine.js`):
-a "guillotine" collage enumerates every way to split a page's photos side
-by side / stacked (in story order) and picks the arrangement whose
-combined aspect ratio best matches the page, so each photo is shown at
-its own proportions instead of being cropped into a fixed grid cell; a
-card layout places 1-3 shadowed "prints" at native aspect over a
-full-bleed background photo.
-
-Page templates (`server/src/pdfTemplates.js`) build on that: background +
-photo cards, mosaic on a blurred backdrop, scattered prints on paper,
-clean gallery grid, dense edge-to-edge mosaic, 2/3 photos + caption,
-adaptive single photo (full-bleed if the shape fits the page, otherwise
-whole photo on a blurred copy of itself), cover collage, opening page
-with a translucent text band, text/chapter page and info-card page. Each
-template has a `fit(photos, pageShape)` score; the planner
-(`server/src/pdfPlanner.js`) chooses template *and* photo count page by
-page from those scores, weighted by the chosen layout pack
-(`server/src/pdfLayoutPacks.js`: Photobook, Classic, Gallery/airy,
-Mosaic/dense — each with its own cover, stop opening, template mix and
-title font; Photobook uses a handwritten font), with variety penalties so
-the same look doesn't repeat. A per-stop manual override pins one
-template.
-
-Paper sizes (`server/src/pdfPaperSizes.js`: A4 portrait/landscape, US
-Letter, 21 cm square, 30 cm square) set a real `@page` size and the page
-box; type is in `rem` scaled to the page. `server/src/pdfDocument.js`
-builds the document for the PDF export (`server/src/pdf.js`, headless
-Chrome, `preferCSSPageSize: true`), the standalone `GET
-/story/:id/pdf-preview` and the editor's **live PDF preview** (`POST
-/api/stories/:id/pdf-preview` renders the *unsaved* draft;
-`web/src/PdfLivePreview.jsx` shows it in a side drawer / full screen on a
-phone, re-rendering ~0.5 s after any edit, with pack/paper switches and
-per-stop layout pickers right inside the preview). Its own "⬇ Download
-PDF" button (`POST /api/stories/:id/export/pdf`, same draft body as the
-preview) downloads exactly what that preview is showing, the same way the
-Photobook tab's own export button already worked - the plain `GET` route
-(used by the Share & Export menu's link) still exists too, for a quick
-download of the last *saved* version without opening the live preview at
-all.
+- The earlier single-page web view (`/story/:id`) and the print-oriented PDF
+  export were removed: neither was used, the photobook is the product.
+  `server/src/layoutEngine.js` (aspect-ratio-aware collage, formerly
+  `pdfLayoutEngine.js`) stays because the photobook planner uses it.
 
 #### Photobook export (Saal Design Software / CEWE FOTOWELT)
 
@@ -303,11 +251,10 @@ Spread layouts (`spreadLayouts.js`: background + photo cards, two page
 backgrounds + cards, mosaic on both pages, hero page + gallery, scattered
 prints, full-spread panorama) are chosen per spread *and* per photo count
 by scoring the actual photo shapes, reusing the aspect-true geometry of
-`pdfLayoutEngine.js` — which spread layout wins for a given photo count is
+`layoutEngine.js` — which spread layout wins for a given photo count is
 a weighted competition, and the weights are the book's **layout pack**
-(`bookLayoutPacks.js`; same 4 named packs and ids as the PDF export's own
-`pdfLayoutPacks.js`, but as a weight table over *this* pipeline's spread
-templates rather than a port of the PDF pack's page templates — the two
+(`bookLayoutPacks.js`; 4 named packs, as a weight table over this pipeline's spread
+templates — the two
 pipelines plan different canvases, a lay-flat/glued spread with a fold
 vs. a single printed page, and reusing the existing content-aware
 templates needed no writer changes at all, since `saalSvg.js`/
@@ -667,10 +614,9 @@ probes that the real software opened without complaint.
   `PHOTOPRISM_APP_PASSWORD`/`PHOTOPRISM_API_TOKEN` in `server/.env.example`).
 - **Google Chrome** installed on the machine that runs the server (not
   just Chromium) - `playwright-core` drives it headlessly for the PDF
-  export, the Saal/CEWE photobook export, and Strava route-map
-  screenshots (`server/src/pdf.js`, `server/src/stravaWidget.js`, the
-  book export pipeline). Everything else (browsing, editing, the web
-  story view) works without it.
+  the Saal/CEWE photobook export and Strava route-map
+  screenshots (`server/src/stravaWidget.js`, the book export pipeline).
+  Everything else (browsing, editing) works without it.
 - An **OpenAI API key** is optional - it only enables AI-assisted
   captions/research/the ghostwriter interview; the rest of the app works
   without one.
@@ -703,8 +649,7 @@ from your PhotoPrism library - a story is drafted immediately from their
 photos' GPS/time metadata (grouped into stops by place and gap in time).
 From there: reorder/caption/feature photos, write or AI-draft each stop's
 narrative, pick a theme, optionally add route embeds or AI-researched
-place info cards, then export via the toolbar - a shareable web link
-(`/story/:id`), a PDF, or a Saal/CEWE photobook project file. "Nach
+place info cards, then export a Saal/CEWE photobook project file from the preview panel. "Nach
 Themen"/"Yearbook" mode (a date range grouped by recurring subject instead
 of one trip) and importing your own existing travel notes are reachable
 from the same new-story screen.
@@ -726,7 +671,7 @@ something else is already running).
 ### Running in Docker
 
 One image serves both the API and the built editor UI (no Vite dev server),
-and ships Chromium for the PDF export.
+and ships Chromium for the photobook export.
 
 ```bash
 cp .env.docker.example .env.docker   # set PHOTOPRISM_BASE_URL etc.
@@ -780,7 +725,7 @@ for more than one.) Restart the dev server after changing it - Vite doesn't
 pick up `server.allowedHosts` changes on the fly.
 
 A reverse proxy in front of this app also needs a generous request body-size
-limit: the Saal book export and the PDF export both send the editor's entire
+limit: the Saal/CEWE book export and preview send the editor's entire
 draft (every stop, every photo's metadata) in one request, and a large
 "Yearbook" mode story (a full year, several theme sections) can be a few
 megabytes even after capping individual theme sections - comfortably under
@@ -909,24 +854,7 @@ from nginx itself, not from this app). Raise it to match, e.g.
       (or from Saal's local product catalog, if it can be found)
 - [ ] Per-page control in the live preview (e.g. "shuffle this page",
       choose the background photo, move a photo to the next page) — today
-      control is per stop (layout override) plus photo order/featured
-- [ ] Page numbers and a table of contents in the PDF (user feedback: not
-      missed so far, no page numbers looks cleaner) — the old pipeline
-      had page numbers via Chromium's header/footer templates, but those
-      need a page margin to render into, which conflicts with the new
-      templates' full-bleed photo pages (zero `@page` margin). Dropped for
-      now; worth a per-template opt-in (only the text-heavy templates
-      reserve footer space) if this is missed in practice. A real TOC
-      still needs a multi-pass render regardless (page numbers aren't
-      known until the first pass completes)
-- [ ] The PDF pipeline embeds full-resolution (`fit_2048`) photos on
-      every page - a full story PDF is routinely 80-120MB (the photobook
-      pack's blurred backdrops are rasterized by Chromium at print
-      resolution, which adds to it even though they load the small
-      thumbnails). A post-processing pass (Ghostscript/qpdf image
-      recompression) is probably the real fix. Worth trying a smaller size (`fit_1600`?) now that there
-      are dedicated full-bleed single-photo templates that would show the
-      difference most, but wasn't tested this pass
+      control is per stop (layout override) plus photo order
 - [x] Sharing a story off the PhotoPrism LAN: the view/PDF/deck/photobook
       used to embed PhotoPrism image URLs directly, so a client outside
       PhotoPrism's own network (this app's own domain, reached from
