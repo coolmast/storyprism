@@ -27,6 +27,7 @@ export default function PdfLivePreview({
   onBookSpreadCounts,
   onBookToggle,
   onClose,
+  focus,
 }) {
   const { t } = useI18n();
   const [html, setHtml] = useState(null);
@@ -93,8 +94,25 @@ export default function PdfLivePreview({
     return () => window.removeEventListener("message", onMessage);
   }, [onBookOverride, onBookSpreadCounts, onBookToggle]);
 
+  // Scroll the preview to the spread that shows a photo the editor clicked.
+  // Kept until the preview HTML is on screen (it may still be rendering).
+  const pendingFocus = useRef(null);
+  function sendFocus() {
+    const win = iframeRef.current?.contentWindow;
+    if (!pendingFocus.current || !win || !html) return;
+    win.postMessage({ type: "scroll-to-photo", photoId: pendingFocus.current }, "*");
+    pendingFocus.current = null;
+  }
+  useEffect(() => {
+    if (!focus?.photoId) return;
+    pendingFocus.current = focus.photoId;
+    sendFocus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus]);
+
   function restoreScroll() {
     iframeRef.current?.contentWindow?.scrollTo(0, scrollRef.current || 0);
+    sendFocus();
   }
 
   async function handleExport() {

@@ -2694,3 +2694,22 @@ textarea {
   background: var(--terracotta);
   color: var(--on-accent);
 }
+
+.photo-frame.clickable {
+  cursor: pointer;
+}
+
+/* Four controls don't fit one row of a tile: the three round ones stay a row,
+   the labelled 'new section' button takes the line below. */
+.photo-actions {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.photo-act {
+  flex-shrink: 0;
+}
+.photo-act.photo-split {
+  flex: 1 1 100%;
+  justify-content: center;
+  height: 24px;
+}

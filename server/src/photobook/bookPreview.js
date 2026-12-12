@@ -169,7 +169,8 @@ export function buildBookPreviewHtml(story) {
       s.kind === "photos"
         ? escapeHtml(s.layoutLabel || SPREAD_LAYOUTS[s.layoutId]?.label || s.layoutId)
         : s.layoutLabel || KIND_LABEL[s.kind] || s.kind;
-    return `<figure class="bp-spread">
+    const photoIds = [...new Set(s.elements.filter((el) => el.kind === "image" && el.photo && !el.photo.__tile).map((el) => el.photo.id))];
+    return `<figure class="bp-spread" data-photo-ids="${escapeHtml(photoIds.join(","))}">
       <div class="bp-canvas">${inlineSvg(s, plan.spreadSize, `spread-${i}`)}<span class="bp-fold"></span></div>
       <figcaption><span>${first + i * 2}–${first + i * 2 + 1} · ${label}</span>${s.kind === "photos" ? pacingControls(s) + spreadLayoutSelect(s) : ""}${
         s.toggle ? toggleBtn(s.toggle, true, "✕ Remove from book") : ""
@@ -243,7 +244,8 @@ ${fontHead(plan.fonts)}
   .bp-group-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 2px 8px; font-weight: 600; font-size: 14px; }
   .bp-override { font: inherit; font-size: 13px; font-weight: 400; padding: 4px 6px; border-radius: 6px; border: 1px solid #666; background: #444; color: #eee; max-width: 55%; }
   .bp-spread-override { font: inherit; font-size: 12px; padding: 3px 5px; border-radius: 6px; border: 1px solid #666; background: #444; color: #eee; max-width: 40%; }
-  .bp-spread { margin: 0 0 12px; }
+  .bp-spread { margin: 0 0 12px; border-radius: 4px; }
+  .bp-spread.bp-flash { outline: 3px solid #e08a52; outline-offset: 4px; transition: outline-color 0.6s; }
   .bp-canvas { position: relative; box-shadow: 0 2px 10px rgba(0,0,0,0.5); background: #fff; }
   .bp-fold { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; border-left: 1px dashed rgba(0,0,0,0.25); pointer-events: none; }
   .bp-cover .bp-fold { display: none; }
@@ -276,6 +278,18 @@ ${fontHead(plan.fonts)}
   </section>
   ${groupsHtml}
 <script>
+  // The editor asks to show where a photo ended up (click on its tile).
+  window.addEventListener("message", function (e) {
+    if (!e.data || e.data.type !== "scroll-to-photo") return;
+    var found = null;
+    document.querySelectorAll("figure[data-photo-ids]").forEach(function (f) {
+      if (!found && f.dataset.photoIds.split(",").indexOf(String(e.data.photoId)) >= 0) found = f;
+    });
+    if (!found) return;
+    found.scrollIntoView({ block: "center", behavior: "smooth" });
+    found.classList.add("bp-flash");
+    setTimeout(function () { found.classList.remove("bp-flash"); }, 1800);
+  });
   document.addEventListener("click", function (e) {
     var btn = e.target.closest && e.target.closest(".bp-pace button");
     if (btn && !btn.disabled) {

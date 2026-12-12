@@ -61,11 +61,30 @@ export default function StoryEditor({ story, onSaved }) {
   const [collapsedStops, setCollapsedStops] = useState(() => new Set());
   const [backdropPickerFor, setBackdropPickerFor] = useState(null);
   const [showPdfPreview, setShowPdfPreview] = useState(false);
+  // Photo whose spread the preview should scroll to (set by a click on its tile).
+  const [focusPhoto, setFocusPhoto] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const isThemePlan = draft.sourceType === "theme_plan" || draft.sourceType === "album_plan";
   const [addSectionOpen, setAddSectionOpen] = useState(draft.stops.length === 0);
   const [pendingRemoveStopId, setPendingRemoveStopId] = useState(null);
   const stopsListRef = useRef(null);
+
+  function toggleFeatured(stopId, photoId) {
+    markDirty((d) => ({
+      ...d,
+      stops: d.stops.map((s) =>
+        s.id !== stopId
+          ? s
+          : {
+              ...s,
+              photos: s.photos.map((p) => ({
+                ...p,
+                featured: p.id === photoId ? !p.featured : false,
+              })),
+            }
+      ),
+    }));
+  }
 
   function toggleStopCollapsed(stopId) {
     setCollapsedStops((prev) => {
@@ -389,6 +408,7 @@ export default function StoryEditor({ story, onSaved }) {
           onBookSpreadCounts={handleBookSpreadCounts}
           onBookToggle={handleBookToggle}
           onClose={() => setShowPdfPreview(false)}
+          focus={focusPhoto}
         />
       )}
       <div className="editor-toolbar">
@@ -697,6 +717,11 @@ export default function StoryEditor({ story, onSaved }) {
                     onReorder={reorderPhotos}
                     onMove={movePhoto}
                     onUpdatePhoto={updatePhoto}
+                    onToggleFeatured={toggleFeatured}
+                    onPhotoClick={(photoId) => {
+                      setShowPdfPreview(true);
+                      setFocusPhoto({ photoId, n: Date.now() });
+                    }}
                     onDraftCaption={handleDraftCaption}
                     onSplitHere={(photoId) => splitStopAtPhoto(stop.id, photoId)}
                     busy={busy}

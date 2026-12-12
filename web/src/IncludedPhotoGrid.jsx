@@ -10,6 +10,8 @@ export default function IncludedPhotoGrid({
   onReorder,
   onMove,
   onUpdatePhoto,
+  onToggleFeatured,
+  onPhotoClick,
   onDraftCaption,
   onSplitHere,
   busy,
@@ -142,7 +144,11 @@ export default function IncludedPhotoGrid({
             &#10021;
           </span>
           {photo.thumbUrl && (
-            <div className="photo-frame">
+            <div
+              className={`photo-frame ${photo.included && onPhotoClick ? "clickable" : ""}`}
+              title={photo.included && onPhotoClick ? t("showInBookTitle") : undefined}
+              onClick={() => photo.included && onPhotoClick?.(photo.id)}
+            >
               <img src={photo.thumbUrl} alt="" />
             </div>
           )}
@@ -163,6 +169,24 @@ export default function IncludedPhotoGrid({
               onClick={() => setOpenCaptions((o) => ({ ...o, [photo.id]: !captionOpen }))}
             >
               💬
+            </button>
+            <button
+              type="button"
+              className={`photo-act ${photo.featured ? "on" : ""}`}
+              title={photo.featured ? t("featuredTitle") : t("makeFeaturedTitle")}
+              aria-pressed={!!photo.featured}
+              onClick={() => onToggleFeatured(stopId, photo.id)}
+            >
+              {photo.featured ? "★" : "☆"}
+            </button>
+            <button
+              type="button"
+              className={`photo-act ${photo.bookBig ? "on" : ""}`}
+              title={photo.bookBig ? t("bigTitle") : t("makeBigTitle")}
+              aria-pressed={!!photo.bookBig}
+              onClick={() => onUpdatePhoto(stopId, photo.id, { bookBig: !photo.bookBig })}
+            >
+              ⤢
             </button>
             {onSplitHere && i > 0 && (
               <button
