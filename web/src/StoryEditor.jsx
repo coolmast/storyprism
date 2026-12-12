@@ -27,6 +27,8 @@ import UnassignedPhotos from "./UnassignedPhotos.jsx";
 import { useI18n } from "./i18n.jsx";
 import { uid } from "./uid.js";
 import { logClient } from "./clientLog.js";
+import { moveSelectedPhotos } from "./photoMove.js";
+import PhotoSelectionBar from "./PhotoSelectionBar.jsx";
 import { Modal, SegmentedControl, useToast } from "./ui/index.js";
 
 const THEME_LABEL_KEY = {
@@ -202,6 +204,25 @@ export default function StoryEditor({ story, onSaved }) {
 
       return { ...d, stops };
     });
+  }
+
+  // Photos ticked for a joint move (ids, across all sections).
+  const [selection, setSelection] = useState(() => new Set());
+  const selectPhotos = useCallback((ids, on) => {
+    setSelection((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  }, []);
+  // Only photos that are still in the book count (they may have been removed).
+  const liveSelection = new Set(draft.stops.flatMap((s) => s.photos.filter((p) => p.included && selection.has(p.id)).map((p) => p.id)));
+  function moveSelection(toStopId, where) {
+    markDirty((d) => moveSelectedPhotos(d, liveSelection, toStopId, where));
+    setSelection(new Set());
   }
 
   function reorderStops(oldIndex, newIndex) {
@@ -795,9 +816,20 @@ export default function StoryEditor({ story, onSaved }) {
 
                 <div className="stop-section">
                   <span className="section-label">{t("photosLabel")}</span>
-                  <p className="photo-count-hint">
-                    {t("photoCountHint", includedPhotos.length, stop.photos.length)}
-                  </p>
+                  <div className="photo-count-row">
+                    <p className="photo-count-hint">
+                      {t("photoCountHint", includedPhotos.length, stop.photos.length)}
+                    </p>
+                    {includedPhotos.length > 0 && (
+                      <button
+                        type="button"
+                        className="link-btn select-all-btn"
+                        onClick={() => selectPhotos(includedPhotos.map((p) => p.id), !includedPhotos.every((p) => liveSelection.has(p.id)))}
+                      >
+                        {includedPhotos.every((p) => liveSelection.has(p.id)) ? t("selectionNoneInSection") : t("selectionAllInSection")}
+                      </button>
+                    )}
+                  </div>
 
 
                   <IncludedPhotoGrid
@@ -805,6 +837,8 @@ export default function StoryEditor({ story, onSaved }) {
                     photos={includedPhotos}
                     onReorder={reorderPhotos}
                     onMove={movePhoto}
+                    selected={liveSelection}
+                    onSelect={selectPhotos}
                     onUpdatePhoto={updatePhoto}
                     onToggleFeatured={toggleFeatured}
                     onPhotoClick={(photoId) => {
@@ -895,6 +929,10 @@ export default function StoryEditor({ story, onSaved }) {
         onUseDraft={(result) => markDirty((d) => ({ ...d, outro: result.text }))}
         renderDraft={(result) => <p>{result.text}</p>}
       />
+
+      {liveSelection.size > 0 && (
+        <PhotoSelectionBar count={liveSelection.size} stops={draft.stops} onMove={moveSelection} onClear={() => setSelection(new Set())} />
+      )}
 
       <Modal
         open={pendingRemoveStopId != null}

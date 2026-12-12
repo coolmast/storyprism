@@ -1979,6 +1979,56 @@ textarea {
   overflow: hidden;
 }
 
+.photo-card.selected {
+  border-color: var(--terracotta);
+  box-shadow: 0 0 0 2px var(--terracotta);
+}
+.photo-act.photo-select {
+  position: absolute;
+  top: 0.4rem;
+  left: 0.4rem;
+  --act: 22px;
+  z-index: 1;
+  background: var(--photo-overlay-bg);
+  border-color: var(--photo-overlay-text);
+  color: var(--photo-overlay-text);
+}
+.photo-act.photo-select.on {
+  background: var(--terracotta);
+  border-color: var(--terracotta);
+  color: var(--on-accent);
+  font-weight: 700;
+  opacity: 1;
+}
+.selection-bar {
+  position: sticky;
+  bottom: 0.6rem;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.8rem;
+  margin: 0.8rem 0;
+  padding: 0.6rem 0.9rem;
+  background: var(--surface);
+  border: 2px solid var(--terracotta);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+.selection-count {
+  font-weight: 600;
+}
+.selection-target {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.photo-count-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.8rem;
+}
 .photo-card.sortable-ghost {
   opacity: 0.4;
 }
