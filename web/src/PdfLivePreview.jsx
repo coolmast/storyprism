@@ -4,6 +4,7 @@ import {
   fetchBookProducts,
   startBookExport,
   fetchBookExport,
+  exportBookPdf,
 } from "./api.js";
 import { useI18n } from "./i18n.jsx";
 import { Toggle } from "./ui/index.js";
@@ -35,6 +36,8 @@ export default function PdfLivePreview({
   const [bookLayoutPacks, setBookLayoutPacks] = useState([]);
   const [bookFonts, setBookFonts] = useState({ fonts: [], ceweFonts: [], ceweFontFor: {}, defaultFonts: {} });
   const [job, setJob] = useState(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState(null);
   const iframeRef = useRef(null);
   const scrollRef = useRef(0);
   const pollRef = useRef(null);
@@ -111,6 +114,24 @@ export default function PdfLivePreview({
       poll();
     } catch (e) {
       setJob({ status: "error", error: e.message });
+    }
+  }
+
+  async function handlePdf() {
+    setPdfBusy(true);
+    setPdfError(null);
+    try {
+      const blob = await exportBookPdf(draft.id, draft);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(draft.title || "book").replace(/[^\w -]/g, "")}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setPdfError(e.message);
+    } finally {
+      setPdfBusy(false);
     }
   }
 
@@ -232,6 +253,10 @@ export default function PdfLivePreview({
           >
             {job?.status === "running" ? t("bookExporting") : `⬇ ${t(isCewe ? "ceweExport" : "bookExport")}`}
           </button>
+          <button className="pdf-live-export secondary" onClick={handlePdf} disabled={pdfBusy} title={t("bookPdfHint")}>
+            {pdfBusy ? t("bookPdfBusy") : `⬇ ${t("bookPdf")}`}
+          </button>
+          {pdfError && <p className="error">{pdfError}</p>}
         </div>
       {job && (
         <div className={`pdf-live-job ${job.status}`}>

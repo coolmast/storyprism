@@ -2695,3 +2695,9 @@ textarea {
 .pdf-live-title {
   font-weight: bold;
 }
+
+.pdf-live-export.secondary {
+  background: transparent;
+  border: 1px solid var(--preview-border-strong);
+  color: var(--preview-text);
+}

@@ -29,7 +29,7 @@ FROM node:24-bookworm-slim
 # Chromium renders the PDF export and the Strava widget (server/src/browser.js);
 # fonts-* so those PDFs have real glyphs rather than tofu.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends chromium fonts-liberation fonts-noto-core fonts-noto-color-emoji \
+ && apt-get install -y --no-install-recommends chromium ghostscript fonts-liberation fonts-noto-core fonts-noto-color-emoji \
  && rm -rf /var/lib/apt/lists/*
 
 ENV NODE_ENV=production \

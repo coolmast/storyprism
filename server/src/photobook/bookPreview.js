@@ -319,3 +319,31 @@ ${fontHead(plan.fonts)}
 </script>
 </body></html>`;
 }
+
+// The same plan and SVG as the preview, one printed page per cover/spread, for
+// a PDF (proof or sharing; photos are the preview resolution, not print
+// resolution). Page sizes are in 1/10 mm, like the plan.
+export function buildBookPdfHtml(story) {
+  const strings = getStrings(story.contentLanguage);
+  const plan = planBook(story, { strings });
+  const mm = (v) => `${v / 10}mm`;
+  const page = (cls, size, svg) => `<div class="pg ${cls}">${svg}</div>`;
+  const pages = [
+    page("pg-cover", plan.cover.size, inlineSvg(plan.cover, plan.cover.size, "cover", true)),
+    ...plan.spreads.map((s, i) => page("pg-spread", plan.spreadSize, inlineSvg(s, plan.spreadSize, `spread-${i}`))),
+  ];
+  const html = `<!doctype html>
+<html><head><meta charset="utf-8">
+${fontHead(plan.fonts)}
+<style>
+  @page cover { size: ${mm(plan.cover.size.w)} ${mm(plan.cover.size.h)}; margin: 0; }
+  @page spread { size: ${mm(plan.spreadSize.w)} ${mm(plan.spreadSize.h)}; margin: 0; }
+  html, body { margin: 0; padding: 0; }
+  .pg { break-after: page; overflow: hidden; }
+  .pg-cover { page: cover; width: ${mm(plan.cover.size.w)}; height: ${mm(plan.cover.size.h)}; }
+  .pg-spread { page: spread; width: ${mm(plan.spreadSize.w)}; height: ${mm(plan.spreadSize.h)}; }
+  .pg svg { display: block; width: 100% !important; height: 100% !important; aspect-ratio: auto !important; }
+</style></head>
+<body>${pages.join("\n")}</body></html>`;
+  return { html, plan };
+}

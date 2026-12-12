@@ -34,6 +34,7 @@ import { BOOK_PRODUCTS } from "./photobook/products.js";
 import { BOOK_LAYOUT_PACKS, packFamilyOf } from "./photobook/bookLayoutPacks.js";
 import { SPREAD_LAYOUTS, layoutFamilyOf, BOOK_FONTS, CEWE_FONTS, CEWE_FONT_FOR, DEFAULT_TITLE_FONT, DEFAULT_BODY_FONT } from "./photobook/spreadLayouts.js";
 import { buildBookPreviewHtml } from "./photobook/bookPreview.js";
+import { renderBookPdf } from "./photobook/bookPdf.js";
 import { startBookExport, getBookJob } from "./photobook/bookExport.js";
 import { attachInsights } from "./photoInsights.js";
 import { THEMES } from "./themes.js";
@@ -687,6 +688,23 @@ app.post("/api/stories/:id/book-export", async (req, res) => {
   await attachInsights(story);
   const job = startBookExport(story);
   res.json({ jobId: job.id });
+});
+
+// The preview pages as a PDF (cover + spreads), from the editor's draft.
+app.post("/api/stories/:id/book-pdf", async (req, res) => {
+  const story = draftFromBody(req.body) || getStory(req.params.id);
+  if (!story) return res.status(404).json({ error: "Not found" });
+  try {
+    await attachInsights(story);
+    const pdf = await renderBookPdf(story);
+    res
+      .type("application/pdf")
+      .set("Content-Disposition", `attachment; filename="${(story.title || "book").replace(/[^\w -]/g, "")}.pdf"`)
+      .send(pdf);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.get("/api/book-exports/:jobId", (req, res) => {

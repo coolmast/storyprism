@@ -24,6 +24,20 @@ export const fetchThemes = () => fetch("/api/themes").then(json);
 export const fetchLanguages = () => fetch("/api/languages").then(json);
 export const fetchAiTextModels = () => fetch("/api/ai-text-models").then(json);
 
+// The book preview pages as a PDF file (cover + spreads) for the draft.
+export const exportBookPdf = async (id, story) => {
+  const res = await fetch(`/api/stories/${id}/book-pdf`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ story }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error || `Request failed (${res.status})`);
+  }
+  return res.blob();
+};
+
 export const fetchStories = () => fetch("/api/stories").then(json);
 export const fetchStory = (id) => fetch(`/api/stories/${id}`).then(json);
 
