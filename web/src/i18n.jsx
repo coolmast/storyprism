@@ -178,6 +178,7 @@ const DICT = {
     featuredBtn: "★ Featured",
     featureBtn: "☆ Feature",
     captionPlaceholder: "Caption…",
+    captionToggleTitle: "Caption",
     draftCaptionBtn: "✨ Draft caption",
     showCaptionInBook: "Show caption in photobook",
 
@@ -257,6 +258,11 @@ const DICT = {
 
     narrativeLabel: "Narrative",
     enrichLabel: "✨ Enrich this stop",
+    foldInterview: "💬 Interview me",
+    foldResearch: "✨ Research this place",
+    foldInfoCards: "Info cards",
+    foldRoutes: "Route",
+    foldAdvanced: "Advanced",
     photosLabel: "Photos",
     expandAll: "Expand all",
     collapseAll: "Collapse all",
@@ -454,6 +460,7 @@ const DICT = {
     featuredBtn: "★ Hervorgehoben",
     featureBtn: "☆ Hervorheben",
     captionPlaceholder: "Bildunterschrift…",
+    captionToggleTitle: "Bildunterschrift",
     draftCaptionBtn: "✨ Bildunterschrift entwerfen",
     showCaptionInBook: "Bildunterschrift im Fotobuch zeigen",
 
@@ -533,6 +540,11 @@ const DICT = {
 
     narrativeLabel: "Erzählung",
     enrichLabel: "✨ Diesen Stopp anreichern",
+    foldInterview: "💬 Interview",
+    foldResearch: "✨ Ort recherchieren",
+    foldInfoCards: "Infokarten",
+    foldRoutes: "Route",
+    foldAdvanced: "Erweitert",
     photosLabel: "Fotos",
     expandAll: "Alle ausklappen",
     collapseAll: "Alle einklappen",
@@ -731,6 +743,7 @@ const DICT = {
     featuredBtn: "★ Fremhævet",
     featureBtn: "☆ Fremhæv",
     captionPlaceholder: "Billedtekst…",
+    captionToggleTitle: "Billedtekst",
     draftCaptionBtn: "✨ Udkast til billedtekst",
     showCaptionInBook: "Vis billedtekst i fotobogen",
 
@@ -810,6 +823,11 @@ const DICT = {
 
     narrativeLabel: "Fortælling",
     enrichLabel: "✨ Berig dette stop",
+    foldInterview: "💬 Interview",
+    foldResearch: "✨ Undersøg stedet",
+    foldInfoCards: "Infokort",
+    foldRoutes: "Rute",
+    foldAdvanced: "Avanceret",
     photosLabel: "Billeder",
     expandAll: "Fold alle ud",
     collapseAll: "Fold alle sammen",

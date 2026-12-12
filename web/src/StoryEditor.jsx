@@ -21,6 +21,7 @@ import RouteEmbeds from "./RouteEmbeds.jsx";
 import NotesImportPanel from "./NotesImportPanel.jsx";
 import InfoCards from "./InfoCards.jsx";
 import Subheadings from "./Subheadings.jsx";
+import Fold from "./Fold.jsx";
 import ThemeSectionPanel from "./ThemeSectionPanel.jsx";
 import { useI18n } from "./i18n.jsx";
 import { uid } from "./uid.js";
@@ -662,6 +663,7 @@ export default function StoryEditor({ story, onSaved }) {
                 <div className="stop-section stop-enrich">
                   <span className="section-label">{t("enrichLabel")}</span>
 
+                  <Fold title={t("foldInterview")}>
                   <GhostwriterPanel
                     onTurn={(history) => interviewTurn(draft.id, stop.id, history)}
                     onDraft={(history) => draftFromInterview(draft.id, stop.id, history)}
@@ -680,7 +682,9 @@ export default function StoryEditor({ story, onSaved }) {
                       </>
                     )}
                   />
+                  </Fold>
 
+                  <Fold title={t("foldResearch")} count={stop.research ? 1 : 0}>
                   <div className="stop-research">
                     <button
                       className="ai-btn"
@@ -697,24 +701,31 @@ export default function StoryEditor({ story, onSaved }) {
                       />
                     )}
                   </div>
+                  </Fold>
 
-                  <Subheadings
-                    subheadings={stop.subheadings || []}
-                    onChange={(subheadings) => updateStop(stop.id, { subheadings })}
-                  />
+                  <Fold title={t("subheadingsLabel")} count={(stop.subheadings || []).length}>
+                    <Subheadings
+                      subheadings={stop.subheadings || []}
+                      onChange={(subheadings) => updateStop(stop.id, { subheadings })}
+                    />
+                  </Fold>
 
-                  <InfoCards
-                    storyId={draft.id}
-                    stopId={stop.id}
-                    suggestedPlaces={stop.suggestedPlaces || []}
-                    infoCards={stop.infoCards || []}
-                    onChange={(infoCards) => updateStop(stop.id, { infoCards })}
-                  />
+                  <Fold title={t("foldInfoCards")} count={(stop.infoCards || []).length}>
+                    <InfoCards
+                      storyId={draft.id}
+                      stopId={stop.id}
+                      suggestedPlaces={stop.suggestedPlaces || []}
+                      infoCards={stop.infoCards || []}
+                      onChange={(infoCards) => updateStop(stop.id, { infoCards })}
+                    />
+                  </Fold>
 
-                  <RouteEmbeds
-                    embeds={stop.embeds || []}
-                    onChange={(embeds) => updateStop(stop.id, { embeds })}
-                  />
+                  <Fold title={t("foldRoutes")} count={(stop.embeds || []).length}>
+                    <RouteEmbeds
+                      embeds={stop.embeds || []}
+                      onChange={(embeds) => updateStop(stop.id, { embeds })}
+                    />
+                  </Fold>
                 </div>
 
                 <div className="stop-section">
@@ -723,6 +734,7 @@ export default function StoryEditor({ story, onSaved }) {
                     {t("photoCountHint", includedPhotos.length, stop.photos.length)}
                   </p>
 
+                  <Fold title={t("foldAdvanced")} count={stop.pdfTemplateOverride ? 1 : 0}>
                   <label className="pdf-override-picker">
                     <span className="control-label">{t("pdfLayoutOverrideLabel")}</span>
                     <select
@@ -739,6 +751,7 @@ export default function StoryEditor({ story, onSaved }) {
                         ))}
                     </select>
                   </label>
+                  </Fold>
 
                   <IncludedPhotoGrid
                     stopId={stop.id}
