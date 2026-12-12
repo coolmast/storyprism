@@ -346,6 +346,14 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
       await grid.locator(".photo-select").nth(2).click({ modifiers: ["Shift"] });
       const bar = page.locator(".selection-bar");
       check(`[${tag}] selecting photos shows the selection bar with the count`, (await bar.count()) === 1 && (await grid.locator(".photo-card.selected").count()) === 3);
+      // Scroll to the end of the page: the bar must still be on screen.
+      await page.locator(".app-body").evaluate((e) => e.scrollTo(0, e.scrollHeight));
+      await page.waitForTimeout(200);
+      const barY = (await bar.boundingBox()).y;
+      check(`[${tag}] the selection bar stays in view while scrolling`, barY >= 0 && barY < (page.viewportSize()?.height ?? 800) / 2);
+      await page.locator(".app-body").evaluate((e) => e.scrollTo(0, 0));
+      await grid.locator(".photo-select").nth(0).scrollIntoViewIfNeeded();
+      check(`[${tag}] every photo tile has an "open in PhotoPrism" link`, (await grid.locator("a.photo-open").count()) === (await grid.locator("[data-photo-id]").count()));
       await bar.locator(".selection-end").click();
       await page.waitForTimeout(300);
       check(`[${tag}] moving the selection keeps the photos and clears the bar`, (await grid.locator("[data-photo-id]").count()) === before && (await page.locator(".selection-bar").count()) === 0);

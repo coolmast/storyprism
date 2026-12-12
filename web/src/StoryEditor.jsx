@@ -29,6 +29,7 @@ import { uid } from "./uid.js";
 import { logClient } from "./clientLog.js";
 import { moveSelectedPhotos } from "./photoMove.js";
 import PhotoSelectionBar from "./PhotoSelectionBar.jsx";
+import { usePhotoprismLink } from "./usePhotoprismLink.js";
 import { Modal, SegmentedControl, useToast } from "./ui/index.js";
 
 const THEME_LABEL_KEY = {
@@ -207,6 +208,7 @@ export default function StoryEditor({ story, onSaved }) {
   }
 
   // Photos ticked for a joint move (ids, across all sections).
+  const photoLink = usePhotoprismLink();
   const [selection, setSelection] = useState(() => new Set());
   const selectPhotos = useCallback((ids, on) => {
     setSelection((prev) => {
@@ -601,6 +603,11 @@ export default function StoryEditor({ story, onSaved }) {
         onApplied={handleFilterApplied}
       />
 
+      {/* One bar for the whole list, sticky below the toolbar: always in view while photos are selected. */}
+      {liveSelection.size > 0 && (
+        <PhotoSelectionBar count={liveSelection.size} stops={draft.stops} onMove={moveSelection} onClear={() => setSelection(new Set())} />
+      )}
+
       <div className="stops-list" ref={stopsListRef}>
       {draft.stops.map((stop, i) => {
         const isCollapsed = collapsedStops.has(stop.id);
@@ -839,6 +846,7 @@ export default function StoryEditor({ story, onSaved }) {
                     onMove={movePhoto}
                     selected={liveSelection}
                     onSelect={selectPhotos}
+                    photoLink={photoLink}
                     onUpdatePhoto={updatePhoto}
                     onToggleFeatured={toggleFeatured}
                     onPhotoClick={(photoId) => {
@@ -899,6 +907,18 @@ export default function StoryEditor({ story, onSaved }) {
                                 }
                               />
                               {photo.thumbUrl && <img src={photo.thumbUrl} alt="" />}
+                              {photoLink(photo) && (
+                                <a
+                                  className="thumb-open"
+                                  href={photoLink(photo)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={t("openInPhotoprism")}
+                                  aria-label={t("openInPhotoprism")}
+                                >
+                                  ↗
+                                </a>
+                              )}
                             </label>
                           ))}
                       </div>
@@ -929,10 +949,6 @@ export default function StoryEditor({ story, onSaved }) {
         onUseDraft={(result) => markDirty((d) => ({ ...d, outro: result.text }))}
         renderDraft={(result) => <p>{result.text}</p>}
       />
-
-      {liveSelection.size > 0 && (
-        <PhotoSelectionBar count={liveSelection.size} stops={draft.stops} onMove={moveSelection} onClear={() => setSelection(new Set())} />
-      )}
 
       <Modal
         open={pendingRemoveStopId != null}
