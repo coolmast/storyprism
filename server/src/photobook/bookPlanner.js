@@ -628,7 +628,9 @@ export function planBook(story, { product: productId, strings } = {}) {
     // across another placeholder.
     const PAGE_WINDOW = pageStyle.perPage;
     const hostCompact = (card, i, nextPos) => {
-      const after = pool.slice(i, Math.min(i + PAGE_WINDOW, nextPos, pool.length));
+      // A pinned count (2..a page) replaces the automatic page worth.
+      const window = Number.isInteger(card.bookHostCount) && card.bookHostCount >= 2 ? Math.min(card.bookHostCount, PAGE_WINDOW) : PAGE_WINDOW;
+      const after = pool.slice(i, Math.min(i + window, nextPos, pool.length));
       let photos;
       let side;
       let consumed = 0;
@@ -639,7 +641,7 @@ export function planBook(story, { product: productId, strings } = {}) {
       } else {
         // At the end of a run: the page of photos just before the card.
         const tail = [];
-        for (let k = seg.length - 1; k >= 0 && tail.length < PAGE_WINDOW && !seg[k].__tile; k--) tail.unshift(seg[k]);
+        for (let k = seg.length - 1; k >= 0 && tail.length < window && !seg[k].__tile; k--) tail.unshift(seg[k]);
         if (tail.length < 2) return null;
         seg = seg.slice(0, seg.length - tail.length);
         photos = tail;
@@ -661,6 +663,7 @@ export function planBook(story, { product: productId, strings } = {}) {
         ...tag,
         layoutId: "info-card-compact",
         layoutLabel: "Info card + photos",
+        host: { stopId: stop.id, cardIndex: allCards.indexOf(card), count: photos.length, max: PAGE_WINDOW, pinned: Number.isInteger(card.bookHostCount) && card.bookHostCount >= 2 },
         toggle: { target: "info", stopId: stop.id, cardIndex: allCards.indexOf(card) },
         elements: [...elements, ...elements.flatMap((el) => captionOverlaysFor(el, ctx))],
         paper,

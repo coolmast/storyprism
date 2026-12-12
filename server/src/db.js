@@ -148,6 +148,8 @@ ensureColumn("stop_info_cards", "book_hidden", "INTEGER NOT NULL DEFAULT 0");
 // "full" = the info card is a whole double page; "compact" = one page (photo +
 // short text) next to a page of the stop's photos - Anne's style only.
 ensureColumn("stop_info_cards", "book_size", "TEXT NOT NULL DEFAULT 'full'");
+// How many photos a compact card shares its spread with (NULL = automatic).
+ensureColumn("stop_info_cards", "book_host_count", "INTEGER");
 ensureColumn("stories", "book_title_scale", "REAL NOT NULL DEFAULT 1");
 ensureColumn("stories", "book_body_scale", "REAL NOT NULL DEFAULT 1");
 // The query that created this story - re-run later by "check for new
