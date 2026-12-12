@@ -120,7 +120,7 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
   // editor's own Add Section panel (see ThemeSectionPanel.jsx) - replaced
   // the old "discover everything, select some, create the whole plan at
   // once" flow.
-  await page.locator(".source-toggle button").nth(2).click();
+  await page.locator(".source-toggle button").nth(3).click(); // "Jahrbuch aus Zeitraum" (index 2 is the album-based yearbook)
   await page.waitForTimeout(200);
   const themeDateInputs = page.locator('.theme-source-picker input[type="date"]');
   // A full calendar year, not the entire library history: theme discovery's
@@ -305,6 +305,11 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
   const dragHandles = page.locator(".stop-drag-handle");
   const dragHandleCount = await dragHandles.count();
   if (dragHandleCount >= 2) {
+    // Mouse coordinates are viewport-relative: bring the handles on screen first
+    // (the page is long, they were only visible by luck before).
+    await dragHandles.nth(0).scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollBy(0, -150));
+    await page.waitForTimeout(150);
     const headingsBeforeDrag = await page.locator(".stop-summary-heading").allInnerTexts();
     const firstBox = await dragHandles.nth(0).boundingBox();
     const secondBox = await dragHandles.nth(1).boundingBox();

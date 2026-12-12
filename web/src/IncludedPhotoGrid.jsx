@@ -167,12 +167,12 @@ export default function IncludedPhotoGrid({
             {onSplitHere && i > 0 && (
               <button
                 type="button"
-                className="photo-act"
+                className="photo-act photo-split"
                 title={t("splitSectionHere")}
                 aria-label={t("splitSectionHere")}
                 onClick={() => onSplitHere(photo.id)}
               >
-                ⤓
+                {t("splitSectionShort")}
               </button>
             )}
           </div>

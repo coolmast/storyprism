@@ -2678,3 +2678,19 @@ textarea {
   border: 1px solid var(--preview-border-strong);
   color: var(--preview-text);
 }
+
+/* 'New section from here': a labelled button, not a bare icon. */
+.photo-act.photo-split {
+  width: auto;
+  border-radius: 999px;
+  padding: 0 0.6rem;
+  font-size: 0.75rem;
+  opacity: 1;
+  border-color: var(--terracotta);
+  color: var(--terracotta);
+  white-space: nowrap;
+}
+.photo-act.photo-split:hover {
+  background: var(--terracotta);
+  color: var(--on-accent);
+}

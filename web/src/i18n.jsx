@@ -268,6 +268,7 @@ const DICT = {
     removeSection: "Remove section",
     removeSectionConfirm: "Remove this section? Its photos stay in the album, but any narrative, captions, or info cards written here will be lost.",
     splitSectionHere: "Split into a new section starting here",
+    splitSectionShort: "＋ Section",
 
     importNotesBtn: "📝 Import travel notes",
     importNotesHeader: "📝 Import travel notes",
@@ -545,6 +546,7 @@ const DICT = {
     removeSection: "Abschnitt entfernen",
     removeSectionConfirm: "Diesen Abschnitt entfernen? Die Fotos bleiben im Album, aber Erzähltext, Bildunterschriften oder Infokarten gehen verloren.",
     splitSectionHere: "Ab hier in einen neuen Abschnitt aufteilen",
+    splitSectionShort: "＋ Abschnitt",
 
     importNotesBtn: "📝 Reisenotizen importieren",
     importNotesHeader: "📝 Reisenotizen importieren",
@@ -823,6 +825,7 @@ const DICT = {
     removeSection: "Fjern afsnit",
     removeSectionConfirm: "Fjern dette afsnit? Billederne bliver i albummet, men fortælling, billedtekster eller infokort her går tabt.",
     splitSectionHere: "Opdel i et nyt afsnit herfra",
+    splitSectionShort: "＋ Afsnit",
 
     importNotesBtn: "📝 Importér rejsenotater",
     importNotesHeader: "📝 Importér rejsenotater",
