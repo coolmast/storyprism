@@ -120,7 +120,7 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
   // editor's own Add Section panel (see ThemeSectionPanel.jsx) - replaced
   // the old "discover everything, select some, create the whole plan at
   // once" flow.
-  await page.locator(".source-toggle button").nth(2).click();
+  await page.locator(".source-toggle button").nth(3).click(); // "Jahrbuch aus Zeitraum" (index 2 is the album-based yearbook)
   await page.waitForTimeout(200);
   const themeDateInputs = page.locator('.theme-source-picker input[type="date"]');
   // A full calendar year, not the entire library history: theme discovery's
@@ -305,6 +305,11 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
   const dragHandles = page.locator(".stop-drag-handle");
   const dragHandleCount = await dragHandles.count();
   if (dragHandleCount >= 2) {
+    // Mouse coordinates are viewport-relative: bring the handles on screen first
+    // (the page is long, they were only visible by luck before).
+    await dragHandles.nth(0).scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollBy(0, -150));
+    await page.waitForTimeout(150);
     const headingsBeforeDrag = await page.locator(".stop-summary-heading").allInnerTexts();
     const firstBox = await dragHandles.nth(0).boundingBox();
     const secondBox = await dragHandles.nth(1).boundingBox();
@@ -339,14 +344,13 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
   await page.waitForTimeout(150);
   check(`[${tag}] settings modal closes on Escape`, !(await isOpenModalVisible(page)));
 
-  // --- Export modal + toast (copy share link is the 2nd menu item) ---
-  await page.locator(".editor-toolbar .toolbar-btn").nth(1).click();
-  await page.waitForTimeout(150);
-  check(`[${tag}] share/export modal opens`, await isOpenModalVisible(page));
-  await page.locator(".export-menu-item").nth(1).click();
+  // --- Book preview drawer opens and closes ---
+  await page.locator(".editor-toolbar .toolbar-btn").first().click();
+  await page.waitForTimeout(300);
+  check(`[${tag}] book preview drawer opens`, await page.locator(".pdf-live-preview").isVisible());
+  await page.locator(".pdf-live-close").click();
   await page.waitForTimeout(200);
-  check(`[${tag}] export modal closes after picking an action`, !(await isOpenModalVisible(page)));
-  check(`[${tag}] copying the share link shows a toast`, await page.locator(".ui-toast").isVisible().catch(() => false));
+  check(`[${tag}] book preview drawer closes`, (await page.locator(".pdf-live-preview").count()) === 0);
 
   // --- Remove-section confirmation modal (cancel, never confirm) ---
   const removeSectionBtn = page.locator(".link-btn.danger.small").first();

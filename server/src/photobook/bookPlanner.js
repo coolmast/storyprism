@@ -24,8 +24,8 @@ import {
 } from "./spreadLayouts.js";
 import { planAnneTallGrid, pickTallPhoto } from "./anneLayouts.js";
 import { getPageStyle, tailSize } from "./pageStyles.js";
-import { photoAspect, coverRetention } from "../pdfLayoutEngine.js";
-import { dateRange } from "../render.js";
+import { photoAspect, coverRetention } from "../layoutEngine.js";
+import { dateRange } from "../textUtil.js";
 import { getTheme } from "../themes.js";
 import { embedKind, komootImageUrl, stravaActivityInfo } from "../embeds.js";
 
@@ -100,7 +100,18 @@ function chunkIntoSpreads(photos, weights, spread, nextVariant, pinned = []) {
         ? pin.layoutId
         : null;
     let best = null;
-    if (pinnedLayoutId) {
+    // Photos marked "big in the book" (bookBig) get a spread of their own. A
+    // user's pin for this spread still wins; auto-chunks stop short of the
+    // next big photo so it can start its own spread.
+    const featuredHere = !pinnedLayoutId && !pinnedCount && photos[i].bookBig;
+    let room = remaining;
+    if (!featuredHere) {
+      const nextFeatured = photos.findIndex((p, idx) => idx > i && p.bookBig);
+      if (nextFeatured > 0) room = Math.min(room, nextFeatured - i);
+    }
+    if (featuredHere) {
+      best = { id: bestLayoutFor([photos[i]], weights, spread, recent), k: 1 };
+    } else if (pinnedLayoutId) {
       const l = SPREAD_LAYOUTS[pinnedLayoutId];
       if (pinnedCount) {
         const k = Math.min(pinnedCount, remaining, l.photos.max, maxPerSpread);
@@ -121,7 +132,7 @@ function chunkIntoSpreads(photos, weights, spread, nextVariant, pinned = []) {
     } else {
       for (const [id, weight] of entries) {
         const l = SPREAD_LAYOUTS[id];
-        for (let k = l.photos.min; k <= Math.min(l.photos.max, remaining); k++) {
+        for (let k = l.photos.min; k <= Math.min(l.photos.max, room); k++) {
           const group = photos.slice(i, i + k);
           const fit = l.fit(group, spread);
           if (fit <= 0) continue;

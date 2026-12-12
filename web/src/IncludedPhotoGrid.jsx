@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Sortable from "sortablejs";
 import { useI18n } from "./i18n.jsx";
 
@@ -11,6 +11,7 @@ export default function IncludedPhotoGrid({
   onMove,
   onUpdatePhoto,
   onToggleFeatured,
+  onPhotoClick,
   onDraftCaption,
   onSplitHere,
   busy,
@@ -20,6 +21,7 @@ export default function IncludedPhotoGrid({
 }) {
   const { t } = useI18n();
   const gridRef = useRef(null);
+  const [openCaptions, setOpenCaptions] = useState({});
   const onMoveRef = useRef(onMoveMarker);
   onMoveRef.current = onMoveMarker;
   const photosRef = useRef(photos);
@@ -134,64 +136,95 @@ export default function IncludedPhotoGrid({
   );
 
   function renderPhoto(photo, i) {
+    // A caption stays visible when it has text; otherwise it opens on demand.
+    const captionOpen = openCaptions[photo.id] ?? !!photo.caption?.trim();
     return (
-        <div className={`photo-card ${photo.featured ? "featured" : ""}`} key={photo.id} data-photo-id={photo.id}>
+        <div className={`photo-card ${photo.included ? "" : "excluded"}`} key={photo.id} data-photo-id={photo.id}>
           <span className="drag-handle" title={t("dragHandleTitle")}>
             &#10021;
           </span>
-          {onSplitHere && i > 0 && (
-            <button
-              type="button"
-              className="split-here-btn"
-              title={t("splitSectionHere")}
-              onClick={() => onSplitHere(photo.id)}
-            >
-              ✂
-            </button>
-          )}
           {photo.thumbUrl && (
-            <div className="photo-frame">
+            <div
+              className={`photo-frame ${photo.included && onPhotoClick ? "clickable" : ""}`}
+              title={photo.included && onPhotoClick ? t("showInBookTitle") : undefined}
+              onClick={() => photo.included && onPhotoClick?.(photo.id)}
+            >
               <img src={photo.thumbUrl} alt="" />
             </div>
           )}
-          <div className="photo-card-row">
-            <label className="photo-include">
+          <div className="photo-actions">
+            <label className="photo-act photo-include" title={t("include")}>
               <input
                 type="checkbox"
                 checked={photo.included}
+                aria-label={t("include")}
                 onChange={(e) => onUpdatePhoto(stopId, photo.id, { included: e.target.checked })}
               />
-              {t("include")}
             </label>
             <button
-              className="feature-btn"
+              type="button"
+              className={`photo-act ${captionOpen ? "on" : ""} ${photo.caption?.trim() ? "has" : ""}`}
+              title={t("captionToggleTitle")}
+              aria-expanded={captionOpen}
+              onClick={() => setOpenCaptions((o) => ({ ...o, [photo.id]: !captionOpen }))}
+            >
+              💬
+            </button>
+            <button
+              type="button"
+              className={`photo-act ${photo.featured ? "on" : ""}`}
               title={photo.featured ? t("featuredTitle") : t("makeFeaturedTitle")}
+              aria-pressed={!!photo.featured}
               onClick={() => onToggleFeatured(stopId, photo.id)}
             >
-              {photo.featured ? t("featuredBtn") : t("featureBtn")}
+              {photo.featured ? "★" : "☆"}
             </button>
+            <button
+              type="button"
+              className={`photo-act ${photo.bookBig ? "on" : ""}`}
+              title={photo.bookBig ? t("bigTitle") : t("makeBigTitle")}
+              aria-pressed={!!photo.bookBig}
+              onClick={() => onUpdatePhoto(stopId, photo.id, { bookBig: !photo.bookBig })}
+            >
+              ⤢
+            </button>
+            {onSplitHere && i > 0 && (
+              <button
+                type="button"
+                className="photo-act photo-split"
+                title={t("splitSectionHere")}
+                aria-label={t("splitSectionHere")}
+                onClick={() => onSplitHere(photo.id)}
+              >
+                {t("splitSectionShort")}
+              </button>
+            )}
           </div>
-          <textarea
-            placeholder={t("captionPlaceholder")}
-            value={photo.caption}
-            onChange={(e) => onUpdatePhoto(stopId, photo.id, { caption: e.target.value })}
-          />
-          <button
-            className="ai-btn small"
-            onClick={() => onDraftCaption(stopId, photo.id)}
-            disabled={busy === photo.id}
-          >
-            {busy === photo.id ? "…" : t("draftCaptionBtn")}
-          </button>
-          {photo.caption?.trim() && (
-            <label className="photo-book-caption-toggle">
-              <input
-                type="checkbox"
-                checked={!!photo.bookShowCaption}
-                onChange={(e) => onUpdatePhoto(stopId, photo.id, { bookShowCaption: e.target.checked })}
+          {captionOpen && (
+            <div className="photo-caption-box">
+              <textarea
+                placeholder={t("captionPlaceholder")}
+                value={photo.caption}
+                onChange={(e) => onUpdatePhoto(stopId, photo.id, { caption: e.target.value })}
               />
-              {t("showCaptionInBook")}
-            </label>
+              <button
+                className="ai-btn small"
+                onClick={() => onDraftCaption(stopId, photo.id)}
+                disabled={busy === photo.id}
+              >
+                {busy === photo.id ? "…" : t("draftCaptionBtn")}
+              </button>
+              {photo.caption?.trim() && (
+                <label className="photo-book-caption-toggle">
+                  <input
+                    type="checkbox"
+                    checked={!!photo.bookShowCaption}
+                    onChange={(e) => onUpdatePhoto(stopId, photo.id, { bookShowCaption: e.target.checked })}
+                  />
+                  {t("showCaptionInBook")}
+                </label>
+              )}
+            </div>
           )}
         </div>
     );

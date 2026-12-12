@@ -7,7 +7,7 @@ import { renderSpreadSvg } from "./saalSvg.js";
 import { SPREAD_LAYOUTS, layoutFamilyOf, maxPhotosPerSpread } from "./spreadLayouts.js";
 import { packFamilyOf } from "./bookLayoutPacks.js";
 import { getStrings } from "../i18n.js";
-import { escapeHtml } from "../render.js";
+import { escapeHtml } from "../textUtil.js";
 
 const KIND_LABEL = {
   intro: "Intro",
@@ -169,7 +169,8 @@ export function buildBookPreviewHtml(story) {
       s.kind === "photos"
         ? escapeHtml(s.layoutLabel || SPREAD_LAYOUTS[s.layoutId]?.label || s.layoutId)
         : s.layoutLabel || KIND_LABEL[s.kind] || s.kind;
-    return `<figure class="bp-spread">
+    const photoIds = [...new Set(s.elements.filter((el) => el.kind === "image" && el.photo && !el.photo.__tile).map((el) => el.photo.id))];
+    return `<figure class="bp-spread" data-photo-ids="${escapeHtml(photoIds.join(","))}">
       <div class="bp-canvas">${inlineSvg(s, plan.spreadSize, `spread-${i}`)}<span class="bp-fold"></span></div>
       <figcaption><span>${first + i * 2}–${first + i * 2 + 1} · ${label}</span>${s.kind === "photos" ? pacingControls(s) + spreadLayoutSelect(s) : ""}${
         s.toggle ? toggleBtn(s.toggle, true, "✕ Remove from book") : ""
@@ -243,7 +244,9 @@ ${fontHead(plan.fonts)}
   .bp-group-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 2px 8px; font-weight: 600; font-size: 14px; }
   .bp-override { font: inherit; font-size: 13px; font-weight: 400; padding: 4px 6px; border-radius: 6px; border: 1px solid #666; background: #444; color: #eee; max-width: 55%; }
   .bp-spread-override { font: inherit; font-size: 12px; padding: 3px 5px; border-radius: 6px; border: 1px solid #666; background: #444; color: #eee; max-width: 40%; }
-  .bp-spread { margin: 0 0 12px; }
+  .bp-spread { margin: 0 0 12px; border-radius: 4px; }
+  .bp-canvas [data-photo-id] { cursor: pointer; }
+  .bp-spread.bp-flash { outline: 3px solid #e08a52; outline-offset: 4px; transition: outline-color 0.6s; }
   .bp-canvas { position: relative; box-shadow: 0 2px 10px rgba(0,0,0,0.5); background: #fff; }
   .bp-fold { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; border-left: 1px dashed rgba(0,0,0,0.25); pointer-events: none; }
   .bp-cover .bp-fold { display: none; }
@@ -276,6 +279,18 @@ ${fontHead(plan.fonts)}
   </section>
   ${groupsHtml}
 <script>
+  // The editor asks to show where a photo ended up (click on its tile).
+  window.addEventListener("message", function (e) {
+    if (!e.data || e.data.type !== "scroll-to-photo") return;
+    var found = null;
+    document.querySelectorAll("figure[data-photo-ids]").forEach(function (f) {
+      if (!found && f.dataset.photoIds.split(",").indexOf(String(e.data.photoId)) >= 0) found = f;
+    });
+    if (!found) return;
+    found.scrollIntoView({ block: "center", behavior: "smooth" });
+    found.classList.add("bp-flash");
+    setTimeout(function () { found.classList.remove("bp-flash"); }, 1800);
+  });
   document.addEventListener("click", function (e) {
     var btn = e.target.closest && e.target.closest(".bp-pace button");
     if (btn && !btn.disabled) {
@@ -293,7 +308,13 @@ ${fontHead(plan.fonts)}
       return;
     }
     var reset = e.target.closest && e.target.closest(".bp-reset");
-    if (reset) parent.postMessage({ type: "book-spread-counts", stopId: reset.dataset.stopId, counts: [] }, "*");
+    if (reset) {
+      parent.postMessage({ type: "book-spread-counts", stopId: reset.dataset.stopId, counts: [] }, "*");
+      return;
+    }
+    // A click on a photo: the editor scrolls to that photo's tile.
+    var pic = e.target.closest && e.target.closest("[data-photo-id]");
+    if (pic) parent.postMessage({ type: "book-focus-photo", photoId: pic.getAttribute("data-photo-id") }, "*");
   });
   document.addEventListener("change", function (e) {
     var sel = e.target.closest && e.target.closest(".bp-override");
@@ -318,4 +339,32 @@ ${fontHead(plan.fonts)}
   });
 </script>
 </body></html>`;
+}
+
+// The same plan and SVG as the preview, one printed page per cover/spread, for
+// a PDF (proof or sharing; photos are the preview resolution, not print
+// resolution). Page sizes are in 1/10 mm, like the plan.
+export function buildBookPdfHtml(story) {
+  const strings = getStrings(story.contentLanguage);
+  const plan = planBook(story, { strings });
+  const mm = (v) => `${v / 10}mm`;
+  const page = (cls, size, svg) => `<div class="pg ${cls}">${svg}</div>`;
+  const pages = [
+    page("pg-cover", plan.cover.size, inlineSvg(plan.cover, plan.cover.size, "cover", true)),
+    ...plan.spreads.map((s, i) => page("pg-spread", plan.spreadSize, inlineSvg(s, plan.spreadSize, `spread-${i}`))),
+  ];
+  const html = `<!doctype html>
+<html><head><meta charset="utf-8">
+${fontHead(plan.fonts)}
+<style>
+  @page cover { size: ${mm(plan.cover.size.w)} ${mm(plan.cover.size.h)}; margin: 0; }
+  @page spread { size: ${mm(plan.spreadSize.w)} ${mm(plan.spreadSize.h)}; margin: 0; }
+  html, body { margin: 0; padding: 0; }
+  .pg { break-after: page; overflow: hidden; }
+  .pg-cover { page: cover; width: ${mm(plan.cover.size.w)}; height: ${mm(plan.cover.size.h)}; }
+  .pg-spread { page: spread; width: ${mm(plan.spreadSize.w)}; height: ${mm(plan.spreadSize.h)}; }
+  .pg svg { display: block; width: 100% !important; height: 100% !important; aspect-ratio: auto !important; }
+</style></head>
+<body>${pages.join("\n")}</body></html>`;
+  return { html, plan };
 }

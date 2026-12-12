@@ -16,10 +16,7 @@ import { DEFAULT_THEME } from "./themes.js";
 import { isAllowedEmbedHost, extractEmbedUrl } from "./embeds.js";
 import { suggestPlacesForStop, photosMatchingPlace } from "./places.js";
 import { DEFAULT_LANGUAGE } from "./i18n.js";
-import { PDF_TEMPLATE_IDS } from "./pdfTemplates.js";
-import { PDF_LAYOUT_PACKS, DEFAULT_LAYOUT_PACK } from "./pdfLayoutPacks.js";
 import { BOOK_LAYOUT_PACKS, DEFAULT_BOOK_LAYOUT_PACK } from "./photobook/bookLayoutPacks.js";
-import { PDF_PAPER_SIZES, DEFAULT_PAPER_SIZE } from "./pdfPaperSizes.js";
 import { BOOK_PRODUCTS, DEFAULT_BOOK_PRODUCT } from "./photobook/products.js";
 import { SPREAD_LAYOUT_IDS, BOOK_FONTS, CEWE_FONTS } from "./photobook/spreadLayouts.js";
 import { AI_TEXT_MODELS } from "./ai/openaiProvider.js";
@@ -110,8 +107,8 @@ function normalizeWebsiteUrl(url) {
 }
 
 const insertStory = db.prepare(`
-  INSERT INTO stories (id, album_uid, album_title, title, intro, outro, theme, content_language, pdf_layout_pack, source_type, source_config, created_at, updated_at)
-  VALUES (@id, @albumUid, @albumTitle, @title, '', '', @theme, @contentLanguage, '${DEFAULT_LAYOUT_PACK}', @sourceType, @sourceConfig, @now, @now)
+  INSERT INTO stories (id, album_uid, album_title, title, intro, outro, theme, content_language, source_type, source_config, created_at, updated_at)
+  VALUES (@id, @albumUid, @albumTitle, @title, '', '', @theme, @contentLanguage, @sourceType, @sourceConfig, @now, @now)
 `);
 const insertStop = db.prepare(`
   INSERT INTO stops (id, story_id, position, lat, lng, place_label, started_at, ended_at, heading, narrative, theme_id)
@@ -526,8 +523,6 @@ export function getStory(id) {
     // suggestions, and its already-added `themes` to filter them out of
     // that list, without callers having to know this is stringified JSON.
     sourceConfig: story.source_config ? JSON.parse(story.source_config) : null,
-    pdfLayoutPack: story.pdf_layout_pack,
-    pdfPaperSize: story.pdf_paper_size,
     bookProduct: story.book_product,
     bookLayoutPack: story.book_layout_pack,
     bookTitleFont: story.book_title_font || null,
@@ -545,6 +540,7 @@ export function getStory(id) {
     // - not resolved to a concrete id here, so the editor's picker can show
     // its own "Automatic (<current default>)" option truthfully.
     aiTextModel: story.ai_text_model || null,
+    aiStylePrompt: story.ai_style_prompt || null,
     createdAt: story.created_at,
     updatedAt: story.updated_at,
     stops: stops.map((s) => {
@@ -563,7 +559,6 @@ export function getStory(id) {
         narrative: s.narrative,
         research: s.research,
         pullQuote: s.pull_quote,
-        pdfTemplateOverride: s.pdf_template_override || null,
         bookLayoutOverride: s.book_layout_override || null,
         bookSpreadCounts: parseSpreadCounts(s.book_spread_counts),
         bookHideText: !!s.book_hide_text,
@@ -584,6 +579,7 @@ export function getStory(id) {
           caption: p.caption,
           included: !!p.included,
           featured: !!p.featured,
+          bookBig: !!p.book_big,
           bookShowCaption: !!p.book_show_caption,
         })),
         embeds: embedStmt.all(s.id).map((e) => ({
@@ -630,7 +626,7 @@ export function getStory(id) {
 }
 
 const updateStoryStmt = db.prepare(
-  "UPDATE stories SET title = @title, intro = @intro, outro = @outro, theme = @theme, content_language = @contentLanguage, pdf_layout_pack = @pdfLayoutPack, pdf_paper_size = @pdfPaperSize, book_product = @bookProduct, book_layout_pack = @bookLayoutPack, book_title_font = @bookTitleFont, book_body_font = @bookBodyFont, book_keep_bursts = @bookKeepBursts, book_hide_intro = @bookHideIntro, book_hide_outro = @bookHideOutro, book_title_scale = @bookTitleScale, book_body_scale = @bookBodyScale, book_cover_backdrop_hash = @bookCoverBackdropHash, book_cover_cards = @bookCoverCards, intro_backdrop_hash = @introBackdropHash, outro_backdrop_hash = @outroBackdropHash, ai_text_model = @aiTextModel, updated_at = @now WHERE id = @id"
+  "UPDATE stories SET title = @title, intro = @intro, outro = @outro, theme = @theme, content_language = @contentLanguage, book_product = @bookProduct, book_layout_pack = @bookLayoutPack, book_title_font = @bookTitleFont, book_body_font = @bookBodyFont, book_keep_bursts = @bookKeepBursts, book_hide_intro = @bookHideIntro, book_hide_outro = @bookHideOutro, book_title_scale = @bookTitleScale, book_body_scale = @bookBodyScale, book_cover_backdrop_hash = @bookCoverBackdropHash, book_cover_cards = @bookCoverCards, intro_backdrop_hash = @introBackdropHash, outro_backdrop_hash = @outroBackdropHash, ai_text_model = @aiTextModel, ai_style_prompt = @aiStylePrompt, updated_at = @now WHERE id = @id"
 );
 // Upsert, not a plain UPDATE: the editor can now create brand-new stops
 // client-side (splitting one stop into two, or adding a blank section) and
@@ -639,8 +635,8 @@ const updateStoryStmt = db.prepare(
 // Position is included so inserting a stop in the middle (or reordering)
 // is reflected, same as photos already work.
 const upsertStopStmt = db.prepare(`
-  INSERT INTO stops (id, story_id, position, lat, lng, place_label, started_at, ended_at, heading, narrative, research, pull_quote, pdf_template_override, book_layout_override, book_spread_counts, book_hide_text, book_chapter_backdrop_hash, book_start_right)
-  VALUES (@id, @storyId, @position, @lat, @lng, @placeLabel, @startedAt, @endedAt, @heading, @narrative, @research, @pullQuote, @pdfTemplateOverride, @bookLayoutOverride, @bookSpreadCounts, @bookHideText, @bookChapterBackdropHash, @bookStartRight)
+  INSERT INTO stops (id, story_id, position, lat, lng, place_label, started_at, ended_at, heading, narrative, research, pull_quote, book_layout_override, book_spread_counts, book_hide_text, book_chapter_backdrop_hash, book_start_right)
+  VALUES (@id, @storyId, @position, @lat, @lng, @placeLabel, @startedAt, @endedAt, @heading, @narrative, @research, @pullQuote, @bookLayoutOverride, @bookSpreadCounts, @bookHideText, @bookChapterBackdropHash, @bookStartRight)
   ON CONFLICT(id) DO UPDATE SET
     position = excluded.position,
     lat = excluded.lat,
@@ -652,7 +648,6 @@ const upsertStopStmt = db.prepare(`
     narrative = excluded.narrative,
     research = excluded.research,
     pull_quote = excluded.pull_quote,
-    pdf_template_override = excluded.pdf_template_override,
     book_layout_override = excluded.book_layout_override,
     book_spread_counts = excluded.book_spread_counts,
     book_hide_text = excluded.book_hide_text,
@@ -666,7 +661,7 @@ const upsertStopStmt = db.prepare(`
 // old query) would silently no-op for exactly that move, since the row's
 // *current* stop_id in the database is the old one.
 const updatePhotoStmt = db.prepare(
-  "UPDATE stop_photos SET stop_id = @stopId, caption = @caption, included = @included, featured = @featured, book_show_caption = @bookShowCaption, position = @position WHERE id = @id"
+  "UPDATE stop_photos SET stop_id = @stopId, caption = @caption, included = @included, featured = @featured, book_big = @bookBig, book_show_caption = @bookShowCaption, position = @position WHERE id = @id"
 );
 const clearFeaturedStmt = db.prepare(
   "UPDATE stop_photos SET featured = 0 WHERE stop_id = @stopId"
@@ -701,12 +696,6 @@ export function updateStory(id, data) {
       outro: data.outro ?? existing.outro,
       theme: data.theme ?? existing.theme,
       contentLanguage: data.contentLanguage ?? existing.contentLanguage,
-      pdfLayoutPack:
-        data.pdfLayoutPack in PDF_LAYOUT_PACKS
-          ? data.pdfLayoutPack
-          : existing.pdfLayoutPack || DEFAULT_LAYOUT_PACK,
-      pdfPaperSize:
-        data.pdfPaperSize in PDF_PAPER_SIZES ? data.pdfPaperSize : existing.pdfPaperSize || DEFAULT_PAPER_SIZE,
       bookProduct:
         data.bookProduct in BOOK_PRODUCTS ? data.bookProduct : existing.bookProduct || DEFAULT_BOOK_PRODUCT,
       bookLayoutPack:
@@ -740,6 +729,13 @@ export function updateStory(id, data) {
             ? data.aiTextModel
             : null
           : existing.aiTextModel,
+      // null = the built-in default prompt; cap the length of a custom one.
+      aiStylePrompt:
+        data.aiStylePrompt !== undefined
+          ? typeof data.aiStylePrompt === "string" && data.aiStylePrompt.trim()
+            ? data.aiStylePrompt.trim().slice(0, 4000)
+            : null
+          : existing.aiStylePrompt,
       now,
     });
 
@@ -754,7 +750,6 @@ export function updateStory(id, data) {
         placeLabel: stop.placeLabel ?? null,
         startedAt: stop.startedAt ?? null,
         endedAt: stop.endedAt ?? null,
-        pdfTemplateOverride: PDF_TEMPLATE_IDS.includes(stop.pdfTemplateOverride) ? stop.pdfTemplateOverride : null,
         bookLayoutOverride: SPREAD_LAYOUT_IDS.includes(stop.bookLayoutOverride) ? stop.bookLayoutOverride : null,
         bookSpreadCounts: serializeSpreadCounts(stop.bookSpreadCounts),
         bookHideText: stop.bookHideText ? 1 : 0,
@@ -777,6 +772,7 @@ export function updateStory(id, data) {
           caption: photo.caption ?? "",
           included: photo.included === false ? 0 : 1,
           featured: photo.featured ? 1 : 0,
+          bookBig: photo.bookBig ? 1 : 0,
           bookShowCaption: photo.bookShowCaption ? 1 : 0,
           position: index,
         });

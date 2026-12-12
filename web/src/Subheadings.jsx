@@ -14,7 +14,6 @@ export default function Subheadings({ subheadings, onChange }) {
   return (
     <div className="subheadings">
       <div className="subheadings-head">
-        <span className="control-label">{t("subheadingsLabel")}</span>
         <button type="button" className="link-btn small" onClick={add}>
           {t("subheadingAdd")}
         </button>

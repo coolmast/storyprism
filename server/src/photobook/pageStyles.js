@@ -4,7 +4,7 @@
 // here.
 //
 // Units are the planner's own: 0.1 mm on the spread canvas.
-import { collage } from "../pdfLayoutEngine.js";
+import { collage } from "../layoutEngine.js";
 import { annePageContent, gridInBox, ANNE_GAP } from "./anneLayouts.js";
 
 const inPage = (spread, side, margin) => ({

@@ -37,7 +37,7 @@ async function fetchImageAsDataUrl(photoHash) {
   return `data:${contentType};base64,${buffer.toString("base64")}`;
 }
 
-export async function draftCaption({ photoHash, place, date, storyTitle, language, model }) {
+export async function draftCaption({ photoHash, place, date, storyTitle, language, model, style }) {
   const dataUrl = await fetchImageAsDataUrl(photoHash);
 
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -52,8 +52,9 @@ export async function draftCaption({ photoHash, place, date, storyTitle, languag
         {
           role: "system",
           content:
-            "You write short, warm, specific photo captions for a family travel story. " +
-            "One sentence. Describe what's actually visible, not generic travel filler. No hashtags, no quotes around the caption." +
+            "You write short, specific photo captions for a family travel story. " +
+            "One sentence. Describe what's actually visible, not generic travel filler. No hashtags, no quotes around the caption. " +
+            styleRules(style) +
             languageInstruction(language),
         },
         {
@@ -198,7 +199,7 @@ function describeStopContext({ heading, dateRange, narrative, captions, research
     .join("\n");
 }
 
-const INTERVIEWER_SYSTEM_PROMPT = `You are a warm, perceptive ghostwriter helping someone turn their travel photos into a vivid, personal story. You are interviewing them about one stop on their trip, to draw out details they have not written down yet.
+const INTERVIEWER_SYSTEM_PROMPT = `You are a warm, perceptive ghostwriter helping someone turn their travel photos into a personal story. You are interviewing them about one stop on their trip, to draw out details they have not written down yet.
 
 Ask short, specific, warm follow-up questions about what is missing: how the place looked, sounded, smelled, felt underfoot or on the skin, what it reminded them of, a small funny or odd moment, something someone said, a decision they made. Reference their actual photos and captions to make questions concrete and easy to answer ("What was it like right when you stepped out of the van?" not "How was the weather?").
 
@@ -245,13 +246,22 @@ export async function interviewTurn({
   return data.choices[0].message.content.trim();
 }
 
-const GHOSTWRITER_VOICE_RULES =
-  'Write like a specific person telling a friend about their trip, not a travel brochure: avoid stock ' +
-  'phrases ("heart swelled", "wrapped around us like an embrace", "little did we know", "we couldn\'t ' +
-  'believe our eyes"). Prefer plain, concrete detail over generic sensory adjectives - name the actual ' +
-  "thing, sound, or feeling rather than reaching for a simile. Short sentences are fine.";
+// The writing-style instruction applied to every piece of prose the AI
+// drafts. Editable per story (story.aiStylePrompt); null/empty = this default.
+export const DEFAULT_STYLE_PROMPT =
+  "Write plainly and soberly, like an ordinary person telling a friend what happened - not like a travel " +
+  "brochure or a novel. Short, concrete sentences. State what was seen, done or said; do not announce " +
+  "feelings or atmosphere. No exclamation marks, no superlatives, no stacked adjectives, no similes or " +
+  "metaphors, no poetic or sentimental phrasing (\"heart swelled\", \"wrapped us like an embrace\", " +
+  "\"little did we know\", \"magical\", \"unforgettable\", \"breathtaking\"). Use only what the traveler " +
+  "actually said or what is in the context; never invent details, people or emotions. Understatement is " +
+  "better than enthusiasm. Keep it short.";
 
-export async function draftFromInterview({ heading, narrative, captions, research, history, language, model }) {
+export function styleRules(style) {
+  return typeof style === "string" && style.trim() ? style.trim() : DEFAULT_STYLE_PROMPT;
+}
+
+export async function draftFromInterview({ heading, narrative, captions, research, history, language, model, style }) {
   const context = describeStopContext({ heading, narrative, captions, research });
   const transcript = history
     .map((m) => `${m.role === "user" ? "Traveler" : "Ghostwriter"}: ${m.content}`)
@@ -261,9 +271,9 @@ export async function draftFromInterview({ heading, narrative, captions, researc
     {
       role: "system",
       content:
-        "You are the same ghostwriter. Using the context and interview transcript below, write a polished, " +
-        "vivid narrative (1-2 short paragraphs, first person) for this stop, weaving in the concrete sensory " +
-        `and emotional details the traveler actually shared. ${GHOSTWRITER_VOICE_RULES} Also suggest one ` +
+        "You are the same ghostwriter. Using the context and interview transcript below, write a plain, " +
+        "clear narrative (1-2 short paragraphs, first person) for this stop, using the concrete " +
+        `details the traveler actually shared. ${styleRules(style)} Also suggest one ` +
         "short, striking pull-quote sentence drawn from or inspired by the conversation, or null if nothing " +
         `in the conversation fits well as a pull quote.${languageInstruction(language)} (Keep the JSON field ` +
         'names in English; only the narrative/pullQuote text itself should be in the requested language.)\n\n' +
@@ -306,13 +316,13 @@ export async function draftFromInterview({ heading, narrative, captions, researc
 // harder to follow.
 const GHOSTWRITER_PROMPTS = {
   intro: {
-    interview: `You are a warm, perceptive ghostwriter helping someone turn their travel photos into a vivid, personal story. You are interviewing them to write the OPENING of their whole trip story - the introduction a reader sees before any of the individual stops.
+    interview: `You are a warm, perceptive ghostwriter helping someone turn their travel photos into a personal story. You are interviewing them to write the OPENING of their whole trip story - the introduction a reader sees before any of the individual stops.
 
 Ask short, specific, warm follow-up questions about the trip as a whole: why they went, who was with them, what they were hoping for or nervous about, how the trip came together, the mood setting off. Reference the actual places they visited (listed in the context) to make questions concrete. Ask at most 2-3 questions per turn. Be conversational and curious, never a form or a checklist. Keep your own messages brief. Never write the introduction for them in this conversation - only ask questions. If they seem to be repeating themselves or say they are done, acknowledge it warmly and suggest they click "Draft rewrite" instead of asking more questions.`,
-    draft: (context, transcript, language) =>
-      "You are the same ghostwriter. Using the context and interview transcript below, write a polished, " +
-      "vivid opening (1-2 short paragraphs, first person) for this trip's story - the introduction a reader " +
-      `sees before any of the stops, setting the scene for the trip as a whole. ${GHOSTWRITER_VOICE_RULES}` +
+    draft: (context, transcript, language, style) =>
+      "You are the same ghostwriter. Using the context and interview transcript below, write a plain, " +
+      "clear opening (1-2 short paragraphs, first person) for this trip's story - the introduction a reader " +
+      `sees before any of the stops, setting the scene for the trip as a whole. ${styleRules(style)}` +
       `${languageInstruction(language)} (Keep the JSON field name in English; only the text itself should be ` +
       `in the requested language.)\n\nRespond as JSON: {"text": string}\n\nContext:\n${context}\n\nInterview ` +
       `transcript:\n${transcript}`,
@@ -321,10 +331,10 @@ Ask short, specific, warm follow-up questions about the trip as a whole: why the
     interview: `You are the same warm, perceptive ghostwriter, now interviewing them to write the CLOSING reflection of their trip story - what a reader sees after all the stops.
 
 Ask short, specific, warm follow-up questions about how the trip ended and what it left them with: a favorite memory in hindsight, something that surprised them, how it felt heading home, what they'd tell a friend thinking of doing something similar, anything they'd do differently. Reference the actual places they visited to make questions concrete. Ask at most 2-3 questions per turn. Be conversational and curious, never a form or a checklist. Keep your own messages brief. Never write the closing text for them in this conversation - only ask questions. If they seem to be repeating themselves or say they are done, acknowledge it warmly and suggest they click "Draft rewrite" instead of asking more questions.`,
-    draft: (context, transcript, language) =>
+    draft: (context, transcript, language, style) =>
       "You are the same ghostwriter. Using the context and interview transcript below, write a polished, " +
-      "vivid closing reflection (1-2 short paragraphs, first person) for this trip's story - what a reader " +
-      `sees after all the stops. ${GHOSTWRITER_VOICE_RULES}${languageInstruction(language)} (Keep the JSON ` +
+      "plain closing reflection (1-2 short paragraphs, first person) for this trip's story - what a reader " +
+      `sees after all the stops. ${styleRules(style)}${languageInstruction(language)} (Keep the JSON ` +
       `field name in English; only the text itself should be in the requested language.)\n\nRespond as JSON: ` +
       `{"text": string}\n\nContext:\n${context}\n\nInterview transcript:\n${transcript}`,
   },
@@ -332,11 +342,11 @@ Ask short, specific, warm follow-up questions about how the trip ended and what 
     interview: `You are a warm, perceptive ghostwriter. Someone has an info card about a specific place from their trip - factual background research (what kind of place it is, a few verified facts) - but its summary is still generic, tour-guide prose. You're interviewing them to turn it into a personal account of what THIS place meant to them or to their journey.
 
 Ask short, specific, warm follow-up questions: why they went there, what they actually did or noticed, a specific moment, how it connected to the rest of the trip, whether it lived up to (or defied) expectations. Reference the place's own facts/subtitle (in the context) to ground your questions. Ask at most 2-3 questions per turn. Be conversational and curious, never a form or a checklist. Keep your own messages brief. Never write the summary for them in this conversation - only ask questions. If they seem to be repeating themselves or say they are done, acknowledge it warmly and suggest they click "Draft rewrite" instead of asking more questions.`,
-    draft: (context, transcript, language) =>
+    draft: (context, transcript, language, style) =>
       "You are the same ghostwriter. Using the context and interview transcript below, rewrite ONLY this " +
       "place's summary as a personal 2-4 sentence account (first person) of what it meant to them or their " +
       "journey - grounded in the real facts already gathered (never invent new facts), but no longer generic " +
-      `tour-guide prose. ${GHOSTWRITER_VOICE_RULES}${languageInstruction(language)} (Keep the JSON field name ` +
+      `tour-guide prose. ${styleRules(style)}${languageInstruction(language)} (Keep the JSON field name ` +
       `in English; only the text itself should be in the requested language.)\n\nRespond as JSON: ` +
       `{"summary": string}\n\nContext:\n${context}\n\nInterview transcript:\n${transcript}`,
   },
@@ -368,10 +378,10 @@ export async function ghostwriterTurn({ kind, context, history, language, model 
   return data.choices[0].message.content.trim();
 }
 
-export async function ghostwriterDraft({ kind, context, history, language, model }) {
+export async function ghostwriterDraft({ kind, context, history, language, model, style }) {
   const prompt = GHOSTWRITER_PROMPTS[kind];
   if (!prompt) throw new Error(`Unknown ghostwriter kind: ${kind}`);
-  const messages = [{ role: "user", content: prompt.draft(context, transcriptOf(history), language) }];
+  const messages = [{ role: "user", content: prompt.draft(context, transcriptOf(history), language, style) }];
 
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
@@ -428,7 +438,7 @@ export function describeInfoCardContext({ card, stopHeading, stopNarrative }) {
     .join("\n");
 }
 
-export async function organizeNotesIntoStory({ storyTitle, stops, notesText, language, model }) {
+export async function organizeNotesIntoStory({ storyTitle, stops, notesText, language, model, style }) {
   const stopList = stops
     .map(
       (s, i) =>
@@ -452,7 +462,7 @@ export async function organizeNotesIntoStory({ storyTitle, stops, notesText, lan
         "describe some of the stops). Your job: figure out which parts of the notes belong to which stop " +
         "(match by place names - a stop's photographed-places list is more reliable than its heading for " +
         "this - plus described activities and chronological order), then rewrite each matched " +
-        `portion into a polished 1-2 paragraph first-person narrative for that stop. ${GHOSTWRITER_VOICE_RULES} ` +
+        `portion into a plain 1-2 paragraph first-person narrative for that stop. ${styleRules(style)} ` +
         "Only produce a suggestion for a stop when the notes actually say something about it - do not " +
         "invent content for stops the notes don't cover, and do not force every stop to get a suggestion. " +
         "If a stop already has a narrative and the notes add to it, write a richer combined version rather " +

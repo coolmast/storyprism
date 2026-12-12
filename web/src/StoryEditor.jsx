@@ -6,7 +6,6 @@ import {
   researchPlace,
   fetchThemes,
   fetchLanguages,
-  fetchPdfLayouts,
   fetchAiTextModels,
   checkStoryUpdates,
   interviewTurn,
@@ -21,6 +20,7 @@ import RouteEmbeds from "./RouteEmbeds.jsx";
 import NotesImportPanel from "./NotesImportPanel.jsx";
 import InfoCards from "./InfoCards.jsx";
 import Subheadings from "./Subheadings.jsx";
+import Fold from "./Fold.jsx";
 import ThemeSectionPanel from "./ThemeSectionPanel.jsx";
 import { useI18n } from "./i18n.jsx";
 import { uid } from "./uid.js";
@@ -57,29 +57,55 @@ export default function StoryEditor({ story, onSaved }) {
   const [aiError, setAiError] = useState(null);
   const [themes, setThemes] = useState([]);
   const [languages, setLanguages] = useState([]);
-  const [pdfLayouts, setPdfLayouts] = useState({ templates: [], packs: [], paperSizes: [] });
   const [aiTextModels, setAiTextModels] = useState({ models: [], defaultModel: "" });
   const [collapsedStops, setCollapsedStops] = useState(() => new Set());
   const [backdropPickerFor, setBackdropPickerFor] = useState(null);
   const [showPdfPreview, setShowPdfPreview] = useState(false);
+  // Photo whose spread the preview should scroll to (set by a click on its tile).
+  const [focusPhoto, setFocusPhoto] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const isThemePlan = draft.sourceType === "theme_plan" || draft.sourceType === "album_plan";
   const [addSectionOpen, setAddSectionOpen] = useState(draft.stops.length === 0);
-  const [showExportMenu, setShowExportMenu] = useState(false);
   const [pendingRemoveStopId, setPendingRemoveStopId] = useState(null);
   const stopsListRef = useRef(null);
 
-  async function handleCopyShareLink() {
-    // No ?preview=1 here on purpose: that flag only exists to show the
-    // shuffle-layout button for the creator's own fine-tuning - the link
-    // you'd actually send to family should be the plain, static page.
-    const url = `${window.location.origin}/story/${draft.id}`;
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      window.prompt(t("copyShareLink"), url);
-    }
-    showToast(t("linkCopied"), { tone: "ok" });
+  function toggleFeatured(stopId, photoId) {
+    markDirty((d) => ({
+      ...d,
+      stops: d.stops.map((s) =>
+        s.id !== stopId
+          ? s
+          : {
+              ...s,
+              photos: s.photos.map((p) => ({
+                ...p,
+                featured: p.id === photoId ? !p.featured : false,
+              })),
+            }
+      ),
+    }));
+  }
+
+  // A click on a photo in the book preview: show its tile in the editor
+  // (expanding its section; the narrow layout hides the editor behind the
+  // preview, so there the preview closes first).
+  function handleFocusPhoto(photoId) {
+    const stop = draft.stops.find((s) => s.photos.some((p) => p.id === photoId));
+    if (!stop) return;
+    setCollapsedStops((prev) => {
+      if (!prev.has(stop.id)) return prev;
+      const next = new Set(prev);
+      next.delete(stop.id);
+      return next;
+    });
+    if (window.innerWidth < 1000) setShowPdfPreview(false);
+    setTimeout(() => {
+      const tile = document.querySelector(`.photo-card[data-photo-id="${CSS.escape(photoId)}"]`);
+      if (!tile) return;
+      tile.scrollIntoView({ block: "center", behavior: "smooth" });
+      tile.classList.add("photo-flash");
+      setTimeout(() => tile.classList.remove("photo-flash"), 1800);
+    }, 150);
   }
 
   function toggleStopCollapsed(stopId) {
@@ -103,7 +129,6 @@ export default function StoryEditor({ story, onSaved }) {
   useEffect(() => {
     fetchThemes().then(setThemes).catch(() => {});
     fetchLanguages().then(setLanguages).catch(() => {});
-    fetchPdfLayouts().then(setPdfLayouts).catch(() => {});
     fetchAiTextModels().then(setAiTextModels).catch(() => {});
   }, []);
 
@@ -130,22 +155,6 @@ export default function StoryEditor({ story, onSaved }) {
     }));
   }
 
-  function toggleFeatured(stopId, photoId) {
-    markDirty((d) => ({
-      ...d,
-      stops: d.stops.map((s) =>
-        s.id !== stopId
-          ? s
-          : {
-              ...s,
-              photos: s.photos.map((p) => ({
-                ...p,
-                featured: p.id === photoId ? !p.featured : false,
-              })),
-            }
-      ),
-    }));
-  }
 
   function reorderPhotos(stopId, oldIndex, newIndex) {
     markDirty((d) => ({
@@ -167,9 +176,7 @@ export default function StoryEditor({ story, onSaved }) {
   // The rare fix this exists for: a photo's EXIF timestamp is off, so
   // automatic clustering put it in the wrong stop entirely - dragging it
   // into the right one is the whole fix, no manual timestamp editing needed
-  // anywhere. Clears `featured`: that flag made it the *old* stop's hero,
-  // which has nothing to do with the stop it's joining (and could silently
-  // unseat that stop's own hero photo if left set).
+  // anywhere.
   function movePhoto(photoId, fromStopId, toStopId, newIndex) {
     markDirty((d) => {
       const fromIdx = d.stops.findIndex((s) => s.id === fromStopId);
@@ -311,10 +318,6 @@ export default function StoryEditor({ story, onSaved }) {
 
   // Stable identity so the preview's message listener isn't re-bound on
   // every render; `updateStop` only touches state setters.
-  const handlePdfOverride = useCallback((stopId, templateId) => {
-    updateStop(stopId, { pdfTemplateOverride: templateId || null });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const handleBookOverride = useCallback((stopId, layoutId) => {
     updateStop(stopId, { bookLayoutOverride: layoutId || null });
@@ -422,13 +425,13 @@ export default function StoryEditor({ story, onSaved }) {
       {showPdfPreview && (
         <PdfLivePreview
           draft={draft}
-          pdfLayouts={pdfLayouts}
           onChange={(patch) => markDirty((d) => ({ ...d, ...patch }))}
-          onOverride={handlePdfOverride}
           onBookOverride={handleBookOverride}
           onBookSpreadCounts={handleBookSpreadCounts}
           onBookToggle={handleBookToggle}
           onClose={() => setShowPdfPreview(false)}
+          focus={focusPhoto}
+          onFocusPhoto={handleFocusPhoto}
         />
       )}
       <div className="editor-toolbar">
@@ -440,10 +443,6 @@ export default function StoryEditor({ story, onSaved }) {
           >
             <span aria-hidden="true">🔍</span>
             <span className="toolbar-btn-label">{t("previewPdfLayout")}</span>
-          </button>
-          <button className="toolbar-btn" onClick={() => setShowExportMenu(true)} title={t("shareExport")}>
-            <span aria-hidden="true">⤴</span>
-            <span className="toolbar-btn-label">{t("shareExport")}</span>
           </button>
           <button className="save-btn" onClick={handleSave} disabled={saving || !dirty}>
             {saving ? t("saving") : dirty ? t("saveChanges") : t("saved")}
@@ -470,19 +469,31 @@ export default function StoryEditor({ story, onSaved }) {
         value={draft.intro}
         onChange={(e) => markDirty((d) => ({ ...d, intro: e.target.value }))}
       />
-      <GhostwriterPanel
-        variant="compact"
-        onTurn={(history) => tripInterviewTurn(draft.id, "intro", draft.intro, history)}
-        onDraft={(history) => tripInterviewDraft(draft.id, "intro", draft.intro, history)}
-        onUseDraft={(result) => markDirty((d) => ({ ...d, intro: result.text }))}
-        renderDraft={(result) => <p>{result.text}</p>}
-      />
+      <div className="tools-row">
+        <GhostwriterPanel
+          variant="compact"
+          onTurn={(history) => tripInterviewTurn(draft.id, "intro", draft.intro, history)}
+          onDraft={(history) => tripInterviewDraft(draft.id, "intro", draft.intro, history)}
+          onUseDraft={(result) => markDirty((d) => ({ ...d, intro: result.text }))}
+          renderDraft={(result) => <p>{result.text}</p>}
+        />
 
-      <NotesImportPanel
-        storyId={draft.id}
-        stops={draft.stops}
-        onApplySuggestion={(stopId, patch) => updateStop(stopId, patch)}
-      />
+        <NotesImportPanel
+          storyId={draft.id}
+          stops={draft.stops}
+          onApplySuggestion={(stopId, patch) => updateStop(stopId, patch)}
+        />
+        {draft.stops.length > 0 && (
+          <span className="tools-row-end">
+            <button className="link-btn" onClick={() => setAllStopsCollapsed(false)}>
+              {t("expandAll")}
+            </button>
+            <button className="link-btn" onClick={() => setAllStopsCollapsed(true)}>
+              {t("collapseAll")}
+            </button>
+          </span>
+        )}
+      </div>
 
       {isThemePlan && draft.sourceConfig && (
         <details
@@ -512,17 +523,6 @@ export default function StoryEditor({ story, onSaved }) {
             onAdded={handleThemeSectionAdded}
           />
         </details>
-      )}
-
-      {draft.stops.length > 0 && (
-      <div className="stops-toolbar">
-        <button className="link-btn" onClick={() => setAllStopsCollapsed(false)}>
-          {t("expandAll")}
-        </button>
-        <button className="link-btn" onClick={() => setAllStopsCollapsed(true)}>
-          {t("collapseAll")}
-        </button>
-      </div>
       )}
 
       <div className="stops-list" ref={stopsListRef}>
@@ -662,6 +662,7 @@ export default function StoryEditor({ story, onSaved }) {
                 <div className="stop-section stop-enrich">
                   <span className="section-label">{t("enrichLabel")}</span>
 
+                  <Fold title={t("foldInterview")}>
                   <GhostwriterPanel
                     onTurn={(history) => interviewTurn(draft.id, stop.id, history)}
                     onDraft={(history) => draftFromInterview(draft.id, stop.id, history)}
@@ -680,7 +681,9 @@ export default function StoryEditor({ story, onSaved }) {
                       </>
                     )}
                   />
+                  </Fold>
 
+                  <Fold title={t("foldResearch")} count={stop.research ? 1 : 0}>
                   <div className="stop-research">
                     <button
                       className="ai-btn"
@@ -697,24 +700,31 @@ export default function StoryEditor({ story, onSaved }) {
                       />
                     )}
                   </div>
+                  </Fold>
 
-                  <Subheadings
-                    subheadings={stop.subheadings || []}
-                    onChange={(subheadings) => updateStop(stop.id, { subheadings })}
-                  />
+                  <Fold title={t("subheadingsLabel")} count={(stop.subheadings || []).length}>
+                    <Subheadings
+                      subheadings={stop.subheadings || []}
+                      onChange={(subheadings) => updateStop(stop.id, { subheadings })}
+                    />
+                  </Fold>
 
-                  <InfoCards
-                    storyId={draft.id}
-                    stopId={stop.id}
-                    suggestedPlaces={stop.suggestedPlaces || []}
-                    infoCards={stop.infoCards || []}
-                    onChange={(infoCards) => updateStop(stop.id, { infoCards })}
-                  />
+                  <Fold title={t("foldInfoCards")} count={(stop.infoCards || []).length}>
+                    <InfoCards
+                      storyId={draft.id}
+                      stopId={stop.id}
+                      suggestedPlaces={stop.suggestedPlaces || []}
+                      infoCards={stop.infoCards || []}
+                      onChange={(infoCards) => updateStop(stop.id, { infoCards })}
+                    />
+                  </Fold>
 
-                  <RouteEmbeds
-                    embeds={stop.embeds || []}
-                    onChange={(embeds) => updateStop(stop.id, { embeds })}
-                  />
+                  <Fold title={t("foldRoutes")} count={(stop.embeds || []).length}>
+                    <RouteEmbeds
+                      embeds={stop.embeds || []}
+                      onChange={(embeds) => updateStop(stop.id, { embeds })}
+                    />
+                  </Fold>
                 </div>
 
                 <div className="stop-section">
@@ -723,22 +733,6 @@ export default function StoryEditor({ story, onSaved }) {
                     {t("photoCountHint", includedPhotos.length, stop.photos.length)}
                   </p>
 
-                  <label className="pdf-override-picker">
-                    <span className="control-label">{t("pdfLayoutOverrideLabel")}</span>
-                    <select
-                      value={stop.pdfTemplateOverride || ""}
-                      onChange={(e) => updateStop(stop.id, { pdfTemplateOverride: e.target.value || null })}
-                    >
-                      <option value="">{t("pdfLayoutAutomatic")}</option>
-                      {pdfLayouts.templates
-                        .filter((tpl) => tpl.selectable)
-                        .map((tpl) => (
-                          <option key={tpl.id} value={tpl.id}>
-                            {tpl.label}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
 
                   <IncludedPhotoGrid
                     stopId={stop.id}
@@ -747,6 +741,10 @@ export default function StoryEditor({ story, onSaved }) {
                     onMove={movePhoto}
                     onUpdatePhoto={updatePhoto}
                     onToggleFeatured={toggleFeatured}
+                    onPhotoClick={(photoId) => {
+                      setShowPdfPreview(true);
+                      setFocusPhoto({ photoId, n: Date.now() });
+                    }}
                     onDraftCaption={handleDraftCaption}
                     onSplitHere={(photoId) => splitStopAtPhoto(stop.id, photoId)}
                     busy={busy}
@@ -860,6 +858,7 @@ export default function StoryEditor({ story, onSaved }) {
           </button>
         }
       >
+        <Fold title={t("settingsGroupGeneral")} openByDefault>
         {draft.sourceType && (
           <div className="settings-section">
             <span className="control-label">{t("checkUpdatesLabel")}</span>
@@ -906,82 +905,59 @@ export default function StoryEditor({ story, onSaved }) {
             options={languages.map((l) => ({ value: l.code, label: l.label }))}
           />
         </div>
+        </Fold>
 
+        <Fold title={t("settingsGroupAi")} count={draft.aiStylePrompt ? 1 : 0}>
         <div className="settings-section">
-          <span className="control-label">{t("aiTextModelLabel")}</span>
-          <SegmentedControl
-            ariaLabel={t("aiTextModelLabel")}
-            value={draft.aiTextModel || ""}
-            onChange={(v) => markDirty((d) => ({ ...d, aiTextModel: v || null }))}
-            options={[
-              {
-                value: "",
-                label: t(
-                  "aiTextModelAuto",
-                  aiTextModels.models.find((m) => m.id === aiTextModels.defaultModel)?.label || aiTextModels.defaultModel
-                ),
-              },
-              ...aiTextModels.models.map((m) => ({ value: m.id, label: m.label })),
-            ]}
-          />
-        </div>
-
-        <div className="settings-section">
-          <span className="control-label">{t("pdfLayoutPackLabel")}</span>
-          <SegmentedControl
-            ariaLabel={t("pdfLayoutPackLabel")}
-            value={draft.pdfLayoutPack || "photobook"}
-            onChange={(v) => markDirty((d) => ({ ...d, pdfLayoutPack: v }))}
-            options={pdfLayouts.packs.map((p) => ({ value: p.id, label: p.label }))}
-          />
-        </div>
-
-        <div className="settings-section">
-          <label className="control-label" htmlFor="pdf-paper-size-select">
-            {t("pdfPaperSizeLabel")}
+          <label className="control-label" htmlFor="ai-model-select">
+            {t("aiTextModelLabel")}
           </label>
           <select
-            id="pdf-paper-size-select"
+            id="ai-model-select"
             className="settings-select"
-            value={draft.pdfPaperSize || "a4-portrait"}
-            onChange={(e) => markDirty((d) => ({ ...d, pdfPaperSize: e.target.value }))}
+            value={draft.aiTextModel || ""}
+            onChange={(e) => markDirty((d) => ({ ...d, aiTextModel: e.target.value || null }))}
           >
-            {pdfLayouts.paperSizes.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
+            <option value="">
+              {t(
+                "aiTextModelAuto",
+                aiTextModels.models.find((m) => m.id === aiTextModels.defaultModel)?.label || aiTextModels.defaultModel
+              )}
+            </option>
+            {aiTextModels.models.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
               </option>
             ))}
           </select>
         </div>
-      </Modal>
 
-      <Modal open={showExportMenu} onClose={() => setShowExportMenu(false)} title={t("shareExport")}>
-        <div className="export-menu">
-          <a
-            className="export-menu-item"
-            href={`/story/${draft.id}?preview=1`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <span className="export-menu-icon" aria-hidden="true">👁️</span>
-            {t("viewStory")}
-          </a>
-          <button
-            type="button"
-            className="export-menu-item"
-            onClick={() => {
-              handleCopyShareLink();
-              setShowExportMenu(false);
-            }}
-          >
-            <span className="export-menu-icon" aria-hidden="true">🔗</span>
-            {t("copyShareLink")}
-          </button>
-          <a className="export-menu-item" href={`/api/stories/${draft.id}/export/pdf`}>
-            <span className="export-menu-icon" aria-hidden="true">📄</span>
-            {t("downloadPdf")}
-          </a>
+        <div className="settings-section">
+          <label className="control-label" htmlFor="ai-style-prompt">
+            {t("aiStyleLabel")}
+          </label>
+          <p className="route-embed-hint">{t("aiStyleHint")}</p>
+          <textarea
+            id="ai-style-prompt"
+            className="ai-style-textarea"
+            rows={8}
+            value={draft.aiStylePrompt ?? aiTextModels.defaultStylePrompt ?? ""}
+            onChange={(e) => markDirty((d) => ({ ...d, aiStylePrompt: e.target.value }))}
+          />
+          <div className="ai-style-actions">
+            <span className="route-embed-hint">{draft.aiStylePrompt ? t("aiStyleCustom") : t("aiStyleDefault")}</span>
+            {draft.aiStylePrompt && (
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => markDirty((d) => ({ ...d, aiStylePrompt: null }))}
+              >
+                {t("aiStyleReset")}
+              </button>
+            )}
+          </div>
         </div>
+        </Fold>
       </Modal>
     </div>
   );
