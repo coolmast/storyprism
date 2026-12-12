@@ -192,7 +192,7 @@ export function buildBookPreviewHtml(story) {
   // Anne style: open the section with one tall photo, the title and story
   // beside it and a photo grid opposite.
   const tallChapterBtn = (stop) => {
-    if (!plan.anne || !(stop.narrative || stop.pullQuote) || stop.bookHideText) return "";
+    if (!(stop.narrative || stop.pullQuote) || stop.bookHideText) return "";
     const on = stop.bookChapterStyle === "tall";
     const failed = on && !plan.tallChapters.has(stop.id);
     const data = escapeHtml(JSON.stringify({ target: "chapter-tall", stopId: stop.id, hidden: !on }));

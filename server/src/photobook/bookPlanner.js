@@ -4,6 +4,7 @@ import {
   SPREAD_LAYOUTS,
   chapterSpread,
   anneChapterSpread,
+  tallOpenerSpread,
   infoCardSpread,
   infoCardHostSpread,
   layoutWithLines,
@@ -398,8 +399,9 @@ export function planBook(story, { product: productId, strings } = {}) {
     let tallChapter = null;
     // With sub-headings, two photos stay behind so they have a spread to sit on.
     const reserve = (stop.subheadings || []).some((h) => String(h.title || "").trim()) ? 2 : 0;
-    if (anne && stop.bookChapterStyle === "tall" && !left && hasText && included.length >= 3 + reserve) {
-      let take = Math.min(included.length - reserve, 9);
+    if (stop.bookChapterStyle === "tall" && !left && hasText && included.length >= 3 + reserve) {
+      // Anne's grids take up to 8 beside the tall photo; the other styles a page worth.
+      let take = Math.min(included.length - reserve, anne ? 9 : 1 + Math.min(pageStyle.perPage, 6));
       if (!reserve && included.length - take === 1) take += 1; // never leave one photo behind
       let picked = included.slice(0, take);
       if (pickTallPhoto(picked) < 0) {
@@ -407,8 +409,9 @@ export function planBook(story, { product: productId, strings } = {}) {
         const at = pickTallPhoto(later);
         picked = at < 0 ? null : [...picked.slice(0, -1), later[at]];
       }
+      const opener = anne ? anneChapterSpread : tallOpenerSpread;
       const result = picked
-        ? anneChapterSpread(spreadSize, { ...baseCtx, variant: 0 }, { photos: picked, title: stop.heading, narrative: stop.narrative, pullQuote: stop.pullQuote })
+        ? opener(spreadSize, { ...baseCtx, variant: 0 }, { photos: picked, title: stop.heading, narrative: stop.narrative, pullQuote: stop.pullQuote })
         : null;
       if (result) tallChapter = { picked, result };
     }
@@ -426,7 +429,7 @@ export function planBook(story, { product: productId, strings } = {}) {
         kind: "chapter",
         ...tag,
         toggle: { target: "chapter", stopId: stop.id },
-        layoutId: "anne-chapter",
+        layoutId: anne ? "anne-chapter" : "tall-chapter",
         layoutLabel: "Opener: tall photo + text",
         elements: [...tallChapter.result.elements, ...tallChapter.result.elements.flatMap((el) => captionOverlaysFor(el, baseCtx))],
         paper: tallChapter.result.paper,
@@ -596,7 +599,7 @@ export function planBook(story, { product: productId, strings } = {}) {
         const square = mine.find((h) => h.square);
         if (!builder && square && !c.layoutPinned && photos.length >= 2 && photos.length <= 10) {
           photos = [...photos];
-          photos.splice(square.after, 0, tilePlaceholder({ title: square.title, subtitle: square.subtitle }));
+          photos.splice(square.after, 0, tilePlaceholder({ title: square.title, subtitle: square.subtitle, wide: square.wide }));
           layoutId = "heading-square";
           builder = headingSquareSpread;
           mine = mine.filter((h) => h !== square);
@@ -712,7 +715,7 @@ export function planBook(story, { product: productId, strings } = {}) {
           if ((it.h.style === "tile" || it.h.style === "rect") && anne)
             seg.push(tilePlaceholder({ title: it.h.title, subtitle: it.h.subtitle, wide: it.h.style === "rect" }));
           else {
-            const flags = { side: it.h.style === "side", square: it.h.style === "tile" };
+            const flags = { side: it.h.style === "side", square: it.h.style === "tile" || it.h.style === "rect", wide: it.h.style === "rect" };
             lines.push({ h: { title: it.h.title, subtitle: it.h.subtitle, ...flags }, at: seg.length });
           }
         } else if (it.c.bookSize === "compact") {
@@ -851,7 +854,6 @@ export function planBook(story, { product: productId, strings } = {}) {
     hiddenItems,
     startedRight,
     tallChapters,
-    anne,
     burstSkips,
   };
 }
