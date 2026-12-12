@@ -89,17 +89,30 @@ export default function UnassignedPhotos({ storyId, stops, disabled, refreshKey,
           </p>
           <div className="unassigned-grid">
             {data.photos.map((p) => (
-              <button
-                key={p.uid}
-                type="button"
-                className={`unassigned-tile ${selected.has(p.uid) ? "selected" : ""}`}
-                aria-pressed={selected.has(p.uid)}
-                onClick={() => toggle(p.uid)}
-                title={p.title || undefined}
-              >
-                <img src={p.thumbUrl} alt="" loading="lazy" />
-                <span className="unassigned-date">{p.takenAt ? fmt(p.takenAt) : t("photoNoDate")}</span>
-              </button>
+              <div key={p.uid} className="unassigned-cell">
+                <button
+                  type="button"
+                  className={`unassigned-tile ${selected.has(p.uid) ? "selected" : ""}`}
+                  aria-pressed={selected.has(p.uid)}
+                  onClick={() => toggle(p.uid)}
+                  title={p.title || undefined}
+                >
+                  <img src={p.thumbUrl} alt="" loading="lazy" />
+                  <span className="unassigned-date">{p.takenAt ? fmt(p.takenAt) : t("photoNoDate")}</span>
+                </button>
+                {p.photoprismUrl && (
+                  <a
+                    className="photo-act unassigned-open"
+                    href={p.photoprismUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={t("unassignedOpenInPhotoprism")}
+                    aria-label={t("unassignedOpenInPhotoprism")}
+                  >
+                    ↗
+                  </a>
+                )}
+              </div>
             ))}
           </div>
           {data.photos.length < data.total && (
