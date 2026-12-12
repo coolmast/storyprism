@@ -33,6 +33,7 @@ change anything. `CONTRIBUTING.md` covers licensing and sign-off.
 ```
 npm run lint --workspace web
 npm run build --workspace web
+npm run ui-rules --workspace web             # tokens only, strings in en/de/da
 npm run book-test --workspace server      # layout regression test
 npm run smoke-test --workspace server     # browser test of the editor
 ```
@@ -77,6 +78,10 @@ A user's finished book must plan to exactly the same pages after any update.
   loaded from the data volume at runtime.
 
 ## UI rules
+
+The full guide is `docs/ui-style-guide.md` (tokens, which component for
+which control, layout and sticky rules). Read it before UI work; the rules
+below are the short version.
 
 - Verify in a real browser (headless Chrome via `playwright-core`), at about
   390 px and 1280 px, light and dark: no horizontal overflow, no console

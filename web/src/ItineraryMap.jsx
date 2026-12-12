@@ -66,7 +66,7 @@ export default function ItineraryMap({ stops }) {
     if (!map || !layer) return;
     const points = stops.filter((s) => s.lat != null).map((s) => [s.lat, s.lng]);
     layer.clearLayers();
-    L.polyline(points, { color: "#c8703d", weight: 3, dashArray: "6 8" }).addTo(layer);
+    L.polyline(points, { color: "#c8703d", weight: 3, dashArray: "6 8" }).addTo(layer); // ui-rules-ok: Leaflet needs a literal colour
     stops
       .filter((s) => s.lat != null)
       .forEach((s) => {
