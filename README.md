@@ -50,7 +50,9 @@ Node/Express API.
   pre-obtained `PHOTOPRISM_API_TOKEN`) let it talk to someone else's
   PhotoPrism that requires login instead, so the same app can be pointed
   at a different instance per deployment purely via `.env` — see
-  `server/.env.example`.
+  `server/.env.example`. `PHOTOPRISM_PUBLIC_URL` (optional) is the address
+  your browser uses for the "open in PhotoPrism" links on photos that are in
+  no section; it defaults to `PHOTOPRISM_BASE_URL`.
 
   A story's source photos can come from one or several manually-curated
   albums and/or PhotoPrism auto-generated "moment" albums (country+year

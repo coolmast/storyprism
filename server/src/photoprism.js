@@ -1,5 +1,7 @@
 
-import { log } from "./log.js";// PhotoPrism connection. Only PHOTOPRISM_BASE_URL is required - this project
+import { log } from "./log.js";
+
+// PhotoPrism connection. Only PHOTOPRISM_BASE_URL is required - this project
 // was built against a local instance with no login (PhotoPrism's "public"
 // auth mode), and every function here degrades to that original
 // unauthenticated behavior when the auth variables below are unset.
@@ -17,6 +19,13 @@ import { log } from "./log.js";// PhotoPrism connection. Only PHOTOPRISM_BASE_UR
 // other way:
 //   PHOTOPRISM_API_TOKEN    - used as-is, no login request is made
 const BASE_URL = process.env.PHOTOPRISM_BASE_URL;
+// Where the *user's browser* reaches PhotoPrism, when that differs from the
+// address the server uses (e.g. a cluster-internal one).
+const PUBLIC_URL = (process.env.PHOTOPRISM_PUBLIC_URL || process.env.PHOTOPRISM_BASE_URL || "").replace(/\/+$/, "");
+
+// A link into PhotoPrism's library showing exactly this photo (its edit
+// dialog opens from there).
+export const photoprismPhotoUrl = (uid) => `${PUBLIC_URL}/library/browse?q=${encodeURIComponent(`uid:${uid}`)}`;
 const USERNAME = process.env.PHOTOPRISM_USERNAME;
 const APP_PASSWORD = process.env.PHOTOPRISM_APP_PASSWORD;
 const STATIC_TOKEN = process.env.PHOTOPRISM_API_TOKEN;

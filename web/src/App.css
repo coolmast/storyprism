@@ -2726,6 +2726,24 @@ textarea {
   gap: 6px;
   margin: 0.5rem 0 0.8rem;
 }
+.unassigned-cell {
+  position: relative;
+}
+.unassigned-cell .unassigned-tile {
+  width: 100%;
+}
+.unassigned-open {
+  --act: 24px;
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  text-decoration: none;
+  opacity: 0.95;
+}
+.unassigned-open:hover {
+  color: var(--terracotta);
+  border-color: var(--terracotta);
+}
 .unassigned-tile {
   position: relative;
   padding: 0;

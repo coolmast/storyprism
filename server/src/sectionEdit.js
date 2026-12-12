@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { db } from "./db.js";
-import { getPhotosByDateRange, thumbUrl } from "./photoprism.js";
+import { getPhotosByDateRange, thumbUrl, photoprismPhotoUrl } from "./photoprism.js";
 import { getStory, photosForTheme, sampleEvenly, MAX_THEME_STOP_PHOTOS } from "./stories.js";
 import { isThemePlan, cachedPool, mergeAlbumPhotos, DATE_RE } from "./storyUpdate.js";
 
@@ -72,6 +72,7 @@ export async function listUnassignedPhotos(storyId, { offset = 0, limit = 60 } =
     undated: list.filter((p) => timeOf(p) === null).length,
     photos: list.slice(offset, offset + limit).map((p) => ({
       uid: p.uid,
+      photoprismUrl: photoprismPhotoUrl(p.uid),
       thumbUrl: thumbUrl(p.thumbHash, "tile_224"),
       takenAt: timeOf(p) === null ? null : p.takenAt,
       title: p.title || "",
