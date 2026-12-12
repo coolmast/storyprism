@@ -1,12 +1,15 @@
-# Manual only for now: run it from the repository's "Actions" tab ("Run
-# workflow"). By default it lints, builds the web UI and builds the Docker image
-# without publishing anything. Tick "push" to also publish the image to
-# ghcr.io/<owner>/<repo>.
+# Builds the Docker image and publishes it to ghcr.io/<owner>/<repo>:
+#  - push to main        -> :main and :sha-<commit>
+#  - push of a tag v*    -> :vX.Y.Z, :X.Y, :latest (not for pre-releases like
+#                           v1.0.0-rc1) and a GitHub Release with generated notes
+#  - manual run          -> builds only; tick "push" to publish, and list extra
+#                           tags (e.g. v0.1.0,latest) if wanted
 name: Docker image
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
     paths-ignore:
       - "**.md"
   workflow_dispatch:
@@ -16,7 +19,7 @@ on:
         type: boolean
         default: false
       tag:
-        description: "Extra image tag (e.g. v0.1.0 or latest); the commit sha tag is always added"
+        description: "Extra image tags, comma or space separated (e.g. v0.1.0,latest); the commit sha tag is always added"
         type: string
         default: ""
 
@@ -60,6 +63,19 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Turn the free-text input into one "type=raw,value=<tag>" line per tag.
+      # Passed through env, never interpolated into the script.
+      - name: Extra tags
+        id: extra
+        env:
+          EXTRA_TAGS: ${{ inputs.tag }}
+        run: |
+          {
+            echo 'list<<EOF'
+            for t in ${EXTRA_TAGS//,/ }; do echo "type=raw,value=$t"; done
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
       - name: Image tags
         id: meta
         uses: docker/metadata-action@v5
@@ -68,7 +84,10 @@ jobs:
           tags: |
             type=sha
             type=raw,value=main,enable={{is_default_branch}}
-            type=raw,value=${{ inputs.tag }},enable=${{ inputs.tag != '' }}
+            type=semver,pattern=v{{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') }}
+            ${{ steps.extra.outputs.list }}
 
       # linux/amd64 only (the cluster is x64); add linux/arm64 here if that
       # ever changes - it makes the build several times slower under emulation.
@@ -81,3 +100,20 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  release:
+    name: GitHub Release
+    if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          prerelease=""
+          case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes $prerelease
