@@ -874,6 +874,7 @@ export default function StoryEditor({ story, onSaved }) {
           </button>
         }
       >
+        <Fold title={t("settingsGroupGeneral")} openByDefault>
         {draft.sourceType && (
           <div className="settings-section">
             <span className="control-label">{t("checkUpdatesLabel")}</span>
@@ -920,26 +921,61 @@ export default function StoryEditor({ story, onSaved }) {
             options={languages.map((l) => ({ value: l.code, label: l.label }))}
           />
         </div>
+        </Fold>
 
+        <Fold title={t("settingsGroupAi")} count={draft.aiStylePrompt ? 1 : 0}>
         <div className="settings-section">
-          <span className="control-label">{t("aiTextModelLabel")}</span>
-          <SegmentedControl
-            ariaLabel={t("aiTextModelLabel")}
+          <label className="control-label" htmlFor="ai-model-select">
+            {t("aiTextModelLabel")}
+          </label>
+          <select
+            id="ai-model-select"
+            className="settings-select"
             value={draft.aiTextModel || ""}
-            onChange={(v) => markDirty((d) => ({ ...d, aiTextModel: v || null }))}
-            options={[
-              {
-                value: "",
-                label: t(
-                  "aiTextModelAuto",
-                  aiTextModels.models.find((m) => m.id === aiTextModels.defaultModel)?.label || aiTextModels.defaultModel
-                ),
-              },
-              ...aiTextModels.models.map((m) => ({ value: m.id, label: m.label })),
-            ]}
-          />
+            onChange={(e) => markDirty((d) => ({ ...d, aiTextModel: e.target.value || null }))}
+          >
+            <option value="">
+              {t(
+                "aiTextModelAuto",
+                aiTextModels.models.find((m) => m.id === aiTextModels.defaultModel)?.label || aiTextModels.defaultModel
+              )}
+            </option>
+            {aiTextModels.models.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
+          </select>
         </div>
 
+        <div className="settings-section">
+          <label className="control-label" htmlFor="ai-style-prompt">
+            {t("aiStyleLabel")}
+          </label>
+          <p className="route-embed-hint">{t("aiStyleHint")}</p>
+          <textarea
+            id="ai-style-prompt"
+            className="ai-style-textarea"
+            rows={8}
+            value={draft.aiStylePrompt ?? aiTextModels.defaultStylePrompt ?? ""}
+            onChange={(e) => markDirty((d) => ({ ...d, aiStylePrompt: e.target.value }))}
+          />
+          <div className="ai-style-actions">
+            <span className="route-embed-hint">{draft.aiStylePrompt ? t("aiStyleCustom") : t("aiStyleDefault")}</span>
+            {draft.aiStylePrompt && (
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => markDirty((d) => ({ ...d, aiStylePrompt: null }))}
+              >
+                {t("aiStyleReset")}
+              </button>
+            )}
+          </div>
+        </div>
+        </Fold>
+
+        <Fold title={t("settingsGroupPdf")}>
         <div className="settings-section">
           <span className="control-label">{t("pdfLayoutPackLabel")}</span>
           <SegmentedControl
@@ -967,6 +1003,7 @@ export default function StoryEditor({ story, onSaved }) {
             ))}
           </select>
         </div>
+        </Fold>
       </Modal>
 
       <Modal open={showExportMenu} onClose={() => setShowExportMenu(false)} title={t("shareExport")}>

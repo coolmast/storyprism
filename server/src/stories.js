@@ -545,6 +545,7 @@ export function getStory(id) {
     // - not resolved to a concrete id here, so the editor's picker can show
     // its own "Automatic (<current default>)" option truthfully.
     aiTextModel: story.ai_text_model || null,
+    aiStylePrompt: story.ai_style_prompt || null,
     createdAt: story.created_at,
     updatedAt: story.updated_at,
     stops: stops.map((s) => {
@@ -630,7 +631,7 @@ export function getStory(id) {
 }
 
 const updateStoryStmt = db.prepare(
-  "UPDATE stories SET title = @title, intro = @intro, outro = @outro, theme = @theme, content_language = @contentLanguage, pdf_layout_pack = @pdfLayoutPack, pdf_paper_size = @pdfPaperSize, book_product = @bookProduct, book_layout_pack = @bookLayoutPack, book_title_font = @bookTitleFont, book_body_font = @bookBodyFont, book_keep_bursts = @bookKeepBursts, book_hide_intro = @bookHideIntro, book_hide_outro = @bookHideOutro, book_title_scale = @bookTitleScale, book_body_scale = @bookBodyScale, book_cover_backdrop_hash = @bookCoverBackdropHash, book_cover_cards = @bookCoverCards, intro_backdrop_hash = @introBackdropHash, outro_backdrop_hash = @outroBackdropHash, ai_text_model = @aiTextModel, updated_at = @now WHERE id = @id"
+  "UPDATE stories SET title = @title, intro = @intro, outro = @outro, theme = @theme, content_language = @contentLanguage, pdf_layout_pack = @pdfLayoutPack, pdf_paper_size = @pdfPaperSize, book_product = @bookProduct, book_layout_pack = @bookLayoutPack, book_title_font = @bookTitleFont, book_body_font = @bookBodyFont, book_keep_bursts = @bookKeepBursts, book_hide_intro = @bookHideIntro, book_hide_outro = @bookHideOutro, book_title_scale = @bookTitleScale, book_body_scale = @bookBodyScale, book_cover_backdrop_hash = @bookCoverBackdropHash, book_cover_cards = @bookCoverCards, intro_backdrop_hash = @introBackdropHash, outro_backdrop_hash = @outroBackdropHash, ai_text_model = @aiTextModel, ai_style_prompt = @aiStylePrompt, updated_at = @now WHERE id = @id"
 );
 // Upsert, not a plain UPDATE: the editor can now create brand-new stops
 // client-side (splitting one stop into two, or adding a blank section) and
@@ -740,6 +741,13 @@ export function updateStory(id, data) {
             ? data.aiTextModel
             : null
           : existing.aiTextModel,
+      // null = the built-in default prompt; cap the length of a custom one.
+      aiStylePrompt:
+        data.aiStylePrompt !== undefined
+          ? typeof data.aiStylePrompt === "string" && data.aiStylePrompt.trim()
+            ? data.aiStylePrompt.trim().slice(0, 4000)
+            : null
+          : existing.aiStylePrompt,
       now,
     });
 

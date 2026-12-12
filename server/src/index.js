@@ -145,10 +145,11 @@ app.get("/api/languages", (req, res) => {
 });
 
 app.get("/api/ai-text-models", (req, res) => {
-  const { AI_TEXT_MODELS, DEFAULT_AI_TEXT_MODEL } = getProvider();
+  const { AI_TEXT_MODELS, DEFAULT_AI_TEXT_MODEL, DEFAULT_STYLE_PROMPT } = getProvider();
   res.json({
     models: Object.entries(AI_TEXT_MODELS).map(([id, m]) => ({ id, label: m.label })),
     defaultModel: DEFAULT_AI_TEXT_MODEL,
+    defaultStylePrompt: DEFAULT_STYLE_PROMPT,
   });
 });
 
@@ -411,6 +412,7 @@ app.post("/api/stories/:id/stops/:stopId/photos/:photoId/draft-caption", async (
       storyTitle: story.title,
       language: languageName(story.contentLanguage),
       model: story.aiTextModel,
+      style: story.aiStylePrompt,
     });
     res.json({ caption });
   } catch (err) {
@@ -453,6 +455,7 @@ app.post("/api/stories/:id/stops/:stopId/interview", async (req, res) => {
       history: Array.isArray(req.body.history) ? req.body.history : [],
       language: languageName(story.contentLanguage),
       model: story.aiTextModel,
+      style: story.aiStylePrompt,
     });
     res.json({ reply });
   } catch (err) {
@@ -475,6 +478,7 @@ app.post("/api/stories/:id/stops/:stopId/interview/draft", async (req, res) => {
       history: Array.isArray(req.body.history) ? req.body.history : [],
       language: languageName(story.contentLanguage),
       model: story.aiTextModel,
+      style: story.aiStylePrompt,
     });
     res.json(result);
   } catch (err) {
@@ -508,6 +512,7 @@ app.post("/api/stories/:id/interview", async (req, res) => {
       history: Array.isArray(history) ? history : [],
       language: languageName(story.contentLanguage),
       model: story.aiTextModel,
+      style: story.aiStylePrompt,
     });
     res.json({ reply });
   } catch (err) {
@@ -535,6 +540,7 @@ app.post("/api/stories/:id/interview/draft", async (req, res) => {
       history: Array.isArray(history) ? history : [],
       language: languageName(story.contentLanguage),
       model: story.aiTextModel,
+      style: story.aiStylePrompt,
     });
     res.json(result);
   } catch (err) {
@@ -564,6 +570,7 @@ app.post("/api/stories/:id/stops/:stopId/info-cards/interview", async (req, res)
       history: Array.isArray(history) ? history : [],
       language: languageName(story.contentLanguage),
       model: story.aiTextModel,
+      style: story.aiStylePrompt,
     });
     res.json({ reply });
   } catch (err) {
@@ -587,6 +594,7 @@ app.post("/api/stories/:id/stops/:stopId/info-cards/interview/draft", async (req
       history: Array.isArray(history) ? history : [],
       language: languageName(story.contentLanguage),
       model: story.aiTextModel,
+      style: story.aiStylePrompt,
     });
     res.json(result);
   } catch (err) {
@@ -614,6 +622,7 @@ app.post("/api/stories/:id/import-notes", async (req, res) => {
       notesText,
       language: languageName(story.contentLanguage),
       model: story.aiTextModel,
+      style: story.aiStylePrompt,
       stops: story.stops.map((s) => ({
         id: s.id,
         heading: s.heading || s.placeLabel || "Stop",

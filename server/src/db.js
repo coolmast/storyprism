@@ -201,3 +201,4 @@ ensureColumn("stories", "outro_backdrop_hash", "TEXT");
 // the server's own default is" (openaiProvider.js's DEFAULT_AI_TEXT_MODEL),
 // so a story never gets stuck on an older default after that changes.
 ensureColumn("stories", "ai_text_model", "TEXT");
+ensureColumn("stories", "ai_style_prompt", "TEXT");
