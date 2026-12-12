@@ -126,7 +126,7 @@ export default function GhostwriterPanel({ onTurn, onDraft, onUseDraft, renderDr
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
-                  send();
+                  void send();
                 }
               }}
               disabled={busy}

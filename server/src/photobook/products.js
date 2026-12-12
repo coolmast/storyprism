@@ -193,8 +193,9 @@ export function coverSize(product, numPages) {
   }
   const anchors = Object.entries(product.coverAnchors).map(([p, w]) => [Number(p), w]);
   if (product.coverAnchors[numPages]) return { w: product.coverAnchors[numPages], h: product.coverHeight };
-  const [refPages, refWidth] = anchors.reduce((best, a) =>
-    Math.abs(a[0] - numPages) < Math.abs(best[0] - numPages) ? a : best
+  const [refPages, refWidth] = anchors.reduce(
+    (best, a) => (Math.abs(a[0] - numPages) < Math.abs(best[0] - numPages) ? a : best),
+    anchors[0]
   );
   return { w: refWidth + 10 * (bracket(numPages) - bracket(refPages)), h: product.coverHeight };
 }

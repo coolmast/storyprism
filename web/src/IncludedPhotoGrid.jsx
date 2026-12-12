@@ -148,6 +148,11 @@ export default function IncludedPhotoGrid({
               className={`photo-frame ${photo.included && onPhotoClick ? "clickable" : ""}`}
               title={photo.included && onPhotoClick ? t("showInBookTitle") : undefined}
               onClick={() => photo.included && onPhotoClick?.(photo.id)}
+              role={photo.included && onPhotoClick ? "button" : undefined}
+              tabIndex={photo.included && onPhotoClick ? 0 : undefined}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && photo.included) onPhotoClick?.(photo.id);
+              }}
             >
               <img src={photo.thumbUrl} alt="" />
             </div>

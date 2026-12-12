@@ -64,7 +64,7 @@ function fontHead(fonts) {
     .join("\n");
   return `${faces ? `<style>${faces}</style>` : ""}${
     google.length
-      ? `<link href="https://fonts.googleapis.com/css2?${google.map((f) => "family=" + f.name.replace(/ /g, "+")).join("&")}&display=block" rel="stylesheet">`
+      ? `<link href="https://fonts.googleapis.com/css2?${google.map((f) => "family=" + f.name.replaceAll(" ", "+")).join("&")}&display=block" rel="stylesheet">`
       : ""
   }`;
 }

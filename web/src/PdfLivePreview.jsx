@@ -84,7 +84,8 @@ export default function PdfLivePreview({
 
   useEffect(() => {
     function onMessage(e) {
-      if (e.source !== iframeRef.current?.contentWindow) return;
+      // srcDoc frames share this page's origin; only accept our own frame.
+      if (e.origin !== window.location.origin || e.source !== iframeRef.current?.contentWindow) return;
       if (e.data?.type === "book-layout-override") onBookOverride(e.data.stopId, e.data.layoutId);
       if (e.data?.type === "book-spread-counts" && Array.isArray(e.data.counts)) {
         onBookSpreadCounts(e.data.stopId, e.data.counts);
@@ -131,7 +132,7 @@ export default function PdfLivePreview({
           setJob({ status: "error", error: e.message });
         }
       };
-      poll();
+      void poll();
     } catch (e) {
       setJob({ status: "error", error: e.message });
     }

@@ -37,10 +37,10 @@ const n = (v) => (Math.round(v * 1e6) / 1e6).toString();
 
 function xmlEscape(s) {
   return String(s ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
 }
 
 function shadowFilter(id) {
@@ -132,7 +132,7 @@ function panelSvg(el, id, mode, defs) {
         <path d="${roundedRectPath(f.x, f.y, f.w, f.h, r)}" fill="#ffffff"/>
       </g>
     </mask>`);
-  const colorInt = parseInt(el.color.replace("#", ""), 16);
+  const colorInt = Number.parseInt(el.color.replace("#", ""), 16);
   return `<g>
       <rect ws:uid="${id}" x="${n(f.x)}" y="${n(f.y)}" width="${n(f.w)}" height="${n(f.h)}" ws:modificationTime="0" opacity="${el.opacity}" ws:borderClass="com.saalGroup.skins.borders::RectBorderSkin" ws:borderAlpha="0" wsBorderStyle:borderColor="${colorInt}" wsBorderStyle:borderThickness="0" wsBorderStyle:radius="${r}" ws:maskClass="com.saalGroup.skins.masks::RoundedRectMaskSkin" wsMaskStyle:radius="${r}" mask="url(#mask_${id})" ws:color="${colorInt}" style="fill:${el.color}" ws:fillMode="0"/>
     </g>`;

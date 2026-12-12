@@ -133,7 +133,7 @@ export default function App() {
   }
 
   useEffect(() => {
-    applyRoute();
+    void applyRoute();
     window.addEventListener("popstate", applyRoute);
     return () => window.removeEventListener("popstate", applyRoute);
   }, []);
