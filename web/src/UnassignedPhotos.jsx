@@ -126,7 +126,7 @@ export default function UnassignedPhotos({ storyId, stops, disabled, refreshKey,
             <div className="unassigned-actions">
               <label>
                 <span className="control-label">{t("unassignedPickTarget")}</span>{" "}
-                <select value={target} onChange={(e) => setTarget(e.target.value)}>
+                <select className="settings-select" value={target} onChange={(e) => setTarget(e.target.value)}>
                   {stops.map((s, i) => (
                     <option key={s.id} value={s.id}>
                       {i + 1}. {s.heading || s.placeLabel}

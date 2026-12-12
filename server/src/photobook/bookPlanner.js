@@ -384,6 +384,12 @@ export function planBook(story, { product: productId, strings } = {}) {
 
   filled.forEach((stop, stopIndex) => {
     const nextStartsRight = canStartRight(filled[stopIndex + 1]);
+    // What a user can ask for on either page of a shared spread: Anne's grid
+    // holds a dozen, the other styles five. (Automatic stays smaller.)
+    const SIDE_MAX = anne ? COMPACT_CARD_MAX_PHOTOS : Math.max(pageStyle.perPage, 5);
+    const countOf = (n) => (Number.isInteger(n) && n >= 1 ? Math.min(n, SIDE_MAX) : null);
+    const leftWanted = nextStartsRight ? countOf(filled[stopIndex + 1].bookStartLeftCount) : null;
+    const rightWanted = countOf(stop.bookStartRightCount);
     const left = carry;
     carry = null;
     const allIncludedHere = stop.photos.filter((p) => p.included);
@@ -719,9 +725,10 @@ export function planBook(story, { product: productId, strings } = {}) {
       let photos = [];
       if (!hasText) {
         const nextPos = items.find((it) => it.pos > 0)?.pos ?? pool.length;
-        let take = Math.min(PAGE_WINDOW, nextPos, pool.length);
+        let take = Math.min(rightWanted || PAGE_WINDOW, nextPos, pool.length);
         // Don't leave a single photo behind for a spread of its own.
-        if (pool.length - take === 1 && nextPos >= pool.length) take = pool.length;
+        if (!rightWanted && pool.length - take === 1 && nextPos >= pool.length) take = pool.length;
+        if (rightWanted && take !== rightWanted) notes.push({ stop: stop.id, spread: "start-right", asked: rightWanted, got: take, why: nextPos < rightWanted ? "placeholder-in-the-way" : "not-enough-photos" });
         photos = pool.slice(0, take);
         i = take;
       }
@@ -736,6 +743,14 @@ export function planBook(story, { product: productId, strings } = {}) {
         ...tag,
         layoutId: "shared-start",
         layoutLabel: "New section on the right page",
+        startCounts: {
+          stopId: stop.id,
+          left: left.photos.length,
+          leftPinned: Number.isInteger(stop.bookStartLeftCount) && stop.bookStartLeftCount >= 1,
+          right: hasText ? null : photos.length,
+          rightPinned: !hasText && rightWanted != null,
+          max: SIDE_MAX,
+        },
         ...(hasText ? { toggle: { target: "chapter", stopId: stop.id } } : {}),
         ...sharedSpread(spreadSize, ctx, {
           left,
@@ -783,7 +798,8 @@ export function planBook(story, { product: productId, strings } = {}) {
       // stop's opening spread. (Nothing to hold back if this stop doesn't end
       // on photos - the next one then starts normally.)
       const real = seg.filter((p) => !p.__tile).length;
-      const keep = tailSize(pageStyle, real);
+      const keep = leftWanted ? Math.min(leftWanted, real) : tailSize(pageStyle, real);
+      if (leftWanted && keep !== leftWanted) notes.push({ stop: filled[stopIndex + 1].id, spread: "start-left", asked: leftWanted, got: keep, why: "not-enough-photos-before" });
       let cut = seg.length;
       for (let n = 0; n < keep; ) if (!seg[--cut].__tile) n++;
       if (keep > 0) {

@@ -359,12 +359,13 @@ export default function StoryEditor({ story, onSaved }) {
   }, []);
 
   // Remove / re-add a text part of the printed book (from the preview).
-  const handleBookToggle = useCallback(({ target, stopId, cardIndex, hidden, count }) => {
+  const handleBookToggle = useCallback(({ target, stopId, cardIndex, hidden, count, field }) => {
     if (target === "intro") markDirty((d) => ({ ...d, bookHideIntro: hidden }));
     else if (target === "outro") markDirty((d) => ({ ...d, bookHideOutro: hidden }));
     else if (target === "chapter") updateStop(stopId, { bookHideText: hidden });
     else if (target === "start-right") updateStop(stopId, { bookStartRight: hidden });
     else if (target === "chapter-tall") updateStop(stopId, { bookChapterStyle: hidden ? "tall" : null });
+    else if (target === "start-count") updateStop(stopId, field === "left" ? { bookStartLeftCount: count } : { bookStartRightCount: count });
     else if (target === "card-count")
       markDirty((d) => ({
         ...d,
