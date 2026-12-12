@@ -373,7 +373,9 @@ hold it legibly.
   looks (margins, photo arrangement, shadows, heading) is described per
   style in `pageStyles.js`. `npm run book-test --workspace server` plans
   fixed books in all styles and fails if any of them changed (add
-  `-- --update` after an intended change). Each card also has an optional `heroPhotoHash`, picked from the
+  `-- --update` after an intended change). `npm run count-test --workspace server`
+  checks that the photo counts shown, pinned and drawn agree
+  (`docs/photo-counts.md`). Each card also has an optional `heroPhotoHash`, picked from the
   stop's photos that matched the same place name/label used to generate
   the card (`getMatchingPhotosForPlace` in `stories.js`, reusing the
   exact place-matching logic from suggestion detection). It also tries to

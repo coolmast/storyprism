@@ -1,0 +1,122 @@
+// Photo-count invariants for the photobook planner and its preview.
+//
+// The photo counts shown next to a spread, the number a -/+ click works on,
+// and what the planner really draws must always agree (see
+// docs/photo-counts.md). This test plans many random books in every layout
+// style and checks that, so a count bug shows up here, not in a user's book.
+//
+//   npm run count-test --workspace server
+//   COUNT_TEST_BOOKS=2000 npm run count-test --workspace server   (more books)
+process.env.LOG_LEVEL ??= "error"; // keep the planner's log lines out of the output
+const { planBook } = await import("../src/photobook/bookPlanner.js");
+const { buildBookPreviewHtml } = await import("../src/photobook/bookPreview.js");
+const { BOOK_LAYOUT_PACKS } = await import("../src/photobook/bookLayoutPacks.js");
+
+const BOOKS = Number(process.env.COUNT_TEST_BOOKS) || 60;
+let seed = 12345;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+const pick = (arr) => arr[int(0, arr.length - 1)];
+
+function randomBook(pack) {
+  const nStops = int(2, 5);
+  const text = "Ein schöner Tag am See, an dem wir lange draußen waren. ".repeat(3);
+  const stops = Array.from({ length: nStops }, (_, s) => {
+    const n = int(1, 30);
+    const photos = Array.from({ length: n }, (_, k) => {
+      const portrait = rnd() < 0.35;
+      return { id: `p${s}-${k}`, hash: `h${s}-${k}`, included: true, featured: rnd() < 0.05, width: portrait ? 3000 : 4000, height: portrait ? 4000 : 3000, thumbUrl: `/t/${s}-${k}` };
+    });
+    const stop = { id: `s${s}`, heading: `Abschnitt ${s}`, photos, infoCards: [], subheadings: [], embeds: [] };
+    if (rnd() < 0.4) stop.narrative = text;
+    if (s > 0 && rnd() < 0.4) stop.bookStartRight = true;
+    if (n > 8 && rnd() < 0.5) stop.subheadings.push({ id: `h${s}`, title: "Tag", subtitle: "x", style: pick(["line", "tile", "rect", "side"]), afterPhotoId: `p${s}-${int(1, n - 2)}` });
+    if (n > 8 && rnd() < 0.4) stop.infoCards.push({ id: `c${s}`, placeName: "Schloss", summary: "Eine Burg. Sehr alt.", facts: [], afterPhotoId: `p${s}-${int(1, n - 2)}`, bookSize: "compact", ...(rnd() < 0.5 ? { bookHostCount: int(2, 6) } : {}), ...(rnd() < 0.4 ? { bookCardStyle: pick(["tall-left", "tall-right"]) } : {}) });
+    if (rnd() < 0.35) stop.bookSpreadCounts = Array.from({ length: int(1, 4) }, () => (rnd() < 0.6 ? { count: int(2, 8) } : null));
+    return stop;
+  });
+  return { title: "T", intro: "Hi", outro: "Bye", bookKeepBursts: true, bookLayoutPack: pack, stops };
+}
+
+const failures = [];
+const fail = (ctx, msg) => failures.length < 25 && failures.push(`${ctx}: ${msg}`);
+const realImages = (s) => new Set(s.elements.filter((e) => e.kind === "image" && e.photo && !e.photo.__tile).map((e) => e.photo.id));
+
+let checked = 0;
+for (let b = 0; b < BOOKS; b++) {
+  const pack = Object.keys(BOOK_LAYOUT_PACKS)[b % Object.keys(BOOK_LAYOUT_PACKS).length];
+  const story = randomBook(pack);
+  const ctx = `book ${b} (${pack})`;
+  const plan = planBook(story, {});
+
+  // 1. No photo is lost, and no photo stands on two photo spreads.
+  const seen = new Map();
+  for (const s of plan.spreads) for (const id of realImages(s)) seen.set(id, (seen.get(id) || 0) + (s.kind === "photos" ? 1 : 0));
+  for (const stop of story.stops) for (const p of stop.photos) if (!seen.has(p.id)) fail(ctx, `photo ${p.id} is in no spread`);
+  for (const [id, n] of seen) if (n > 1) fail(ctx, `photo ${id} is on ${n} photo spreads`);
+
+  // 2. The shown number is what is drawn; the pin number also counts heading squares.
+  const photoSpreads = plan.spreads.filter((s) => s.kind === "photos");
+  for (const s of photoSpreads) {
+    if (s.photoCount !== realImages(s).size) fail(ctx, `${s.stopId} spread ${s.photoIndex}: photoCount ${s.photoCount} but ${realImages(s).size} photos drawn`);
+    if (!(s.cellCount >= s.photoCount)) fail(ctx, `${s.stopId} spread ${s.photoIndex}: cellCount ${s.cellCount} < photoCount ${s.photoCount}`);
+  }
+
+  // 3. The preview's -/+ buttons work on cellCount and show photoCount.
+  const html = buildBookPreviewHtml(story); // plans the same default product as above
+  const paces = [...html.matchAll(/class="bp-pace" data-stop-id="[^"]*" data-index="(\d+)" data-count="(\d+)"[^>]*>\s*<button[^>]*>[^<]*<\/button>\s*<b>(\d+) /g)];
+  if (paces.length !== photoSpreads.length) fail(ctx, `preview has ${paces.length} -/+ controls for ${photoSpreads.length} photo spreads`);
+  // What -/+ sends back for a pinned spread is its cell count (data-entries), not the shown photo count.
+  const entryLists = [...html.matchAll(/class="bp-pace" data-stop-id="([^"]*)" data-index="(\d+)" data-count="\d+" data-entries="([^"]*)"/g)];
+  entryLists.forEach((m, i) => {
+    const s = photoSpreads[i];
+    if (!s || !s.pinned) return;
+    const entries = JSON.parse(m[3].replaceAll("&quot;", '"').replaceAll("&amp;", "&"));
+    if (entries[s.photoIndex]?.count !== s.cellCount) fail(ctx, `${s.stopId} spread ${s.photoIndex}: pinned entry is ${entries[s.photoIndex]?.count}, the spread has ${s.cellCount} cells`);
+  });
+  paces.forEach((m, i) => {
+    const s = photoSpreads[i];
+    if (!s) return;
+    if (Number(m[2]) !== s.cellCount) fail(ctx, `${s.stopId} spread ${s.photoIndex}: -/+ works on ${m[2]} but the plan has ${s.cellCount} cells`);
+    if (Number(m[3]) !== s.photoCount) fail(ctx, `${s.stopId} spread ${s.photoIndex}: preview shows ${m[3]} photos, plan says ${s.photoCount}`);
+  });
+
+  // 4. Click "+" / "-" like the preview does: pin one spread at cellCount +/- 1
+  //    (all others unpinned). The spread must get exactly that many cells,
+  //    unless the planner says why not (plan.notes).
+  for (const delta of [1, -1]) {
+    const s = pick(photoSpreads.filter((x) => x.cellCount + delta >= (x.cellCount > x.photoCount ? 2 : 1))); // the preview disables "-" below that
+    if (!s) continue;
+    const stop = story.stops.find((x) => x.id === s.stopId);
+    const pins = [];
+    pins[s.photoIndex] = { count: s.cellCount + delta };
+    const again = planBook({ ...story, stops: story.stops.map((x) => (x === stop ? { ...x, bookSpreadCounts: Array.from(pins, (p) => p ?? null) } : x)) }, {});
+    const t = again.spreads.filter((x) => x.kind === "photos" && x.stopId === s.stopId)[s.photoIndex];
+    const explained = again.notes?.some((n) => n.stop === s.stopId && n.spread === s.photoIndex);
+    const isLast = s.photoIndex === photoSpreads.filter((x) => x.stopId === s.stopId).length - 1;
+    if (t && t.cellCount !== s.cellCount + delta && !explained && !(delta > 0 && isLast))
+      fail(ctx, `${s.stopId} spread ${s.photoIndex}: ${delta > 0 ? "+" : "-"} asked ${s.cellCount + delta} cells, got ${t.cellCount}, no note`);
+  }
+
+  // 5. Info card host: the number it shows is the photos beside the card.
+  for (const s of plan.spreads.filter((x) => x.kind === "info" && x.host)) {
+    const drawn = realImages(s).size;
+    // The count is the photos beside the card; the card's own picture is not
+    // counted unless a portrait card took it from them, so drawn is count or count+1.
+    if (drawn !== s.host.count && drawn !== s.host.count + 1) fail(ctx, `${s.stopId} info card: host.count ${s.host.count} but ${drawn} photos drawn`);
+  }
+
+  // 6. A section starting on the right page: the shown counts add up to the photos drawn.
+  for (const s of plan.spreads.filter((x) => x.startCounts)) {
+    const drawn = realImages(s).size;
+    const sum = s.startCounts.left + (s.startCounts.right ?? 0);
+    if (sum !== drawn && s.startCounts.right != null) fail(ctx, `${s.stopId} right-page start: ${s.startCounts.left}+${s.startCounts.right} shown, ${drawn} drawn`);
+  }
+  checked++;
+}
+
+if (failures.length) {
+  console.error(failures.join("\n") + `\n\nCount test FAILED (${failures.length}+ problems). See docs/photo-counts.md`);
+  process.exit(1);
+}
+console.log(`Count test ok: ${checked} random books, 5 layout styles.`);
