@@ -1049,8 +1049,10 @@ function tallCardElements(spread, side, ctx, { card, hero }) {
   const photoLeft = card.bookCardStyle === "tall-left";
   // Only the page's outer edge may bleed; towards the fold the photo keeps its margin.
   const edgeBleed = bleed && photoLeft === (side === "left");
-  const photoW = (edgeBleed ? page.w : box.w) * 0.46;
-  const photoH = edgeBleed ? page.h : Math.min(box.h, photoW / Math.max(0.6, photoAspect(hero)));
+  // A tall photo over the whole page height, like the tall-photo chapter opener
+  // (its width follows the photo's shape, but never takes more than half the page).
+  const photoH = edgeBleed ? page.h : box.h;
+  const photoW = Math.min((edgeBleed ? page.w : box.w) * 0.5, photoH * Math.min(0.7, Math.max(0.5, photoAspect(hero))));
   const photoFrame = edgeBleed
     ? { x: photoLeft ? page.x : page.x + page.w - photoW, y: page.y, w: photoW, h: photoH }
     : { x: photoLeft ? box.x : box.x + box.w - photoW, y: box.y, w: photoW, h: photoH };
