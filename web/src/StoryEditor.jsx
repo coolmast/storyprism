@@ -151,7 +151,7 @@ export default function StoryEditor({ story, onSaved }) {
       const toStop = d.stops[toIdx];
       const toIncluded = toStop.photos.filter((p) => p.included);
       const toExcluded = toStop.photos.filter((p) => !p.included);
-      toIncluded.splice(newIndex, 0, { ...photo, included: true });
+      toIncluded.splice(newIndex, 0, { ...photo, included: true, featured: false });
       stops[toIdx] = { ...toStop, photos: [...toIncluded, ...toExcluded] };
 
       return { ...d, stops };

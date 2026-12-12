@@ -578,6 +578,7 @@ export function getStory(id) {
           position: p.position,
           caption: p.caption,
           included: !!p.included,
+          featured: !!p.featured,
           bookShowCaption: !!p.book_show_caption,
         })),
         embeds: embedStmt.all(s.id).map((e) => ({
@@ -659,7 +660,10 @@ const upsertStopStmt = db.prepare(`
 // old query) would silently no-op for exactly that move, since the row's
 // *current* stop_id in the database is the old one.
 const updatePhotoStmt = db.prepare(
-  "UPDATE stop_photos SET stop_id = @stopId, caption = @caption, included = @included, book_show_caption = @bookShowCaption, position = @position WHERE id = @id"
+  "UPDATE stop_photos SET stop_id = @stopId, caption = @caption, included = @included, featured = @featured, book_show_caption = @bookShowCaption, position = @position WHERE id = @id"
+);
+const clearFeaturedStmt = db.prepare(
+  "UPDATE stop_photos SET featured = 0 WHERE stop_id = @stopId"
 );
 const deleteEmbedsStmt = db.prepare("DELETE FROM stop_embeds WHERE stop_id = @stopId");
 const insertEmbedStmt = db.prepare(`
@@ -755,6 +759,9 @@ export function updateStory(id, data) {
         research: stop.research ?? "",
         pullQuote: stop.pullQuote ?? "",
       });
+      // Only one featured photo per stop: clear, then set the one the
+      // client marked (if any), rather than trusting every row's flag.
+      clearFeaturedStmt.run({ stopId: stop.id });
       // Position comes from array order, not a client-sent field: the
       // editor's drag-to-reorder just reorders this array client-side.
       (stop.photos ?? []).forEach((photo, index) => {
@@ -763,6 +770,7 @@ export function updateStory(id, data) {
           stopId: stop.id,
           caption: photo.caption ?? "",
           included: photo.included === false ? 0 : 1,
+          featured: photo.featured ? 1 : 0,
           bookShowCaption: photo.bookShowCaption ? 1 : 0,
           position: index,
         });
