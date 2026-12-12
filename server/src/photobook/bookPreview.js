@@ -149,14 +149,14 @@ export function buildBookPreviewHtml(story) {
     if (!c) return "";
     const btn = (field, count, text, title, disabled, cls = "") =>
       `<button type="button"${cls ? ` class="${cls}"` : ""} data-start="${escapeHtml(JSON.stringify({ stopId: c.stopId, field, count }))}" title="${title}"${disabled ? " disabled" : ""}>${text}</button>`;
-    const group = (field, label, n, pinned) =>
+    const group = (field, label, n, pinned, top) =>
       `<span class="bp-pace bp-start"><span class="bp-start-label">${label}</span>
         ${btn(field, n - 1, "−", `Fewer photos on the ${label.toLowerCase()}`, n <= 1)}
         <b>${n} 📷${pinned ? " 📌" : ""}</b>
-        ${btn(field, n + 1, "+", `More photos on the ${label.toLowerCase()}`, n >= c.max)}
+        ${btn(field, n + 1, "+", `More photos on the ${label.toLowerCase()}`, n >= (top ?? c.max))}
         ${pinned ? btn(field, null, "↺ Auto", "Choose this number automatically again", false, "bp-reset-spread") : ""}
       </span>`;
-    return group("left", "Left page", c.left, c.leftPinned) + (c.right != null ? group("right", "Right page", c.right, c.rightPinned) : "");
+    return group("left", "Left page", c.left, c.leftPinned, c.leftMax) + (c.right != null ? group("right", "Right page", c.right, c.rightPinned, c.rightMax) : "");
   };
 
   const pacingControls = (s) => {

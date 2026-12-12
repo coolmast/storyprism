@@ -19,6 +19,7 @@ import { DEFAULT_LANGUAGE } from "./i18n.js";
 import { BOOK_LAYOUT_PACKS, DEFAULT_BOOK_LAYOUT_PACK } from "./photobook/bookLayoutPacks.js";
 import { BOOK_PRODUCTS, DEFAULT_BOOK_PRODUCT } from "./photobook/products.js";
 import { SPREAD_LAYOUT_IDS, BOOK_FONTS, CEWE_FONTS } from "./photobook/spreadLayouts.js";
+import { parseSpreadCounts, serializeSpreadCounts } from "./photobook/spreadCounts.js";
 import { AI_TEXT_MODELS } from "./ai/openaiProvider.js";
 
 // The AI always returns a full https:// URL when it includes one at all, but
@@ -27,44 +28,6 @@ import { AI_TEXT_MODELS } from "./ai/openaiProvider.js";
 // would) defeats the entire point of letting them fix or add a link. Add
 // the protocol if it's missing rather than reject, but still refuse
 // anything that isn't at least domain-shaped.
-// Per-stop photobook pacing: one entry per photo spread, in order (the rest
-// of the stop is laid out automatically). An entry is either a plain
-// integer (legacy: pins that spread's photo count only, automatic layout)
-// or { count?, layoutId? } (either or both pinned - see chunkIntoSpreads in
-// bookPlanner.js). Stored as a JSON array; anything malformed is dropped
-// rather than rejecting the whole array, so one bad entry can't wipe out
-// the rest of a stop's pacing.
-function validSpreadCountEntry(entry) {
-  if (Number.isInteger(entry) && entry >= 1 && entry <= 10) return entry;
-  if (entry && typeof entry === "object") {
-    const count = Number.isInteger(entry.count) && entry.count >= 1 && entry.count <= 10 ? entry.count : undefined;
-    const layoutId = SPREAD_LAYOUT_IDS.includes(entry.layoutId) ? entry.layoutId : undefined;
-    if (count === undefined && layoutId === undefined) return null;
-    return count !== undefined && layoutId !== undefined ? { count, layoutId } : count !== undefined ? { count } : { layoutId };
-  }
-  return null;
-}
-
-function parseSpreadCounts(json) {
-  try {
-    const v = JSON.parse(json || "[]");
-    if (!Array.isArray(v)) return [];
-    // Keep positions: a later pinned entry needs its earlier siblings' slots
-    // to line up with the actual spread index, even if some of those are
-    // themselves fully automatic (null).
-    return v.map((entry) => validSpreadCountEntry(entry));
-  } catch {
-    return [];
-  }
-}
-
-function serializeSpreadCounts(counts) {
-  if (!Array.isArray(counts)) return null;
-  const clean = counts.slice(0, 60).map((entry) => validSpreadCountEntry(entry));
-  while (clean.length && clean.at(-1) == null) clean.pop();
-  return clean.length ? JSON.stringify(clean) : null;
-}
-
 // The cover's two manual "print" photo picks - up to 2 slots, each either a
 // photo hash (trusted as-is, same as heroPhotoHash/bookChapterBackdropHash -
 // no cross-check against the story's actual photos) or null for "let that
