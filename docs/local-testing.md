@@ -21,6 +21,12 @@ export STORYPRISM_DATA_DIR=$(mktemp -d)  # the instance's own database
 
 ## Checks
 
+During development run only what your change touches. The whole suite runs
+once before the PR: `npm run pre-pr` (adds the smoke test if the two `SMOKE_*`
+variables below are set). Agree the PR's scope first, see `AGENTS.md`.
+
+The individual commands:
+
 ```
 npm run lint --workspace web
 npm run build --workspace web

@@ -103,6 +103,15 @@ maintainer.
 
 ## Process lessons
 
+**Full test suite once, right before the PR, after agreeing the scope.** The
+suite (lint, build, ui-rules, book-test, count-test, browser smoke test) takes
+long. During work run only the checks that touch the change. Before the
+full run, state what the PR contains and what it leaves out, and ask the
+maintainer whether it is complete or should take more; then run
+`npm run pre-pr` once and open the PR. Smoke test not run = say "not run".
+*Why:* several half-finished full runs cost more than one run on the finished
+change, and scope questions are cheaper before the run than after.
+
 **Stacked PRs lose work if merged in the wrong order.** PR #38 was merged into
 the branch of #37 after #37 had already gone to `main`, so its changes never
 reached `main` (re-opened as #39). Prefer independent PRs off `main`. If one
