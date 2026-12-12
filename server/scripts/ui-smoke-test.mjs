@@ -328,6 +328,33 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
     await unassignedCard.locator("summary").click();
   }
 
+  // --- Selecting several photos and moving them together.
+  {
+    const grids = page.locator(".photo-grid");
+    let g = -1;
+    for (let i = 0; i < (await grids.count()); i++) {
+      if ((await grids.nth(i).locator(".photo-select").count()) >= 3) {
+        g = i;
+        break;
+      }
+    }
+    if (g !== -1) {
+      const grid = grids.nth(g);
+      const before = await grid.locator("[data-photo-id]").count();
+      await grid.locator(".photo-select").nth(0).scrollIntoViewIfNeeded();
+      await grid.locator(".photo-select").nth(0).click();
+      await grid.locator(".photo-select").nth(2).click({ modifiers: ["Shift"] });
+      const bar = page.locator(".selection-bar");
+      check(`[${tag}] selecting photos shows the selection bar with the count`, (await bar.count()) === 1 && (await grid.locator(".photo-card.selected").count()) === 3);
+      await bar.locator(".selection-end").click();
+      await page.waitForTimeout(300);
+      check(`[${tag}] moving the selection keeps the photos and clears the bar`, (await grid.locator("[data-photo-id]").count()) === before && (await page.locator(".selection-bar").count()) === 0);
+      await grid.locator(".photo-select").nth(0).click();
+      await page.locator(".selection-clear").click();
+      check(`[${tag}] "clear selection" removes the bar`, (await page.locator(".selection-bar").count()) === 0);
+    }
+  }
+
   // --- Section (stop) drag-reordering - this story is guaranteed several
   // sections (a theme + a custom section + a chronological tail), unlike
   // the small disposable album story used below.

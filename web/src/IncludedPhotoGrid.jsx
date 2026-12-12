@@ -18,12 +18,16 @@ export default function IncludedPhotoGrid({
   allPhotos = photos,
   markers = [],
   onMoveMarker,
+  selected,
+  onSelect,
 }) {
   const { t } = useI18n();
   const gridRef = useRef(null);
   const [openCaptions, setOpenCaptions] = useState({});
   const onMoveRef = useRef(onMoveMarker);
   onMoveRef.current = onMoveMarker;
+  // Shift-click selects the range from the last clicked photo of this section.
+  const lastSelected = useRef(null);
   const photosRef = useRef(photos);
   photosRef.current = photos;
 
@@ -139,10 +143,28 @@ export default function IncludedPhotoGrid({
     // A caption stays visible when it has text; otherwise it opens on demand.
     const captionOpen = openCaptions[photo.id] ?? !!photo.caption?.trim();
     return (
-        <div className={`photo-card ${photo.included ? "" : "excluded"}`} key={photo.id} data-photo-id={photo.id}>
+        <div className={`photo-card ${photo.included ? "" : "excluded"} ${selected?.has(photo.id) ? "selected" : ""}`} key={photo.id} data-photo-id={photo.id}>
           <span className="drag-handle" title={t("dragHandleTitle")}>
             &#10021;
           </span>
+          {onSelect && (
+            <button
+              type="button"
+              className={`photo-act photo-select ${selected?.has(photo.id) ? "on" : ""}`}
+              title={t("selectPhotoTitle")}
+              aria-label={t("selectPhotoTitle")}
+              aria-pressed={!!selected?.has(photo.id)}
+              onClick={(e) => {
+                const on = !selected?.has(photo.id);
+                const from = e.shiftKey && lastSelected.current != null ? lastSelected.current : i;
+                const [a, b] = from < i ? [from, i] : [i, from];
+                onSelect(photos.slice(a, b + 1).map((p) => p.id), on);
+                lastSelected.current = i;
+              }}
+            >
+              {selected?.has(photo.id) ? "✓" : ""}
+            </button>
+          )}
           {photo.thumbUrl && (
             <div
               className={`photo-frame ${photo.included && onPhotoClick ? "clickable" : ""}`}
