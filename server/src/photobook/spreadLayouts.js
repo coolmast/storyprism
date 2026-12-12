@@ -1039,7 +1039,35 @@ export function summaryExcerpt(text, max = 240) {
   return out;
 }
 
+// The compact card with a portrait photo beside its text (card.bookCardStyle
+// 'tall-left' / 'tall-right' = which side of its page the photo is on), like
+// the tall-photo chapter opener. null when the text does not fit the strip.
+function tallCardElements(spread, side, ctx, { card, hero }) {
+  const box = ctx.pageStyle.box(spread, side);
+  const page = pageBox(spread, side);
+  const { bleed, shadow } = ctx.pageStyle;
+  const photoLeft = card.bookCardStyle === "tall-left";
+  // Only the page's outer edge may bleed; towards the fold the photo keeps its margin.
+  const edgeBleed = bleed && photoLeft === (side === "left");
+  const photoW = (edgeBleed ? page.w : box.w) * 0.46;
+  const photoH = edgeBleed ? page.h : Math.min(box.h, photoW / Math.max(0.6, photoAspect(hero)));
+  const photoFrame = edgeBleed
+    ? { x: photoLeft ? page.x : page.x + page.w - photoW, y: page.y, w: photoW, h: photoH }
+    : { x: photoLeft ? box.x : box.x + box.w - photoW, y: box.y, w: photoW, h: photoH };
+  const pad = page.w * 0.04;
+  const x0 = photoLeft ? photoFrame.x + photoW + pad : box.x;
+  const x1 = photoLeft ? box.x + box.w : photoFrame.x - pad;
+  const strip = { x: x0, y: edgeBleed ? page.y + pad : box.y, w: x1 - x0, h: edgeBleed ? page.h - 2 * pad : photoH };
+  const text = tallOpenerText(strip, ctx, { title: card.placeName, narrative: summaryExcerpt(card.summary) || String(card.subtitle || ""), pullQuote: null }, 36);
+  if (!text) return null;
+  return [image(hero, photoFrame, edgeBleed ? {} : shadow ? { shadow: true } : {}), ...text];
+}
+
 export function compactInfoCardElements(spread, side, ctx, { card, hero }) {
+  if (hero && (card.bookCardStyle === "tall-left" || card.bookCardStyle === "tall-right")) {
+    const tall = tallCardElements(spread, side, ctx, { card, hero });
+    if (tall) return tall;
+  }
   const box = ctx.pageStyle.box(spread, side);
   const ts = ctx.typeScale;
   const accent = ctx.accentColor || "#5c7a89";
@@ -1412,9 +1440,9 @@ export function anneChapterSpread(spread, ctx, { photos, title, narrative, pullQ
 
 // The section title (top) and its story (foot) in the free strip `f` beside
 // the tall photo of an opener. null when the story does not fit.
-function tallOpenerText(f, ctx, { title, narrative, pullQuote }) {
+function tallOpenerText(f, ctx, { title, narrative, pullQuote }, baseSize = 44) {
   // A narrow strip: shrink the title until no word is cut off and it takes at most two lines.
-  let tSize = 44 * ctx.typeScale * (ctx.textScale?.title || 1);
+  let tSize = baseSize * ctx.typeScale * (ctx.textScale?.title || 1);
   const words = String(title).split(/\s+/).filter(Boolean);
   const fits = (size) =>
     words.every((w) => estimateLines(w, f.w * 0.9, size, ctx.fonts.title) === 1) && estimateLines(title, f.w * 0.9, size, ctx.fonts.title) <= 2;
