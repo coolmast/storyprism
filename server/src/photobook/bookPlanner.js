@@ -5,6 +5,7 @@ import {
   chapterSpread,
   anneChapterSpread,
   tallOpenerSpread,
+  COMPACT_CARD_MAX_PHOTOS,
   infoCardSpread,
   infoCardHostSpread,
   layoutWithLines,
@@ -651,9 +652,12 @@ export function planBook(story, { product: productId, strings } = {}) {
     // Photos a compact card shares its spread with: up to a page worth, never
     // across another placeholder.
     const PAGE_WINDOW = pageStyle.perPage;
+    // The most a user can ask for beside a card with +: Anne's grid holds a
+    // dozen, the other styles' pages five. (Automatic stays at PAGE_WINDOW.)
+    const HOST_MAX = anne ? COMPACT_CARD_MAX_PHOTOS : Math.max(PAGE_WINDOW, 5);
     const hostCompact = (card, i, nextPos) => {
       // A pinned count (2..a page) replaces the automatic page worth.
-      const window = Number.isInteger(card.bookHostCount) && card.bookHostCount >= 2 ? Math.min(card.bookHostCount, PAGE_WINDOW) : PAGE_WINDOW;
+      const window = Number.isInteger(card.bookHostCount) && card.bookHostCount >= 2 ? Math.min(card.bookHostCount, HOST_MAX) : PAGE_WINDOW;
       const after = pool.slice(i, Math.min(i + window, nextPos, pool.length));
       let photos;
       let side;
@@ -687,7 +691,7 @@ export function planBook(story, { product: productId, strings } = {}) {
         ...tag,
         layoutId: "info-card-compact",
         layoutLabel: "Info card + photos",
-        host: { stopId: stop.id, cardIndex: allCards.indexOf(card), count: photos.length, max: PAGE_WINDOW, pinned: Number.isInteger(card.bookHostCount) && card.bookHostCount >= 2 },
+        host: { stopId: stop.id, cardIndex: allCards.indexOf(card), count: photos.length, max: HOST_MAX, pinned: Number.isInteger(card.bookHostCount) && card.bookHostCount >= 2 },
         toggle: { target: "info", stopId: stop.id, cardIndex: allCards.indexOf(card) },
         elements: [...elements, ...elements.flatMap((el) => captionOverlaysFor(el, ctx))],
         paper,
