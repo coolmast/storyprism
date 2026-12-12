@@ -119,7 +119,7 @@ export default function ThemeSectionPanel({ storyId, scope, existingThemeIds, di
   }
 
   function addLeftover() {
-    addTheme({ id: "leftover", type: "leftover" });
+    void addTheme({ id: "leftover", type: "leftover" });
   }
 
   const visible = candidates && {

@@ -32,20 +32,20 @@ const n = (v) => String(Math.round(v * 1000) / 1000);
 
 function xmlAttr(s) {
   return String(s ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
 }
 
 const htmlText = (s) =>
   String(s ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/\n/g, "<br />");
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll("\n", "<br />");
 
-const cdata = (s) => `<![CDATA[${s.replace(/]]>/g, "]]]]><![CDATA[>")}]]>`;
+const cdata = (s) => `<![CDATA[${s.replaceAll("]]>", "]]]]><![CDATA[>")}]]>`;
 
 // The planner rotates a frame around its top-left corner (as Saal does);
 // CEWE rotates an area around its center. Same visual result: keep the size,
@@ -157,7 +157,7 @@ function textArea(el, dx, dy, z) {
 const PANEL_DPI = 150;
 async function panelImage(color, opacity, frame) {
   const hex = color.replace("#", "");
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const [r, g, b] = [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
   const px = (v) => Math.max(8, Math.min(8000, Math.ceil((v / 254) * PANEL_DPI)));
   const width = px(frame.w);
   const height = px(frame.h);

@@ -14,7 +14,7 @@ export function paragraphs(text) {
   return escapeHtml(text)
     .split(/\n{2,}/)
     .filter(Boolean)
-    .map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`)
+    .map((p) => `<p>${p.replaceAll("\n", "<br>")}</p>`)
     .join("\n");
 }
 
