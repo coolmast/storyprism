@@ -30,7 +30,7 @@ function randomBook(pack) {
     const stop = { id: `s${s}`, heading: `Abschnitt ${s}`, photos, infoCards: [], subheadings: [], embeds: [] };
     if (rnd() < 0.4) stop.narrative = text;
     if (s > 0 && rnd() < 0.4) stop.bookStartRight = true;
-    if (n > 8 && rnd() < 0.5) stop.subheadings.push({ id: `h${s}`, title: "Tag", subtitle: "x", style: pick(["line", "tile", "rect", "side"]), afterPhotoId: `p${s}-${int(1, n - 2)}` });
+    if (n > 8 && rnd() < 0.5) stop.subheadings.push({ id: `h${s}`, title: `UNIQ-${s}`, subtitle: "x", style: pick(["line", "tile", "rect", "side"]), afterPhotoId: `p${s}-${int(1, n - 2)}` });
     if (n > 8 && rnd() < 0.4) stop.infoCards.push({ id: `c${s}`, placeName: "Schloss", summary: "Eine Burg. Sehr alt.", facts: [], afterPhotoId: `p${s}-${int(1, n - 2)}`, bookSize: "compact", ...(rnd() < 0.5 ? { bookHostCount: int(2, 6) } : {}), ...(rnd() < 0.4 ? { bookCardStyle: pick(["tall-left", "tall-right"]) } : {}) });
     if (rnd() < 0.35) stop.bookSpreadCounts = Array.from({ length: int(1, 4) }, () => (rnd() < 0.6 ? { count: int(2, 8) } : null));
     return stop;
@@ -54,6 +54,10 @@ for (let b = 0; b < BOOKS; b++) {
   for (const s of plan.spreads) for (const id of realImages(s)) seen.set(id, (seen.get(id) || 0) + (s.kind === "photos" ? 1 : 0));
   for (const stop of story.stops) for (const p of stop.photos) if (!seen.has(p.id)) fail(ctx, `photo ${p.id} is in no spread`);
   for (const [id, n] of seen) if (n > 1) fail(ctx, `photo ${id} is on ${n} photo spreads`);
+
+  // 1b. No sub-heading is lost (each has a unique title in this test).
+  const drawnText = JSON.stringify(plan.spreads.flatMap((x) => x.elements));
+  for (const stop of story.stops) for (const h of stop.subheadings) if (!drawnText.includes(h.title)) fail(ctx, `sub-heading ${h.title} (${h.style}) is on no spread`);
 
   // 2. The shown number is what is drawn; the pin number also counts heading squares.
   const photoSpreads = plan.spreads.filter((s) => s.kind === "photos");
