@@ -26,6 +26,7 @@ import SectionFilterEdit from "./SectionFilterEdit.jsx";
 import UnassignedPhotos from "./UnassignedPhotos.jsx";
 import { useI18n } from "./i18n.jsx";
 import { uid } from "./uid.js";
+import { logClient } from "./clientLog.js";
 import { Modal, SegmentedControl, useToast } from "./ui/index.js";
 
 const THEME_LABEL_KEY = {
@@ -329,6 +330,7 @@ export default function StoryEditor({ story, onSaved }) {
   }, []);
 
   const handleBookSpreadCounts = useCallback((stopId, counts) => {
+    logClient("pacing", draft.id, { stop: String(stopId).slice(0, 8), counts });
     updateStop(stopId, { bookSpreadCounts: counts });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

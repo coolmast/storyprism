@@ -24,6 +24,7 @@ FOTOWELT).
     - [Photobook export (Saal Design Software / CEWE FOTOWELT)](#photobook-export-saal-design-software-cewe-fotowelt)
     - [Other server-side features](#other-server-side-features)
   - [Frontend (`web/`)](#frontend-web)
+- [Logging](#logging)
 - [Saal project format](#saal-project-format)
 - [CEWE project format](#cewe-project-format)
 - [Running locally](#running-locally)
@@ -445,6 +446,29 @@ links out to view/present/PDF export (M4).
   a year-shaped substring in the title (matches this library's
   "`<Place> <Year>`" naming almost everywhere); anything with neither
   lands in a trailing "No date" group instead of being dropped.
+
+## Logging
+
+The server writes one line per event to stdout/stderr, so `kubectl logs` /
+`docker logs` is enough to follow what a single user ran into:
+
+```
+2026-12-12T18:55:08.751Z INFO  book-plan req=rhcjpv where=preview story=fc3ed4fa pack=anne stops=12 spreads=33 pinnedStops=1
+2026-12-12T18:55:08.752Z WARN  book-pin-not-applied req=rhcjpv story=fc3ed4fa stop=97fc3f7d spread=0 asked=50 got=22 why=not-enough-photos-left
+```
+
+- Format: `time LEVEL event key=value ...`; every line of one request shares
+  `req=<id>`; stories and stops appear as their first 8 characters.
+- `LOG_LEVEL=error|warn|info|debug` (default `info`). `debug` adds probes,
+  thumbnails and each stop's saved photo-count pins.
+- One `request` line per API call (method, path, status, ms, client address);
+  4xx and calls slower than 5 s are `WARN`, 5xx `ERROR` with the stack.
+- `book-plan` summarises every preview/PDF/export plan; `book-pin-not-applied`
+  (asked/got/why), `book-tall-opener-fallback` and `book-start-right-fallback`
+  say when something the user chose could not be done.
+- `client event=pacing|preview-error|script-error` come from the browser
+  (`POST /api/client-log`): the +/- counts the user sent and script errors.
+- Never logged: story text, captions, photo content, secrets.
 
 ## Saal project format
 

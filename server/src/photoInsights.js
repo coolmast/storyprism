@@ -1,4 +1,5 @@
 import { db } from "./db.js";
+import { log } from "./log.js";
 import { getPhotoDetails, fetchThumbBuffer } from "./photoprism.js";
 import { detectFaces } from "./faceDetect.js";
 import { detectObjects, saliencyGrid, importanceGrid, GRID } from "./photoAnalysis.js";
@@ -59,7 +60,7 @@ async function fetchInsight(uid, hash) {
       cells: importanceGrid({ faces: insight.faces, objects: insight.objects, saliency: await saliencyGrid(img) }),
     };
   } catch (err) {
-    console.warn("photo analysis failed:", uid, err.message);
+    log.warn("photo-analysis-failed", { photo: uid, err });
   }
   return insight;
 }
@@ -90,7 +91,7 @@ export async function loadInsights(photos) {
           putStmt.run(uid, JSON.stringify(insight), new Date().toISOString());
           out.set(uid, insight);
         } catch (err) {
-          console.warn("photo insight failed:", err.message);
+          log.warn("photo-insight-failed", { err });
         }
       }
     })

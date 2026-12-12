@@ -1,4 +1,5 @@
-// PhotoPrism connection. Only PHOTOPRISM_BASE_URL is required - this project
+
+import { log } from "./log.js";// PhotoPrism connection. Only PHOTOPRISM_BASE_URL is required - this project
 // was built against a local instance with no login (PhotoPrism's "public"
 // auth mode), and every function here degrades to that original
 // unauthenticated behavior when the auth variables below are unset.
@@ -152,15 +153,13 @@ export async function initPhotoPrism() {
   try {
     if (USERNAME && !STATIC_TOKEN) {
       await login();
-      console.log(`PhotoPrism: logged in as ${USERNAME} at ${BASE_URL}`);
+      log.info("photoprism-login", { user: USERNAME, url: BASE_URL });
     }
     const config = await ppFetch("/api/v1/config");
     if (config.previewToken) previewToken = config.previewToken;
     if (config.downloadToken) downloadTokenCached = config.downloadToken;
   } catch (err) {
-    console.error(
-      `PhotoPrism setup failed (${err.message}) - photo browsing/import will not work until PHOTOPRISM_* in .env is fixed and the server restarted.`
-    );
+    log.error("photoprism-setup-failed", { url: BASE_URL, hint: "photo browsing/import will not work until PHOTOPRISM_* is fixed and the server restarted", err });
   }
 }
 
