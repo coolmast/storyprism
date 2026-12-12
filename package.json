@@ -2,6 +2,9 @@
   "name": "storyprism",
   "private": true,
   "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "pre-pr": "node tools/pre-pr.mjs"
+  },
   "workspaces": [
     "server",
     "web"
