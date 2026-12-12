@@ -9,6 +9,10 @@ it. Small fixes can go straight to a pull request.
 
 ## Pull requests
 
+Development rules (workflow, checks, what must not change, data safety, UI
+conventions) are in [AGENTS.md](AGENTS.md); they apply to people and AI
+agents alike.
+
 - One topic per pull request, with a short description of what and why.
 - Run `npm run lint --workspace web`, `npm run build --workspace web` and
   `npm run book-test --workspace server` before you push. The last one plans
