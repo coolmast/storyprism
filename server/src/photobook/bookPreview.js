@@ -119,9 +119,25 @@ export function buildBookPreviewHtml(story) {
     // max with no visible reason why - reproduced with "hero-page" (max 5):
     // pacing up to 5 quietly latches that layout, and pushing to 6 then
     // gets clamped straight back down to 5 in the planner.
-    list[s.photoIndex] = { count: s.photoCount, layoutId: s.layoutPinned ? s.layoutId : null };
+    // Spreads nobody pinned stay null: a reset of one spread must not leave
+    // the others pinned to whatever they happen to show.
+    list[s.photoIndex] = s.pinned || s.layoutPinned ? { count: s.pinned ? s.photoCount : undefined, layoutId: s.layoutPinned ? s.layoutId : null } : null;
     entriesByStop.set(s.stopId, list);
   });
+
+  // Photos next to a compact info card: − / + and, once set, ↺ Auto.
+  const hostControls = (s) => {
+    const h = s.host;
+    if (!h) return "";
+    const btn = (count, text, title, disabled) =>
+      `<button type="button" data-host="${escapeHtml(JSON.stringify({ stopId: h.stopId, cardIndex: h.cardIndex, count }))}" title="${title}"${disabled ? " disabled" : ""}>${text}</button>`;
+    return `<span class="bp-pace bp-host">
+        ${btn(h.count - 1, "−", "Fewer photos next to the card", h.count <= 2)}
+        <b>${h.count} 📷${h.pinned ? " 📌" : ""}</b>
+        ${btn(h.count + 1, "+", "More photos next to the card", h.count >= h.max)}
+        ${h.pinned ? btn(null, "↺ Auto", "Let the number of photos next to the card be chosen automatically again", false).replace("<button ", '<button class="bp-reset-spread" ') : ""}
+      </span>`;
+  };
 
   const pacingControls = (s) => {
     const entries = entriesByStop.get(s.stopId) || [];
@@ -131,10 +147,15 @@ export function buildBookPreviewHtml(story) {
     // that point once the count-vs-layoutId fix above stops most spreads
     // from ever having a layoutId here at all.
     const maxForSpread = s.layoutPinned && SPREAD_LAYOUTS[s.layoutId] ? SPREAD_LAYOUTS[s.layoutId].photos.max : maxPhotosPerSpread(packFamily);
-    return `<span class="bp-pace" data-stop-id="${escapeHtml(s.stopId)}" data-index="${s.photoIndex}" data-entries="${escapeHtml(JSON.stringify(entries))}">
+    return `<span class="bp-pace" data-stop-id="${escapeHtml(s.stopId)}" data-index="${s.photoIndex}" data-count="${s.photoCount}" data-entries="${escapeHtml(JSON.stringify(entries))}">
         <button type="button" data-delta="-1" title="Fewer photos on this spread (they move to the next one)"${s.photoCount <= 1 ? " disabled" : ""}>−</button>
         <b>${s.photoCount} 📷${s.pinned ? " 📌" : ""}</b>
         <button type="button" data-delta="1" title="More photos on this spread (taken from the following ones)"${isLast || s.photoCount >= maxForSpread ? " disabled" : ""}>+</button>
+        ${
+          s.pinned || s.layoutPinned
+            ? `<button type="button" class="bp-reset-spread" title="Let the number of photos and the layout of this spread be chosen automatically again">↺ Auto</button>`
+            : ""
+        }
       </span>`;
   };
 
@@ -172,7 +193,7 @@ export function buildBookPreviewHtml(story) {
     const photoIds = [...new Set(s.elements.filter((el) => el.kind === "image" && el.photo && !el.photo.__tile).map((el) => el.photo.id))];
     return `<figure class="bp-spread" data-photo-ids="${escapeHtml(photoIds.join(","))}">
       <div class="bp-canvas">${inlineSvg(s, plan.spreadSize, `spread-${i}`)}<span class="bp-fold"></span></div>
-      <figcaption><span>${first + i * 2}–${first + i * 2 + 1} · ${label}</span>${s.kind === "photos" ? pacingControls(s) + spreadLayoutSelect(s) : ""}${
+      <figcaption><span>${first + i * 2}–${first + i * 2 + 1} · ${label}</span>${s.kind === "photos" ? pacingControls(s) + spreadLayoutSelect(s) : hostControls(s)}${
         s.toggle ? toggleBtn(s.toggle, true, "✕ Remove from book") : ""
       }</figcaption>
     </figure>`;
@@ -207,7 +228,7 @@ export function buildBookPreviewHtml(story) {
       const head = stop
         ? `<div class="bp-group-head">
             <span>${escapeHtml(stop.heading || "")}${
-              stop.bookSpreadCounts?.length
+              stop.bookSpreadCounts?.some(Boolean)
                 ? ` <button type="button" class="bp-reset" data-stop-id="${escapeHtml(stop.id)}" title="Let the photos of this stop be paced automatically again">↺ Auto</button>`
                 : ""
             }</span>
@@ -271,6 +292,7 @@ ${fontHead(plan.fonts)}
     border: 1px solid #777; background: #444; color: #fff; cursor: pointer;
   }
   .bp-pace button:disabled { opacity: 0.3; cursor: default; }
+  .bp-pace button { white-space: nowrap; }
   .bp-toggle { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid #777; background: #3a3a3a; color: #ddd; cursor: pointer; }
   .bp-toggle:hover { background: #555; }
   .bp-readd { border-color: #7bc47f; color: #bfe8c1; }
@@ -305,13 +327,27 @@ ${fontHead(plan.fonts)}
     setTimeout(function () { found.classList.remove("bp-flash"); }, 1800);
   });
   document.addEventListener("click", function (e) {
+    var host = e.target.closest && e.target.closest(".bp-host button");
+    if (host && !host.disabled) {
+      var d = JSON.parse(host.dataset.host);
+      parent.postMessage({ type: "book-toggle", toggle: { target: "card-count", stopId: d.stopId, cardIndex: d.cardIndex, count: d.count } }, "*");
+      return;
+    }
+    var rs = e.target.closest && e.target.closest(".bp-reset-spread");
+    if (rs && !rs.disabled) {
+      var pace0 = rs.parentNode;
+      var entries0 = JSON.parse(pace0.dataset.entries);
+      entries0[Number(pace0.dataset.index)] = null;
+      parent.postMessage({ type: "book-spread-counts", stopId: pace0.dataset.stopId, counts: entries0 }, "*");
+      return;
+    }
     var btn = e.target.closest && e.target.closest(".bp-pace button");
     if (btn && !btn.disabled) {
       var pace = btn.parentNode;
       var index = Number(pace.dataset.index);
       var entries = JSON.parse(pace.dataset.entries).slice(0, index + 1);
       var cur = entries[index] || {};
-      entries[index] = { count: Math.max(1, (cur.count || 1) + Number(btn.dataset.delta)), layoutId: cur.layoutId || null };
+      entries[index] = { count: Math.max(1, Number(pace.dataset.count) + Number(btn.dataset.delta)), layoutId: cur.layoutId || null };
       parent.postMessage({ type: "book-spread-counts", stopId: pace.dataset.stopId, counts: entries }, "*");
       return;
     }
@@ -345,8 +381,7 @@ ${fontHead(plan.fonts)}
       // pin on this same spread (from the -/+ buttons) is left exactly as
       // it was, and picking "Automatic" leaves the count pin in place too
       // rather than resetting the whole spread.
-      entries2[index2] = layoutId ? { count: cur2.count, layoutId: layoutId } : { count: cur2.count };
-      if (!entries2[index2].count && !entries2[index2].layoutId) entries2.pop();
+      entries2[index2] = layoutId ? { count: cur2.count, layoutId: layoutId } : cur2.count ? { count: cur2.count } : null;
       parent.postMessage({ type: "book-spread-counts", stopId: spreadSel.dataset.stopId, counts: entries2 }, "*");
     }
   });
