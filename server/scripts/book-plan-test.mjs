@@ -56,7 +56,11 @@ function makeStory(options) {
   ];
   stops[0].infoCards = [card("p1-6", "full")];
   stops[3].subheadings = [sub("A", "line", "p4-7")];
-  if (options) {
+  if (options === "anne") {
+    // Anne-only choices: the tall-photo chapter opener and a rectangle heading.
+    stops[1].bookChapterStyle = "tall";
+    stops[3].subheadings.push(sub("D", "rect", "p4-5"));
+  } else if (options) {
     stops[0].subheadings = [sub("B", "side", "p1-8")];
     stops[1].bookStartRight = true; // with a story text
     stops[2].bookStartRight = true; // photos only
@@ -86,6 +90,10 @@ for (const product of PRODUCTS) {
     for (const options of [false, true]) {
       const plan = planBook({ ...makeStory(options), bookLayoutPack: pack }, { product });
       results[`${product} / ${pack} / ${options ? "with section options" : "plain"}`] = [plan.cover, ...plan.spreads].map(fingerprint);
+    }
+    if (pack === "anne") {
+      const plan = planBook({ ...makeStory("anne"), bookLayoutPack: pack }, { product });
+      results[`${product} / ${pack} / with Anne options`] = [plan.cover, ...plan.spreads].map(fingerprint);
     }
   }
 }

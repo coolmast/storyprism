@@ -3,6 +3,7 @@ import { getBookLayoutPack, packFamilyOf } from "./bookLayoutPacks.js";
 import {
   SPREAD_LAYOUTS,
   chapterSpread,
+  anneChapterSpread,
   infoCardSpread,
   infoCardHostSpread,
   layoutWithLines,
@@ -357,6 +358,8 @@ export function planBook(story, { product: productId, strings } = {}) {
   // spread the next stop opens on.
   let carry = null;
   const startedRight = new Set();
+  // Sections that really got the Anne "tall photo" opener they asked for.
+  const tallChapters = new Set();
 
   filled.forEach((stop, stopIndex) => {
     const nextStartsRight = canStartRight(filled[stopIndex + 1]);
@@ -388,12 +391,46 @@ export function planBook(story, { product: productId, strings } = {}) {
       : null;
     const showChapterSpread = !left && (hasText || Boolean(manualBackdrop));
 
+    // Anne: the user picked the tall-photo opener for this section - one tall
+    // photo, the title and story beside it, a photo grid opposite. Needs a
+    // story text, at least 3 photos including a portrait one, a text that
+    // fits, and a normal (left page) start; otherwise the usual opener is used.
+    let tallChapter = null;
+    // With sub-headings, two photos stay behind so they have a spread to sit on.
+    const reserve = (stop.subheadings || []).some((h) => String(h.title || "").trim()) ? 2 : 0;
+    if (anne && stop.bookChapterStyle === "tall" && !left && hasText && included.length >= 3 + reserve) {
+      let take = Math.min(included.length - reserve, 9);
+      if (!reserve && included.length - take === 1) take += 1; // never leave one photo behind
+      let picked = included.slice(0, take);
+      if (pickTallPhoto(picked) < 0) {
+        const later = included.slice(take);
+        const at = pickTallPhoto(later);
+        picked = at < 0 ? null : [...picked.slice(0, -1), later[at]];
+      }
+      const result = picked
+        ? anneChapterSpread(spreadSize, { ...baseCtx, variant: 0 }, { photos: picked, title: stop.heading, narrative: stop.narrative, pullQuote: stop.pullQuote })
+        : null;
+      if (result) tallChapter = { picked, result };
+    }
+
     let pool = included;
     // Starting on the right page with a story: one photo goes above the text.
     let openerHero = null;
     if (left && hasText) {
       openerHero = manualBackdrop || feat || included[0] || null;
       pool = included.filter((p) => p !== openerHero);
+    } else if (tallChapter) {
+      pool = included.filter((p) => !tallChapter.picked.includes(p));
+      tallChapters.add(stop.id);
+      stopSpreads.push({
+        kind: "chapter",
+        ...tag,
+        toggle: { target: "chapter", stopId: stop.id },
+        layoutId: "anne-chapter",
+        layoutLabel: "Opener: tall photo + text",
+        elements: [...tallChapter.result.elements, ...tallChapter.result.elements.flatMap((el) => captionOverlaysFor(el, baseCtx))],
+        paper: tallChapter.result.paper,
+      });
     } else if (showChapterSpread) {
       const spreadAspect = spreadSize.w / spreadSize.h;
       const backdrop =
@@ -511,7 +548,7 @@ export function planBook(story, { product: productId, strings } = {}) {
     let seg = []; // photos (and tile placeholders) since the last break
     let lines = []; // sub-heading lines waiting for their segment: { h, at }
     let pinCursor = 0;
-    let titleOpen = !showChapterSpread && !left; // the stop heading rides on the first photo spread
+    let titleOpen = !showChapterSpread && !tallChapter && !left; // the stop heading rides on the first photo spread
     const pins = stop.bookSpreadCounts || [];
 
     let lastBuilt = null; // the latest photo spread, to add late sub-headings to
@@ -671,7 +708,9 @@ export function planBook(story, { product: productId, strings } = {}) {
       while (qi < items.length && items[qi].pos <= i) {
         const it = items[qi++];
         if (it.type === "sub") {
-          if (it.h.style === "tile" && anne) seg.push(tilePlaceholder({ title: it.h.title, subtitle: it.h.subtitle }));
+          // Anne: a square or a wide rectangle among the photos.
+          if ((it.h.style === "tile" || it.h.style === "rect") && anne)
+            seg.push(tilePlaceholder({ title: it.h.title, subtitle: it.h.subtitle, wide: it.h.style === "rect" }));
           else {
             const flags = { side: it.h.style === "side", square: it.h.style === "tile" };
             lines.push({ h: { title: it.h.title, subtitle: it.h.subtitle, ...flags }, at: seg.length });
@@ -811,6 +850,8 @@ export function planBook(story, { product: productId, strings } = {}) {
     blankSpreads: blanks,
     hiddenItems,
     startedRight,
+    tallChapters,
+    anne,
     burstSkips,
   };
 }

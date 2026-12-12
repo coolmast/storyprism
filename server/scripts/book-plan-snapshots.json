@@ -245,6 +245,23 @@
   "info info-card-compact 70f1c1bd8950",
   "outro chapter 235fde6d94ea"
  ],
+ "cewe-square-xl-gloss / anne / with Anne options": [
+  "cover 89ee5ab5858a",
+  "intro chapter d50e7c4d983b",
+  "photos anne-grid e4bc406d9e25",
+  "info info-card d8abf3b40df3",
+  "photos anne-grid 8ebc3b5bd6b8",
+  "chapter anne-chapter 044a294ac239",
+  "photos anne-grid 29b6f2b2d72f",
+  "photos anne-grid c2b11576886b",
+  "photos anne-tall-grid 436750188dd3",
+  "photos anne-grid 8ee53f32e26c",
+  "chapter chapter 2a3fa05e58a7",
+  "photos anne-tall-grid 446382efe5ed",
+  "photos anne-grid 86ecccfbf266",
+  "photos anne-grid 3727e63d0019",
+  "outro chapter 235fde6d94ea"
+ ],
  "saal-a4-landscape / photobook / plain": [
   "cover a2f6fc954dcb",
   "intro chapter 92ec69c0908c",
@@ -480,6 +497,23 @@
   "info info-card-compact 2019007e5f62",
   "photos anne-grid acabadf52478",
   "info info-card-compact ab50890fdfec",
+  "outro chapter dcd5880738d7"
+ ],
+ "saal-a4-landscape / anne / with Anne options": [
+  "cover 03c705d1a991",
+  "intro chapter 92ec69c0908c",
+  "photos anne-grid 6f998730ab97",
+  "info info-card 23be22c70be9",
+  "photos anne-grid 0f643652db42",
+  "chapter anne-chapter b23ed02349a0",
+  "photos anne-grid c9772f62d73d",
+  "photos anne-grid b30b55c0db2b",
+  "photos anne-tall-grid e3d95e11a959",
+  "photos anne-grid 197250010cc6",
+  "chapter chapter b4a37a7a2c69",
+  "photos anne-grid 216b0a3d3a98",
+  "photos anne-grid 357893ed8d0a",
+  "photos anne-grid 532864e66850",
   "outro chapter dcd5880738d7"
  ]
 }

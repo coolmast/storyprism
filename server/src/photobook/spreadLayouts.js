@@ -810,7 +810,8 @@ export function layoutWithLines(build, spread, ctx, lines, count = 0) {
 // Tile variant (Anne grids): the heading is a square cell inside the photo
 // grid, the photos flow around it. It goes through the grid planner as a
 // square pseudo-photo and is turned into a text element afterwards.
-export const tilePlaceholder = (item) => ({ __tile: item, width: 1, height: 1 });
+// `item.wide` makes it a rectangle (a wide text box) instead of a square.
+export const tilePlaceholder = (item) => ({ __tile: item, width: item.wide ? 3.2 : 1, height: 1 });
 
 export function tilesToText(elements, ctx) {
   return elements.map((el) => {
@@ -842,9 +843,9 @@ export function tilesToText(elements, ctx) {
       kind: "text",
       frame: { ...inner, y: inner.y + Math.max(0, (inner.h - m.h) / 2), h: Math.min(inner.h, m.h) },
       paragraphs: [
-        { text: item.title, role: "title", font: ctx.fonts.title, size: m.tSize, color: accent, align: "center" },
+        { text: item.title, role: "title", font: ctx.fonts.title, size: m.tSize, color: accent, align: item.wide ? "left" : "center" },
         ...(item.subtitle
-          ? [{ text: item.subtitle, role: "subtitle", font: ctx.fonts.body, size: m.sSize, color: "#2b2b2b", align: "center" }]
+          ? [{ text: item.subtitle, role: "subtitle", font: ctx.fonts.body, size: m.sSize, color: "#2b2b2b", align: item.wide ? "left" : "center" }]
           : []),
       ],
     };
@@ -1380,6 +1381,41 @@ export function chapterSpread(spread, ctx, { backdrop, title, narrative, pullQuo
   elements.push(pick.block);
   const captions = elements.flatMap((el) => captionOverlaysFor(el, ctx));
   return { elements: [...elements, ...captions], paper: "#ffffff" };
+}
+
+// Anne style chapter opener: one tall photo runs the full height of the left
+// page, the section title (top) and its story (bottom) stand beside it, and a
+// grid of the section's first photos fills the right page. `photos` are the
+// photos for the whole spread (one of them portrait). Returns null when it
+// cannot be done (no portrait photo, too few photos, or the text does not fit
+// beside the photo) - the caller then uses the normal chapter opener.
+export function anneChapterSpread(spread, ctx, { photos, title, narrative, pullQuote }) {
+  const plan = planAnneTallGrid(photos, spread, { variant: 0, textBox: true });
+  if (!plan || !plan.textFrame) return null;
+  const f = plan.textFrame;
+  const tSize = 44 * ctx.typeScale * (ctx.textScale?.title || 1);
+  const titleH = estimateLines(title, f.w, tSize, ctx.fonts.title) * tSize * SAAL_LINE;
+  const gap = tSize * SAAL_LINE * 0.6;
+  const room = f.h - titleH - gap;
+  const body = splitParagraphs(narrative);
+  const block = textBlock(
+    { x: f.x, y: f.y + titleH + gap, w: f.w, h: room },
+    { body, quote: pullQuote, color: "#2b2b2b", accent: ctx.accentColor, typeScale: ctx.typeScale, fonts: ctx.fonts, textScale: { ...ctx.textScale, body: (ctx.textScale?.body || 1) * 1.3 } }
+  );
+  // The text sits at the foot of the page, as in the hand-made books.
+  if (block.estimatedHeight > room) return null;
+  block.frame = { ...block.frame, y: f.y + f.h - block.estimatedHeight, h: block.estimatedHeight };
+  const elements = [
+    image(photos[plan.tallIdx], plan.tallFrame),
+    ...plan.gridPhotos.map((p, i) => image(p, plan.gridFrames[i])),
+    {
+      kind: "text",
+      frame: { x: f.x, y: f.y, w: f.w, h: titleH },
+      paragraphs: [{ text: title, role: "title", font: ctx.fonts.title, size: tSize, color: ctx.accentColor || "#333333", align: "left" }],
+    },
+    block,
+  ];
+  return { elements, paper: "#ffffff" };
 }
 
 // Info card: the place's photo as a full-bleed page, the facts on the other.

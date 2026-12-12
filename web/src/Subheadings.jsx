@@ -35,11 +35,12 @@ export default function Subheadings({ subheadings, onChange }) {
           />
           <select
             className="settings-select"
-            value={["tile", "side"].includes(h.style) ? h.style : "line"}
+            value={["tile", "side", "rect"].includes(h.style) ? h.style : "line"}
             onChange={(e) => update(h.id, { style: e.target.value })}
           >
             <option value="line">{t("subheadingStyleLine")}</option>
             <option value="tile">{t("subheadingStyleTile")}</option>
+            <option value="rect">{t("subheadingStyleRect")}</option>
             <option value="side">{t("subheadingStyleSide")}</option>
           </select>
           <button type="button" className="link-btn small danger" onClick={() => onChange(subheadings.filter((x) => x.id !== h.id))}>

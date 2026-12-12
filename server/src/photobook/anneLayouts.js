@@ -106,7 +106,9 @@ function justifiedCols(aspects, box, gap) {
 // Best arrangement of `photos` in `box`; rows or columns, whichever crops
 // less (`preferCols` only breaks near-ties, so successive spreads vary).
 export function gridInBox(photos, box, { gap = ANNE_GAP, preferCols = false } = {}) {
-  const aspects = photos.map((p) => clampAspect(photoAspect(p)));
+  // A text box among the photos may be much wider than any photo (a "rectangle"
+  // sub-heading); real photos keep the usual clamp.
+  const aspects = photos.map((p) => (p.__tile ? Math.min(4, Math.max(0.42, photoAspect(p))) : clampAspect(photoAspect(p))));
   const rows = justifiedRows(aspects, box, gap);
   const cols = justifiedCols(aspects, box, gap);
   if (!rows || !cols) return rows || cols;

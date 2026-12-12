@@ -335,6 +335,7 @@ export default function StoryEditor({ story, onSaved }) {
     else if (target === "outro") markDirty((d) => ({ ...d, bookHideOutro: hidden }));
     else if (target === "chapter") updateStop(stopId, { bookHideText: hidden });
     else if (target === "start-right") updateStop(stopId, { bookStartRight: hidden });
+    else if (target === "chapter-tall") updateStop(stopId, { bookChapterStyle: hidden ? "tall" : null });
     else if (target === "info")
       markDirty((d) => ({
         ...d,
@@ -753,7 +754,7 @@ export default function StoryEditor({ story, onSaved }) {
                       ...(stop.subheadings || []).map((h) => ({
                         type: "sub",
                         id: h.id,
-                        icon: h.style === "tile" ? "▦" : "—",
+                        icon: h.style === "tile" ? "▦" : h.style === "rect" ? "▭" : "—",
                         label: h.title,
                         afterPhotoId: h.afterPhotoId,
                         fraction: h.photoPosition,
