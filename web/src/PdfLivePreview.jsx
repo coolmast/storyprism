@@ -220,56 +220,66 @@ export default function PdfLivePreview({
               </optgroup>
             ))}
           </select>
-          {[
-            ["bookTitleFont", "title", t("bookTitleFontLabel")],
-            ["bookBodyFont", "body", t("bookBodyFontLabel")],
-          ].map(([field, role, label]) => (
-            <label key={field} className="pdf-live-font">
-              <span>{label}</span>
-              <select
-                value={effectiveFont(draft[field] || bookFonts.defaultFonts[role] || "")}
-                onChange={(e) => onChange({ [field]: e.target.value })}
-              >
-                {(isCewe ? bookFonts.ceweFonts : bookFonts.fonts).map((f) => (
-                  <option key={f.name} value={f.name}>
-                    {f.name}
-                    {f.kind === "script" && role === "body" ? " ✍" : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
-          {[
-            ["bookTitleScale", t("bookTitleSizeLabel")],
-            ["bookBodyScale", t("bookBodySizeLabel")],
-          ].map(([field, label]) => (
-            <label key={field} className="pdf-live-font">
-              <span>{label}</span>
-              <select value={String(draft[field] ?? 1)} onChange={(e) => onChange({ [field]: Number(e.target.value) })}>
-                {[0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6].map((v) => (
-                  <option key={v} value={String(v)}>
-                    {Math.round(v * 100)} %
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
           <Toggle
             checked={!!draft.bookKeepBursts}
             onChange={(checked) => onChange({ bookKeepBursts: checked })}
             label={t("bookKeepBursts")}
             hint={t("bookKeepBurstsHint")}
           />
-          <CoverPicker
-            stops={draft.stops}
-            backdropHash={draft.bookCoverBackdropHash}
-            cardHashes={draft.bookCoverCards}
-            introBackdropHash={draft.introBackdropHash}
-            outroBackdropHash={draft.outroBackdropHash}
-            hasIntro={!!draft.intro && !draft.bookHideIntro}
-            hasOutro={!!draft.outro && !draft.bookHideOutro}
-            onChange={onChange}
-          />
+          <details className="pv-fold">
+            <summary>{t("pvFontsGroup")}</summary>
+            <div className="pv-fold-body">
+            {[
+              ["bookTitleFont", "title", t("bookTitleFontLabel")],
+              ["bookBodyFont", "body", t("bookBodyFontLabel")],
+            ].map(([field, role, label]) => (
+              <label key={field} className="pdf-live-font">
+                <span>{label}</span>
+                <select
+                  value={effectiveFont(draft[field] || bookFonts.defaultFonts[role] || "")}
+                  onChange={(e) => onChange({ [field]: e.target.value })}
+                >
+                  {(isCewe ? bookFonts.ceweFonts : bookFonts.fonts).map((f) => (
+                    <option key={f.name} value={f.name}>
+                      {f.name}
+                      {f.kind === "script" && role === "body" ? " ✍" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            {[
+              ["bookTitleScale", t("bookTitleSizeLabel")],
+              ["bookBodyScale", t("bookBodySizeLabel")],
+            ].map(([field, label]) => (
+              <label key={field} className="pdf-live-font">
+                <span>{label}</span>
+                <select value={String(draft[field] ?? 1)} onChange={(e) => onChange({ [field]: Number(e.target.value) })}>
+                  {[0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6].map((v) => (
+                    <option key={v} value={String(v)}>
+                      {Math.round(v * 100)} %
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            </div>
+          </details>
+          <details className="pv-fold">
+            <summary>{t("coverPhotosLabel")}</summary>
+            <div className="pv-fold-body">
+            <CoverPicker
+              stops={draft.stops}
+              backdropHash={draft.bookCoverBackdropHash}
+              cardHashes={draft.bookCoverCards}
+              introBackdropHash={draft.introBackdropHash}
+              outroBackdropHash={draft.outroBackdropHash}
+              hasIntro={!!draft.intro && !draft.bookHideIntro}
+              hasOutro={!!draft.outro && !draft.bookHideOutro}
+              onChange={onChange}
+            />
+            </div>
+          </details>
           <button
             className="pdf-live-export"
             onClick={handleExport}

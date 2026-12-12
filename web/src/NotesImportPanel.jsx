@@ -60,7 +60,7 @@ export default function NotesImportPanel({ storyId, stops, onApplySuggestion }) 
 
   if (!open) {
     return (
-      <button className="ai-btn" onClick={() => setOpen(true)}>
+      <button className="ghostwriter-toggle-compact" onClick={() => setOpen(true)}>
         {t("importNotesBtn")}
       </button>
     );

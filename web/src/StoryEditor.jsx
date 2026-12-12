@@ -471,19 +471,31 @@ export default function StoryEditor({ story, onSaved }) {
         value={draft.intro}
         onChange={(e) => markDirty((d) => ({ ...d, intro: e.target.value }))}
       />
-      <GhostwriterPanel
-        variant="compact"
-        onTurn={(history) => tripInterviewTurn(draft.id, "intro", draft.intro, history)}
-        onDraft={(history) => tripInterviewDraft(draft.id, "intro", draft.intro, history)}
-        onUseDraft={(result) => markDirty((d) => ({ ...d, intro: result.text }))}
-        renderDraft={(result) => <p>{result.text}</p>}
-      />
+      <div className="tools-row">
+        <GhostwriterPanel
+          variant="compact"
+          onTurn={(history) => tripInterviewTurn(draft.id, "intro", draft.intro, history)}
+          onDraft={(history) => tripInterviewDraft(draft.id, "intro", draft.intro, history)}
+          onUseDraft={(result) => markDirty((d) => ({ ...d, intro: result.text }))}
+          renderDraft={(result) => <p>{result.text}</p>}
+        />
 
-      <NotesImportPanel
-        storyId={draft.id}
-        stops={draft.stops}
-        onApplySuggestion={(stopId, patch) => updateStop(stopId, patch)}
-      />
+        <NotesImportPanel
+          storyId={draft.id}
+          stops={draft.stops}
+          onApplySuggestion={(stopId, patch) => updateStop(stopId, patch)}
+        />
+        {draft.stops.length > 0 && (
+          <span className="tools-row-end">
+            <button className="link-btn" onClick={() => setAllStopsCollapsed(false)}>
+              {t("expandAll")}
+            </button>
+            <button className="link-btn" onClick={() => setAllStopsCollapsed(true)}>
+              {t("collapseAll")}
+            </button>
+          </span>
+        )}
+      </div>
 
       {isThemePlan && draft.sourceConfig && (
         <details
@@ -513,17 +525,6 @@ export default function StoryEditor({ story, onSaved }) {
             onAdded={handleThemeSectionAdded}
           />
         </details>
-      )}
-
-      {draft.stops.length > 0 && (
-      <div className="stops-toolbar">
-        <button className="link-btn" onClick={() => setAllStopsCollapsed(false)}>
-          {t("expandAll")}
-        </button>
-        <button className="link-btn" onClick={() => setAllStopsCollapsed(true)}>
-          {t("collapseAll")}
-        </button>
-      </div>
       )}
 
       <div className="stops-list" ref={stopsListRef}>
