@@ -739,4 +739,7 @@ if (fs.existsSync(path.join(webDist, "index.html"))) {
 }
 
 const port = process.env.PORT || 3001;
-app.listen(port, () => console.log(`storyprism server on :${port}`));
+// HOST limits the listening address (e.g. 127.0.0.1 behind a reverse proxy);
+// unset, the server listens on every interface as before.
+const host = process.env.HOST || undefined;
+app.listen(port, host, () => console.log(`storyprism server on ${host ?? ""}:${port}`));
