@@ -1823,12 +1823,7 @@ Built with (among others): [React](https://react.dev/),
 [Playwright](https://playwright.dev/) (headless Chrome rendering for PDF/
 photobook export and route-map screenshots),
 [PhotoSwipe](https://photoswipe.com/) (lightbox),
-[Leaflet](https://leafletjs.com/)/[react-leaflet](https://react-leaflet.js.org/)
-(map view - react-leaflet is under the
-[Hippocratic License 2.1](https://firstdonoharm.dev/version/2/1/license.html),
-an "ethical source" license with human-rights-based field-of-use terms,
-not a standard OSI open-source license - worth knowing if you reuse this
-code elsewhere), [SortableJS](https://sortablejs.github.io/Sortable/)
+[Leaflet](https://leafletjs.com/) (map view), [SortableJS](https://sortablejs.github.io/Sortable/)
 (drag-and-drop reordering), [@mozilla/readability](https://github.com/mozilla/readability)
 (article text extraction for notes import), and [jsdom](https://github.com/jsdom/jsdom).
 
@@ -1860,6 +1855,14 @@ your own fork, do your own check.
 
 ## License
 
-No license is granted. This source is shared publicly for reference -
-all rights are reserved, and reuse, modification, or redistribution isn't
-permitted without the author's explicit permission.
+Storyprism is free software under the
+[GNU Affero General Public License v3.0 or later](LICENSE) (AGPL-3.0-or-later).
+You may use, study, change and share it; if you run a modified version as a
+service for other people, you must offer them its source code (the app links
+to this repository in the sidebar - point that link at your fork if you
+publish one).
+
+Contributions are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md). Third-party
+parts keep their own licenses (dependencies via `package.json`, the detection
+models in `server/models/README.md`). The Saal and CEWE names belong to their
+owners; this project is not affiliated with either company.

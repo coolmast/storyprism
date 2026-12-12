@@ -97,6 +97,27 @@
   color: var(--accent-text);
 }
 
+.sidebar-source {
+  margin-top: auto;
+  padding: 0 0.3rem;
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.sidebar-source:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.app-shell.sidebar-collapsed .sidebar-source {
+  display: none;
+}
+
+.sidebar-source + .sidebar-collapse-btn {
+  margin-top: 0.5rem;
+}
+
 .sidebar-collapse-btn {
   margin-top: auto;
   align-self: flex-start;
