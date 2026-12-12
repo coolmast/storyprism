@@ -35,6 +35,7 @@ npm run lint --workspace web
 npm run build --workspace web
 npm run ui-rules --workspace web             # tokens only, strings in en/de/da
 npm run book-test --workspace server      # layout regression test
+npm run count-test --workspace server     # photo counts agree (docs/photo-counts.md)
 npm run smoke-test --workspace server     # browser test of the editor
 ```
 
@@ -58,6 +59,10 @@ A user's finished book must plan to exactly the same pages after any update.
   (planner included, not just the UI). Do not read a truncated `grep` as
   "unused". Database columns stay when data may exist; add columns with
   `ensureColumn`, never rewrite data in place.
+- Photo counts: `photoCount` (shown), `cellCount` (what a pin and -/+ count,
+  includes heading squares), `host.count`, `startCounts` are different numbers
+  on purpose. Read `docs/photo-counts.md` before you touch one, and add a
+  check to `server/scripts/book-count-test.mjs` for every new count.
 - The fixtures do not cover every option. For planner changes also run a
   randomised check over all five layout packs: no crash, no lost photo,
   no lost sub-heading.

@@ -171,7 +171,7 @@ export function buildBookPreviewHtml(story) {
     const cells = s.cellCount ?? s.photoCount;
     const maxForSpread = s.layoutPinned && SPREAD_LAYOUTS[s.layoutId] ? SPREAD_LAYOUTS[s.layoutId].photos.max : maxPhotosPerSpread(packFamily);
     return `<span class="bp-pace" data-stop-id="${escapeHtml(s.stopId)}" data-index="${s.photoIndex}" data-count="${cells}" data-entries="${escapeHtml(JSON.stringify(entries))}">
-        <button type="button" data-delta="-1" title="Fewer photos on this spread (they move to the next one)"${cells <= 1 ? " disabled" : ""}>−</button>
+        <button type="button" data-delta="-1" title="Fewer photos on this spread (they move to the next one)"${cells <= (s.cellCount > s.photoCount ? 2 : 1) ? " disabled" : ""}>−</button>
         <b>${s.photoCount} 📷${s.pinned ? " 📌" : ""}</b>
         <button type="button" data-delta="1" title="More photos on this spread (taken from the following ones)"${isLast || cells >= maxForSpread ? " disabled" : ""}>+</button>
         ${
