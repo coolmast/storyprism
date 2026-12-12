@@ -20,3 +20,5 @@ cewe-test/
 .vscode/
 .idea/
 .env.docker
+result
+result-*

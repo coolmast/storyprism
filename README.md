@@ -705,6 +705,38 @@ docker compose up --build
   ticked. The package is linked to this (public) repository, so it is
   public too and can be pulled without credentials.
 
+### Running with Nix / NixOS
+
+`flake.nix` builds the same server + UI as the Docker image (`nix/package.nix`),
+with Chromium and the PDF fonts wired in:
+
+```sh
+nix build            # ./result/bin/storyprism
+PHOTOPRISM_BASE_URL=http://localhost:2342 STORYPRISM_DATA_DIR=$PWD/data nix run
+```
+
+On NixOS, the flake's module runs it as a hardened systemd service:
+
+```nix
+# flake inputs: storyprism.url = "github:coolmast/storyprism";
+imports = [ storyprism.nixosModules.default ];
+services.storyprism = {
+  enable = true;
+  photoprismUrl = "http://127.0.0.1:2342";
+  # PHOTOPRISM_API_TOKEN=... and/or OPENAI_API_KEY=..., kept out of the Nix store
+  environmentFile = "/run/secrets/storyprism.env";
+};
+```
+
+It listens on `127.0.0.1:3001` (`host`, `port`); StoryPrism has no login of its
+own, so put an authenticating reverse proxy in front before exposing it. Data
+goes to `/var/lib/storyprism` (`dataDir`). `nix flake check` builds the package
+and runs a VM test of the module. After changing
+dependencies, update `npmDepsHash` in `nix/package.nix` (build once, copy the
+hash from the mismatch error).
+
+`HOST` (any setup, not only Nix) limits the address the server listens on.
+
 ### Exposing the dev server through a reverse proxy
 
 `npm run dev --workspace web` (what's actually run in production too, so
