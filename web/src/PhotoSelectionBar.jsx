@@ -12,7 +12,7 @@ export default function PhotoSelectionBar({ count, stops, onMove, onClear }) {
       <span className="selection-count">{t("selectionCount", count)}</span>
       <label className="selection-target">
         <span className="control-label">{t("selectionMoveTo")}</span>
-        <select value={chosen} onChange={(e) => setTarget(e.target.value)}>
+        <select className="settings-select" value={chosen} onChange={(e) => setTarget(e.target.value)}>
           {stops.map((s, i) => (
             <option key={s.id} value={s.id}>
               {i + 1}. {s.heading || s.placeLabel}

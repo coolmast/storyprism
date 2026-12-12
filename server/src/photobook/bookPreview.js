@@ -141,6 +141,24 @@ export function buildBookPreviewHtml(story) {
       </span>`;
   };
 
+  // A section starting on the right page: photos on the left page (the previous
+  // section's last ones) and on the right page (its own first ones, only
+  // without a story text). Each: - / + and, once set, ↺ Auto.
+  const startControls = (s) => {
+    const c = s.startCounts;
+    if (!c) return "";
+    const btn = (field, count, text, title, disabled, cls = "") =>
+      `<button type="button"${cls ? ` class="${cls}"` : ""} data-start="${escapeHtml(JSON.stringify({ stopId: c.stopId, field, count }))}" title="${title}"${disabled ? " disabled" : ""}>${text}</button>`;
+    const group = (field, label, n, pinned) =>
+      `<span class="bp-pace bp-start"><span class="bp-start-label">${label}</span>
+        ${btn(field, n - 1, "−", `Fewer photos on the ${label.toLowerCase()}`, n <= 1)}
+        <b>${n} 📷${pinned ? " 📌" : ""}</b>
+        ${btn(field, n + 1, "+", `More photos on the ${label.toLowerCase()}`, n >= c.max)}
+        ${pinned ? btn(field, null, "↺ Auto", "Choose this number automatically again", false, "bp-reset-spread") : ""}
+      </span>`;
+    return group("left", "Left page", c.left, c.leftPinned) + (c.right != null ? group("right", "Right page", c.right, c.rightPinned) : "");
+  };
+
   const pacingControls = (s) => {
     const entries = entriesByStop.get(s.stopId) || [];
     const isLast = s.photoIndex === entries.length - 1;
@@ -198,7 +216,7 @@ export function buildBookPreviewHtml(story) {
     const photoIds = [...new Set(s.elements.filter((el) => el.kind === "image" && el.photo && !el.photo.__tile).map((el) => el.photo.id))];
     return `<figure class="bp-spread" data-photo-ids="${escapeHtml(photoIds.join(","))}">
       <div class="bp-canvas">${inlineSvg(s, plan.spreadSize, `spread-${i}`)}<span class="bp-fold"></span></div>
-      <figcaption><span>${first + i * 2}–${first + i * 2 + 1} · ${label}</span>${s.kind === "photos" ? pacingControls(s) + spreadLayoutSelect(s) : hostControls(s)}${
+      <figcaption><span>${first + i * 2}–${first + i * 2 + 1} · ${label}</span>${s.kind === "photos" ? pacingControls(s) + spreadLayoutSelect(s) : s.kind === "shared" ? startControls(s) : hostControls(s)}${
         s.toggle ? toggleBtn(s.toggle, true, "✕ Remove from book") : ""
       }</figcaption>
     </figure>`;
@@ -298,6 +316,9 @@ ${fontHead(plan.fonts)}
   }
   .bp-pace button:disabled { opacity: 0.3; cursor: default; }
   .bp-pace button { white-space: nowrap; }
+  .bp-start { white-space: nowrap; flex-wrap: nowrap; }
+  .bp-start b { white-space: nowrap; }
+  .bp-start-label { font-size: 0.78rem; opacity: 0.75; }
   .bp-toggle { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid #777; background: #3a3a3a; color: #ddd; cursor: pointer; }
   .bp-toggle:hover { background: #555; }
   .bp-readd { border-color: #7bc47f; color: #bfe8c1; }
@@ -332,6 +353,12 @@ ${fontHead(plan.fonts)}
     setTimeout(function () { found.classList.remove("bp-flash"); }, 1800);
   });
   document.addEventListener("click", function (e) {
+    var start = e.target.closest && e.target.closest(".bp-start button");
+    if (start && !start.disabled) {
+      var sd = JSON.parse(start.dataset.start);
+      parent.postMessage({ type: "book-toggle", toggle: { target: "start-count", stopId: sd.stopId, field: sd.field, count: sd.count } }, "*");
+      return;
+    }
     var host = e.target.closest && e.target.closest(".bp-host button");
     if (host && !host.disabled) {
       var d = JSON.parse(host.dataset.host);

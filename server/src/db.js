@@ -125,6 +125,9 @@ ensureColumn("stops", "book_start_right", "INTEGER NOT NULL DEFAULT 0");
 // Anne style: how this stop opens. NULL = the normal chapter opener; "tall" =
 // one tall photo with the title and story beside it, a photo grid opposite.
 ensureColumn("stops", "book_chapter_style", "TEXT");
+// A section that starts on the right page: how many photos stand on the left page (the previous section's last ones) and on the right page (its own first ones). NULL = automatic.
+ensureColumn("stops", "book_start_left_count", "INTEGER");
+ensureColumn("stops", "book_start_right_count", "INTEGER");
 // Short in-section headings (e.g. one per day of a trip): a line of text
 // above the photo grid of the spread nearest to photo_position (0-1).
 db.exec(`
