@@ -189,6 +189,18 @@ export function buildBookPreviewHtml(story) {
     }`;
   };
 
+  // Anne style: open the section with one tall photo, the title and story
+  // beside it and a photo grid opposite.
+  const tallChapterBtn = (stop) => {
+    if (!(stop.narrative || stop.pullQuote) || stop.bookHideText) return "";
+    const on = stop.bookChapterStyle === "tall";
+    const failed = on && !plan.tallChapters.has(stop.id);
+    const data = escapeHtml(JSON.stringify({ target: "chapter-tall", stopId: stop.id, hidden: !on }));
+    return `<button type="button" class="bp-toggle bp-chapter-tall${on ? " bp-on" : ""}" data-toggle="${data}" aria-pressed="${on}">${on ? "✓ " : ""}Opener: tall photo + text</button>${
+      failed ? `<span class="bp-warn" title="Needs at least 3 photos including a portrait one, a story text that fits beside the photo, and no right-page start">⚠ not possible here</span>` : ""
+    }`;
+  };
+
   const groupsHtml = groups
     .map((g) => {
       const stop = stopsById.get(g.key);
@@ -199,7 +211,7 @@ export function buildBookPreviewHtml(story) {
                 ? ` <button type="button" class="bp-reset" data-stop-id="${escapeHtml(stop.id)}" title="Let the photos of this stop be paced automatically again">↺ Auto</button>`
                 : ""
             }</span>
-            ${startRightBtn(stop)}
+            ${tallChapterBtn(stop)}${startRightBtn(stop)}
             <select class="bp-override" data-stop-id="${escapeHtml(stop.id)}">
               <option value="">Automatic</option>
               ${layoutOptions
@@ -239,6 +251,7 @@ ${fontHead(plan.fonts)}
   .bp-warn { color: #f5c26b; }
   .bp-group { margin-bottom: 18px; }
   .bp-start-right { font-weight: 400; margin-left: auto; }
+  .bp-chapter-tall { font-weight: 400; }
   .bp-on { border-color: #e08a52; color: #ffd2b0; }
   .bp-group-head { flex-wrap: wrap; }
   .bp-group-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 2px 8px; font-weight: 600; font-size: 14px; }

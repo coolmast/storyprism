@@ -810,7 +810,8 @@ export function layoutWithLines(build, spread, ctx, lines, count = 0) {
 // Tile variant (Anne grids): the heading is a square cell inside the photo
 // grid, the photos flow around it. It goes through the grid planner as a
 // square pseudo-photo and is turned into a text element afterwards.
-export const tilePlaceholder = (item) => ({ __tile: item, width: 1, height: 1 });
+// `item.wide` makes it a rectangle (a wide text box) instead of a square.
+export const tilePlaceholder = (item) => ({ __tile: item, width: item.wide ? 3.2 : 1, height: 1 });
 
 export function tilesToText(elements, ctx) {
   return elements.map((el) => {
@@ -842,9 +843,9 @@ export function tilesToText(elements, ctx) {
       kind: "text",
       frame: { ...inner, y: inner.y + Math.max(0, (inner.h - m.h) / 2), h: Math.min(inner.h, m.h) },
       paragraphs: [
-        { text: item.title, role: "title", font: ctx.fonts.title, size: m.tSize, color: accent, align: "center" },
+        { text: item.title, role: "title", font: ctx.fonts.title, size: m.tSize, color: accent, align: item.wide ? "left" : "center" },
         ...(item.subtitle
-          ? [{ text: item.subtitle, role: "subtitle", font: ctx.fonts.body, size: m.sSize, color: "#2b2b2b", align: "center" }]
+          ? [{ text: item.subtitle, role: "subtitle", font: ctx.fonts.body, size: m.sSize, color: "#2b2b2b", align: item.wide ? "left" : "center" }]
           : []),
       ],
     };
@@ -972,14 +973,11 @@ export function headingSquareSpread(cells, spread, ctx) {
 // Anne's tall-photo grid: the most upright photo shares a page with the box,
 // the other photos fill the facing page the style's usual way. Needs a
 // portrait photo among `photos`.
-export function textBesideSpread(photos, spread, ctx) {
-  const tallIdx = pickTallPhoto(photos);
-  const tall = photos[tallIdx];
-  const rest = photos.filter((_, i) => i !== tallIdx);
+function tallPageGeometry(tall, spread, ctx) {
   const side = ctx.variant % 2 ? "right" : "left";
   const other = side === "left" ? "right" : "left";
   const page = pageBox(spread, side);
-  const { bleed, shadow } = ctx.pageStyle;
+  const { bleed } = ctx.pageStyle;
   // Full-page styles run the tall photo off the page's outer edge; the others
   // keep it inside their margins, like their prints.
   const area = bleed ? page : ctx.pageStyle.box(spread, side);
@@ -994,6 +992,15 @@ export function textBesideSpread(photos, spread, ctx) {
   const pad = page.w * 0.04;
   const textX = side === "left" ? photoFrame.x + photoW + pad : area.x + (bleed ? pad : 0);
   const textFrame = { x: textX, y: area.y + area.h * 0.2, w: area.w - photoW - (bleed ? 2 * pad : pad), h: area.h * 0.6 };
+  return { side, other, area, photoFrame, pad, textFrame };
+}
+
+export function textBesideSpread(photos, spread, ctx) {
+  const tallIdx = pickTallPhoto(photos);
+  const tall = photos[tallIdx];
+  const rest = photos.filter((_, i) => i !== tallIdx);
+  const { other, area, photoFrame, pad, textFrame } = tallPageGeometry(tall, spread, ctx);
+  const { bleed, shadow } = ctx.pageStyle;
   const elements = [
     image(tall, photoFrame, !bleed && shadow ? { shadow: true } : {}),
     ...tilesToText([{ frame: textFrame, photo: tilePlaceholder(ctx.sideText) }], ctx),
@@ -1380,6 +1387,86 @@ export function chapterSpread(spread, ctx, { backdrop, title, narrative, pullQuo
   elements.push(pick.block);
   const captions = elements.flatMap((el) => captionOverlaysFor(el, ctx));
   return { elements: [...elements, ...captions], paper: "#ffffff" };
+}
+
+// Anne style chapter opener: one tall photo runs the full height of the left
+// page, the section title (top) and its story (bottom) stand beside it, and a
+// grid of the section's first photos fills the right page. `photos` are the
+// photos for the whole spread (one of them portrait). Returns null when it
+// cannot be done (no portrait photo, too few photos, or the text does not fit
+// beside the photo) - the caller then uses the normal chapter opener.
+export function anneChapterSpread(spread, ctx, { photos, title, narrative, pullQuote }) {
+  const plan = planAnneTallGrid(photos, spread, { variant: 0, textBox: true });
+  if (!plan || !plan.textFrame) return null;
+  const text = tallOpenerText(plan.textFrame, ctx, { title, narrative, pullQuote });
+  if (!text) return null;
+  return {
+    elements: [
+      image(photos[plan.tallIdx], plan.tallFrame),
+      ...plan.gridPhotos.map((p, i) => image(p, plan.gridFrames[i])),
+      ...text,
+    ],
+    paper: "#ffffff",
+  };
+}
+
+// The section title (top) and its story (foot) in the free strip `f` beside
+// the tall photo of an opener. null when the story does not fit.
+function tallOpenerText(f, ctx, { title, narrative, pullQuote }) {
+  // A narrow strip: shrink the title until no word is cut off and it takes at most two lines.
+  let tSize = 44 * ctx.typeScale * (ctx.textScale?.title || 1);
+  const words = String(title).split(/\s+/).filter(Boolean);
+  const fits = (size) =>
+    words.every((w) => estimateLines(w, f.w * 0.9, size, ctx.fonts.title) === 1) && estimateLines(title, f.w * 0.9, size, ctx.fonts.title) <= 2;
+  while (tSize > 18 * ctx.typeScale && !fits(tSize)) tSize *= 0.92;
+  const titleH = estimateLines(title, f.w, tSize, ctx.fonts.title) * tSize * SAAL_LINE;
+  const gap = tSize * SAAL_LINE * 0.6;
+  const room = f.h - titleH - gap;
+  const block = textBlock(
+    { x: f.x, y: f.y + titleH + gap, w: f.w, h: room },
+    {
+      body: splitParagraphs(narrative),
+      quote: pullQuote,
+      color: "#2b2b2b",
+      accent: ctx.accentColor,
+      typeScale: ctx.typeScale,
+      fonts: ctx.fonts,
+      textScale: { ...ctx.textScale, body: (ctx.textScale?.body || 1) * 1.3 },
+    }
+  );
+  if (block.estimatedHeight > room) return null;
+  // The story sits at the foot of the page, as in the hand-made books.
+  block.frame = { ...block.frame, y: f.y + f.h - block.estimatedHeight, h: block.estimatedHeight };
+  return [
+    {
+      kind: "text",
+      frame: { x: f.x, y: f.y, w: f.w, h: titleH },
+      paragraphs: [{ text: title, role: "title", font: ctx.fonts.title, size: tSize, color: ctx.accentColor || "#333333", align: "left" }],
+    },
+    block,
+  ];
+}
+
+// The same opener for the styles without Anne's grids: one tall photo on the
+// left page (bleeding or framed like the style's other pages), title and story
+// beside it, the other photos on the facing page the style's usual way.
+// Returns null without a portrait photo or when the story does not fit.
+export function tallOpenerSpread(spread, ctx, { photos, title, narrative, pullQuote }) {
+  const tallIdx = pickTallPhoto(photos);
+  if (tallIdx < 0) return null;
+  const g = tallPageGeometry(photos[tallIdx], spread, ctx);
+  const strip = { x: g.textFrame.x, y: g.area.y + g.pad, w: g.textFrame.w, h: g.area.h - 2 * g.pad };
+  const text = tallOpenerText(strip, ctx, { title, narrative, pullQuote });
+  if (!text) return null;
+  const { bleed, shadow } = ctx.pageStyle;
+  return {
+    elements: [
+      image(photos[tallIdx], g.photoFrame, !bleed && shadow ? { shadow: true } : {}),
+      ...text,
+      ...photoPage(spread, g.other, ctx, { photos: photos.filter((_, i) => i !== tallIdx) }),
+    ],
+    paper: "#ffffff",
+  };
 }
 
 // Info card: the place's photo as a full-bleed page, the facts on the other.
