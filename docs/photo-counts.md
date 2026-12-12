@@ -11,9 +11,10 @@ number is which, and how to test that they stay consistent.
 | --- | --- | --- | --- |
 | `photoCount` | plan spread, kind `photos` | real photos drawn on the spread | the **shown** badge ("6 📷") |
 | `cellCount` | plan spread, kind `photos` | photos **plus heading squares** (Anne's square / wide "rect" sub-headings sit in the grid as cells) | what a **pin** counts, and what -/+ work on (`data-count`) |
-| `bookSpreadCounts[i].count` | stop, saved | cells (= `cellCount`) of the i-th photo spread of that stop; `null` = automatic | the user's pin |
+| `bookSpreadCounts[i].count` | stop, saved | cells (= `cellCount`) of the i-th photo spread of that stop; `null` = automatic | the user's pin. Saved up to `MAX_SPREAD_PIN` (`photobook/spreadCounts.js`, the fullest layout of any style: 22 in Anne). A lower cap once dropped pins above 10 on save |
 | `host.count` | plan spread, kind `info` | photos **beside** a compact info card. A portrait card that takes one of them as its own picture still counts it; otherwise the card's own picture is not counted | badge and -/+ next to a card |
 | `card.bookHostCount` | info card, saved | the pin for `host.count`; min 2, max `HOST_MAX` (Anne 12, other styles 5); `NULL` = automatic | |
+| `startCounts.leftMax` / `.rightMax` | plan spread, kind `shared` | how many photos each page can still take: the left page only what the previous section has in its last run, the right page what comes before the next placeholder. The preview disables "+" at that number | |
 | `startCounts.left` / `.right` | plan spread, kind `shared` | photos on the left page (previous section's last ones) / right page (the new section's first ones; `null` when a story text takes the page) | badge and -/+ for a section that starts on the right page |
 | `stop.bookStartLeftCount` / `bookStartRightCount` | stop, saved | pins for the two numbers above; max 12 in Anne, 5 elsewhere; `NULL` = automatic | |
 
@@ -53,6 +54,7 @@ section, all five layout styles, sub-headings of every kind, compact cards
 with and without a portrait photo, start-on-right sections, random pins) and
 checks:
 
+0. every pin the preview can offer (up to the fullest layout, 22 in Anne) survives save and load;
 1. no photo is lost, none is on two photo spreads, and no sub-heading is lost;
 2. `photoCount` equals the photos really drawn; `cellCount >= photoCount`;
 3. the preview's `data-count` is `cellCount`, its badge is `photoCount`, and

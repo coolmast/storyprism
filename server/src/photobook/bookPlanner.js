@@ -723,12 +723,14 @@ export function planBook(story, { product: productId, strings } = {}) {
     if (left) {
       // Sub-headings at the very start belong on the opening page.
       let photos = [];
+      let rightMax = null; // how many photos the right page could take (no text page)
       if (!hasText) {
         const nextPos = items.find((it) => it.pos > 0)?.pos ?? pool.length;
         let take = Math.min(rightWanted || PAGE_WINDOW, nextPos, pool.length);
         // Don't leave a single photo behind for a spread of its own.
         if (!rightWanted && pool.length - take === 1 && nextPos >= pool.length) take = pool.length;
         if (rightWanted && take !== rightWanted) notes.push({ stop: stop.id, spread: "start-right", asked: rightWanted, got: take, why: nextPos < rightWanted ? "placeholder-in-the-way" : "not-enough-photos" });
+        rightMax = Math.min(Math.max(SIDE_MAX, take), nextPos, pool.length);
         photos = pool.slice(0, take);
         i = take;
       }
@@ -749,6 +751,12 @@ export function planBook(story, { product: productId, strings } = {}) {
           leftPinned: Number.isInteger(stop.bookStartLeftCount) && stop.bookStartLeftCount >= 1,
           right: hasText ? null : photos.length,
           rightPinned: !hasText && rightWanted != null,
+          // The most each page can show: the left page only takes what the
+          // previous section still has in its last run, the right one what
+          // comes before the next placeholder.
+          // (the automatic run can be one longer than the usual maximum: no photo is left alone)
+          leftMax: Math.min(Math.max(SIDE_MAX, left.photos.length), left.available ?? left.photos.length),
+          rightMax,
           max: SIDE_MAX,
         },
         ...(hasText ? { toggle: { target: "chapter", stopId: stop.id } } : {}),
@@ -815,7 +823,7 @@ export function planBook(story, { product: productId, strings } = {}) {
           lines = [];
         }
         flush();
-        carry = { photos: tail.filter((p) => !p.__tile), headings, title: titleOpen ? stop.heading : null };
+        carry = { photos: tail.filter((p) => !p.__tile), headings, title: titleOpen ? stop.heading : null, available: real };
       }
     }
     flush();

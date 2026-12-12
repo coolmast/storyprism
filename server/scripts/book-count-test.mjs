@@ -11,6 +11,8 @@ process.env.LOG_LEVEL ??= "error"; // keep the planner's log lines out of the ou
 const { planBook } = await import("../src/photobook/bookPlanner.js");
 const { buildBookPreviewHtml } = await import("../src/photobook/bookPreview.js");
 const { BOOK_LAYOUT_PACKS } = await import("../src/photobook/bookLayoutPacks.js");
+const { serializeSpreadCounts, parseSpreadCounts } = await import("../src/photobook/spreadCounts.js");
+const { maxPhotosPerSpread } = await import("../src/photobook/spreadLayouts.js");
 
 const BOOKS = Number(process.env.COUNT_TEST_BOOKS) || 60;
 let seed = 12345;
@@ -41,6 +43,14 @@ function randomBook(pack) {
 const failures = [];
 const fail = (ctx, msg) => failures.length < 25 && failures.push(`${ctx}: ${msg}`);
 const realImages = (s) => new Set(s.elements.filter((e) => e.kind === "image" && e.photo && !e.photo.__tile).map((e) => e.photo.id));
+
+// 0. Every pin the preview can offer survives saving and loading (a cap that is
+//    too low silently drops pins on save; Anne spreads hold up to 22 cells).
+for (const family of ["default", "anne"])
+  for (let n = 1; n <= maxPhotosPerSpread(family); n++) {
+    const back = parseSpreadCounts(serializeSpreadCounts([null, { count: n }]));
+    if (back[1]?.count !== n) fail(`save/load (${family})`, `a pin of ${n} photos comes back as ${JSON.stringify(back[1])}`);
+  }
 
 let checked = 0;
 for (let b = 0; b < BOOKS; b++) {
@@ -115,6 +125,20 @@ for (let b = 0; b < BOOKS; b++) {
     const drawn = realImages(s).size;
     const sum = s.startCounts.left + (s.startCounts.right ?? 0);
     if (sum !== drawn && s.startCounts.right != null) fail(ctx, `${s.stopId} right-page start: ${s.startCounts.left}+${s.startCounts.right} shown, ${drawn} drawn`);
+  }
+  // 6b. The "+" on a right-page start is offered only while it can work: pin one more
+  //     photo on either page (up to the shown maximum) and the page gets it.
+  for (const s of plan.spreads.filter((x) => x.startCounts)) {
+    const c = s.startCounts;
+    if (c.left > c.leftMax) fail(ctx, `${s.stopId} right-page start: ${c.left} on the left page, maximum says ${c.leftMax}`);
+    if (c.right != null && c.rightMax != null && c.right > c.rightMax) fail(ctx, `${s.stopId} right-page start: ${c.right} on the right page, maximum says ${c.rightMax}`);
+    for (const [field, now, top] of [["left", c.left, c.leftMax], ["right", c.right, c.rightMax]]) {
+      if (now == null || top == null || now >= top) continue;
+      const key = field === "left" ? "bookStartLeftCount" : "bookStartRightCount";
+      const stops = story.stops.map((x) => (x.id === s.stopId ? { ...x, [key]: now + 1 } : x));
+      const t = planBook({ ...story, stops }, {}).spreads.find((x) => x.startCounts?.stopId === s.stopId)?.startCounts;
+      if (t && t[field] !== now + 1) fail(ctx, `${s.stopId} right-page start: "+" on the ${field} page asked ${now + 1} (maximum ${top}), got ${t[field]}`);
+    }
   }
   checked++;
 }
