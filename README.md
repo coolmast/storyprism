@@ -14,6 +14,14 @@ FOTOWELT).
 > user, not by reading the source) before relying on it or publishing it
 > here.
 
+**Working on it?** Start with [`AGENTS.md`](AGENTS.md) (workflow and checks),
+then the guides in [`docs/`](docs): [`decisions.md`](docs/decisions.md) (what
+was decided and why), [`ui-style-guide.md`](docs/ui-style-guide.md) (tokens,
+components, layout rules), [`photo-counts.md`](docs/photo-counts.md) (what the
+photo numbers mean and how they are tested) and
+[`local-testing.md`](docs/local-testing.md) (throwaway instance, what the
+checks do not cover).
+
 ## Table of contents
 
 - [Architecture](#architecture)
@@ -32,6 +40,7 @@ FOTOWELT).
   - [Setup](#setup)
   - [Basic usage](#basic-usage)
   - [UI smoke test](#ui-smoke-test)
+  - [Checks before a pull request](#checks-before-a-pull-request)
   - [Exposing the dev server through a reverse proxy](#exposing-the-dev-server-through-a-reverse-proxy)
 - [Status](#status)
 - [Notes](#notes)
@@ -51,8 +60,10 @@ Node/Express API.
   PhotoPrism that requires login instead, so the same app can be pointed
   at a different instance per deployment purely via `.env` — see
   `server/.env.example`. `PHOTOPRISM_PUBLIC_URL` (optional) is the address
-  your browser uses for the "open in PhotoPrism" links on photos that are in
-  no section; it defaults to `PHOTOPRISM_BASE_URL`.
+  your browser uses for the "open in PhotoPrism" links on every photo in the
+  editor (and on photos that are in no section); it defaults to
+  `PHOTOPRISM_BASE_URL`. `GET /api/photoprism-link` hands the browser the
+  address prefix once.
 
   A story's source photos can come from one or several manually-curated
   albums and/or PhotoPrism auto-generated "moment" albums (country+year
@@ -271,7 +282,10 @@ photo spreads — a legacy plain integer still just pins a count, a
 preview's own per-spread controls (pacing +/− plus a layout `<select>`
 next to it, defaulting to "Automatic"), so a book can mix "auto for most
 of the trip, but this one spread should always be the panorama" without a
-story-wide pack change.
+story-wide pack change. A pinned count is saved up to the fullest layout of
+any style (22 in Anne, `MAX_SPREAD_PIN` in `photobook/spreadCounts.js`) and
+counts heading squares too; which photo number means what, and the test that
+keeps them consistent, is in [`docs/photo-counts.md`](docs/photo-counts.md).
 
 A chapter opener's full-bleed backdrop photo is normally the
 automatically best-scoring one (`backdropScore`), but a stop can pin a
@@ -364,8 +378,11 @@ hold it legibly.
   sub-heading is a line or a square among the photos at its spot (or, in every style, a
   text box filling the space beside a tall photo, if that spread has a
   portrait photo). In every style a stop can also "start on the right
-  page" (toggle in the book preview, `bookStartRight`): the previous stop's
-  last photos take the left page of its opening spread. Items saved before
+  page" (toggle in the book preview and in the section's "Opener" group,
+  `bookStartRight`): the previous stop's last photos take the left page of its
+  opening spread; the number of photos on the left and right page can be set
+  (`bookStartLeftCount`/`bookStartRightCount`, `NULL` = automatic, shown with
+  -/+ and Auto in the preview). Items saved before
   that only carry `photoPosition` (0-1) / `placement`, which map to the
   same fraction of the photo sequence.
 
@@ -435,8 +452,8 @@ links out to view/present/PDF export (M4).
   with the topbar gaining a back button on routes with a parent (the
   editor, back to the library) - one breakpoint for the whole shell.
 - Shared component kit (`web/src/ui/`): Card, StatusPill, Chip,
-  SegmentedControl, Toggle, ProgressBar, Modal (native `<dialog>`, bottom
-  sheet on mobile / centered on desktop), Toast (+ `ToastProvider`/
+  SegmentedControl, Toggle, ProgressBar, Modal (native `<dialog>`, always
+  centred with a margin on every side, never a bottom sheet), Toast (+ `ToastProvider`/
   `useToast`, `aria-live`), Skeleton, EmptyState, ErrorState - used to
   move rarely-changed settings (theme, content language, PDF layout
   pack/paper size) and export actions (view, share link, present,
@@ -445,6 +462,16 @@ links out to view/present/PDF export (M4).
   `confirm()` dialogs (deleting a story, removing a section) and ad hoc
   inline feedback (a toolbar button relabeling itself for 2 seconds after
   copying a link) with Modal/Toast.
+- Section editor: the opener settings (layout standard / tall photo + text,
+  start on the right page, story text in the book, chapter background) sit
+  in one collapsible "Opener" group next to Interview, Sub-headings, Info
+  cards and Routes (`StoryEditor.jsx`, `Fold.jsx`). Photos can be ticked
+  (shift-click for a range) and moved together to another section, to its
+  start or end; the bar for that (`PhotoSelectionBar.jsx`, logic in
+  `photoMove.js`) is one sticky bar below the top bar. Every photo tile has
+  a round link that opens the photo in PhotoPrism. The editor's look follows
+  [`docs/ui-style-guide.md`](docs/ui-style-guide.md); `npm run ui-rules
+  --workspace web` enforces tokens-only colours and strings in en/de/da.
 - The New Story album picker groups albums by year (newest first,
   collapsed except the most recent year) rather than one flat
   alphabetical list of every album/PhotoPrism "moment" at once -
@@ -698,6 +725,24 @@ whichever real album has the fewest photos and deletes it again when done
 `SMOKE_FRONTEND_URL`/`SMOKE_BACKEND_URL` if either isn't on its default port
 (Vite picks the next free port starting at 5173, so this is common when
 something else is already running).
+
+### Checks before a pull request
+
+While developing run only the checks your change touches; run everything once
+before the PR with `npm run pre-pr` (lint, ui-rules, book-test, count-test,
+build; plus the smoke test when `SMOKE_FRONTEND_URL` and `SMOKE_BACKEND_URL`
+point at a throwaway instance, otherwise it reports "NOT RUN").
+
+- `npm run book-test --workspace server`: 20 fixed books x styles must plan
+  exactly as recorded (`server/scripts/book-plan-snapshots.json`); existing
+  books must not change.
+- `npm run count-test --workspace server`: random books in all five styles;
+  photo counts shown, pinned and drawn agree, +/- do what they ask, no photo
+  or sub-heading is lost, pins survive save/load
+  ([`docs/photo-counts.md`](docs/photo-counts.md)).
+- `npm run lint`, `build` and `ui-rules` (`--workspace web`).
+- Setting up a throwaway instance and what these checks do *not* cover:
+  [`docs/local-testing.md`](docs/local-testing.md).
 
 ### Running in Docker
 
