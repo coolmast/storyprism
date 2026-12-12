@@ -28,6 +28,7 @@ export default function PdfLivePreview({
   onBookToggle,
   onClose,
   focus,
+  onFocusPhoto,
 }) {
   const { t } = useI18n();
   const [html, setHtml] = useState(null);
@@ -89,10 +90,11 @@ export default function PdfLivePreview({
         onBookSpreadCounts(e.data.stopId, e.data.counts);
       }
       if (e.data?.type === "book-toggle" && e.data.toggle) onBookToggle(e.data.toggle);
+      if (e.data?.type === "book-focus-photo" && e.data.photoId) onFocusPhoto?.(e.data.photoId);
     }
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [onBookOverride, onBookSpreadCounts, onBookToggle]);
+  }, [onBookOverride, onBookSpreadCounts, onBookToggle, onFocusPhoto]);
 
   // Scroll the preview to the spread that shows a photo the editor clicked.
   // Kept until the preview HTML is on screen (it may still be rendering).

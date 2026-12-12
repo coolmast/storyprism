@@ -86,6 +86,28 @@ export default function StoryEditor({ story, onSaved }) {
     }));
   }
 
+  // A click on a photo in the book preview: show its tile in the editor
+  // (expanding its section; the narrow layout hides the editor behind the
+  // preview, so there the preview closes first).
+  function handleFocusPhoto(photoId) {
+    const stop = draft.stops.find((s) => s.photos.some((p) => p.id === photoId));
+    if (!stop) return;
+    setCollapsedStops((prev) => {
+      if (!prev.has(stop.id)) return prev;
+      const next = new Set(prev);
+      next.delete(stop.id);
+      return next;
+    });
+    if (window.innerWidth < 1000) setShowPdfPreview(false);
+    setTimeout(() => {
+      const tile = document.querySelector(`.photo-card[data-photo-id="${CSS.escape(photoId)}"]`);
+      if (!tile) return;
+      tile.scrollIntoView({ block: "center", behavior: "smooth" });
+      tile.classList.add("photo-flash");
+      setTimeout(() => tile.classList.remove("photo-flash"), 1800);
+    }, 150);
+  }
+
   function toggleStopCollapsed(stopId) {
     setCollapsedStops((prev) => {
       const next = new Set(prev);
@@ -409,6 +431,7 @@ export default function StoryEditor({ story, onSaved }) {
           onBookToggle={handleBookToggle}
           onClose={() => setShowPdfPreview(false)}
           focus={focusPhoto}
+          onFocusPhoto={handleFocusPhoto}
         />
       )}
       <div className="editor-toolbar">

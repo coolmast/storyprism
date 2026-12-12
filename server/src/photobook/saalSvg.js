@@ -76,7 +76,7 @@ function imageSvg(el, id, ref, mode, defs, size) {
   const attrs =
     mode === "saal"
       ? ` ws:imageID="${ref.imageID}" ws:imageWidth="${ref.width}" ws:imageHeight="${ref.height}" xlink:href="${xmlEscape(ref.href)}" ws:enhance="0" ImSo:autoenhance="0" ws:baseURL="${xmlEscape(ref.fileName)}"${el.shadow ? ' ws:filterType="shadow"' : ""} ws:imageUID="${ref.uid}"${inBackground ? ' ws:inBackground="1"' : ""} ws:initalContentScaleX="${n(p.s)}" ws:initalContentScaleY="${n(p.s)}"`
-      : ` xlink:href="${xmlEscape(ref.href)}" preserveAspectRatio="none"`;
+      : ` xlink:href="${xmlEscape(ref.href)}" preserveAspectRatio="none"${el.photo?.id && !el.photo.__tile ? ` data-photo-id="${xmlEscape(el.photo.id)}"` : ""}`;
   const tag = `<image ws:uid="${id}" x="${n(p.x)}" y="${n(p.y)}" width="${n(p.w)}" height="${n(p.h)}"${attrs}${rot} clip-path="url(#clip_${id})"/>`;
   return el.shadow ? `<g filter="url(#filter_${id})">\n      ${tag}\n    </g>` : tag;
 }

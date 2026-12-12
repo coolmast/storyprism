@@ -2713,3 +2713,8 @@ textarea {
   justify-content: center;
   height: 24px;
 }
+
+.photo-card.photo-flash {
+  outline: 3px solid var(--terracotta);
+  outline-offset: 2px;
+}

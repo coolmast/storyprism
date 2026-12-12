@@ -245,6 +245,7 @@ ${fontHead(plan.fonts)}
   .bp-override { font: inherit; font-size: 13px; font-weight: 400; padding: 4px 6px; border-radius: 6px; border: 1px solid #666; background: #444; color: #eee; max-width: 55%; }
   .bp-spread-override { font: inherit; font-size: 12px; padding: 3px 5px; border-radius: 6px; border: 1px solid #666; background: #444; color: #eee; max-width: 40%; }
   .bp-spread { margin: 0 0 12px; border-radius: 4px; }
+  .bp-canvas [data-photo-id] { cursor: pointer; }
   .bp-spread.bp-flash { outline: 3px solid #e08a52; outline-offset: 4px; transition: outline-color 0.6s; }
   .bp-canvas { position: relative; box-shadow: 0 2px 10px rgba(0,0,0,0.5); background: #fff; }
   .bp-fold { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; border-left: 1px dashed rgba(0,0,0,0.25); pointer-events: none; }
@@ -307,7 +308,13 @@ ${fontHead(plan.fonts)}
       return;
     }
     var reset = e.target.closest && e.target.closest(".bp-reset");
-    if (reset) parent.postMessage({ type: "book-spread-counts", stopId: reset.dataset.stopId, counts: [] }, "*");
+    if (reset) {
+      parent.postMessage({ type: "book-spread-counts", stopId: reset.dataset.stopId, counts: [] }, "*");
+      return;
+    }
+    // A click on a photo: the editor scrolls to that photo's tile.
+    var pic = e.target.closest && e.target.closest("[data-photo-id]");
+    if (pic) parent.postMessage({ type: "book-focus-photo", photoId: pic.getAttribute("data-photo-id") }, "*");
   });
   document.addEventListener("change", function (e) {
     var sel = e.target.closest && e.target.closest(".bp-override");
