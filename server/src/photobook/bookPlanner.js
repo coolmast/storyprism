@@ -9,6 +9,7 @@ import {
   tilePlaceholder,
   tilesToText,
   headingSquareSpread,
+  textBesideSpread,
   sharedSpread,
   openerTextFits,
   routeMapSpread,
@@ -21,7 +22,7 @@ import {
   maxPhotosPerSpread,
   FALLBACK_LAYOUT,
 } from "./spreadLayouts.js";
-import { planAnneTallGrid } from "./anneLayouts.js";
+import { planAnneTallGrid, pickTallPhoto } from "./anneLayouts.js";
 import { getPageStyle, tailSize } from "./pageStyles.js";
 import { photoAspect, coverRetention } from "../layoutEngine.js";
 import { dateRange } from "../textUtil.js";
@@ -537,21 +538,26 @@ export function planBook(story, { product: productId, strings } = {}) {
         // (Squares next to fewer than 5 photos become lines, see build().)
         const realPhotos = c.photos.filter((p) => !p.__tile);
         const cells = realPhotos.length < 5 ? realPhotos : c.photos;
+        let builder;
+        let photos = c.photos;
         if (
+          anne &&
           sideText &&
           (!c.layoutPinned || c.layoutId === "anne-tall-grid") &&
           planAnneTallGrid(cells, spreadSize, { variant: c.variant, textBox: true })
         ) {
           layoutId = "anne-tall-grid";
           mine = mine.filter((h) => h !== sideText);
+        } else if (!anne && sideText && !c.layoutPinned && photos.length >= 2 && photos.length <= 6 && pickTallPhoto(photos) >= 0) {
+          layoutId = "text-beside";
+          builder = textBesideSpread;
+          mine = mine.filter((h) => h !== sideText);
         } else sideText = undefined;
         // A square sub-heading outside the Anne grids: the spread is arranged
         // around it. (Anne's squares are already part of the photo sequence.)
         // With a single photo, too many, or a pinned layout it stays a line.
-        let photos = c.photos;
-        let builder;
         const square = mine.find((h) => h.square);
-        if (square && !c.layoutPinned && photos.length >= 2 && photos.length <= 10) {
+        if (!builder && square && !c.layoutPinned && photos.length >= 2 && photos.length <= 10) {
           photos = [...photos];
           photos.splice(square.after, 0, tilePlaceholder({ title: square.title, subtitle: square.subtitle }));
           layoutId = "heading-square";
@@ -566,7 +572,7 @@ export function planBook(story, { product: productId, strings } = {}) {
           photoCount: c.photos.filter((p) => !p.__tile).length,
           pinned: c.pinned,
           layoutPinned: c.layoutPinned,
-          ...(builder ? { layoutLabel: "Photos + heading square" } : {}),
+          ...(builder ? { layoutLabel: builder === textBesideSpread ? "Tall photo + text box" : "Photos + heading square" } : {}),
           ...build(layoutId, photos, c.variant, extra),
         });
         lastBuilt = { entry: out.at(-1), layoutId, photos, variant: c.variant, extra };
@@ -667,7 +673,7 @@ export function planBook(story, { product: productId, strings } = {}) {
         if (it.type === "sub") {
           if (it.h.style === "tile" && anne) seg.push(tilePlaceholder({ title: it.h.title, subtitle: it.h.subtitle }));
           else {
-            const flags = { side: it.h.style === "side" && anne, square: it.h.style === "tile" };
+            const flags = { side: it.h.style === "side", square: it.h.style === "tile" };
             lines.push({ h: { title: it.h.title, subtitle: it.h.subtitle, ...flags }, at: seg.length });
           }
         } else if (it.c.bookSize === "compact") {
