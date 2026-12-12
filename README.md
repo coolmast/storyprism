@@ -408,7 +408,7 @@ hold it legibly.
   (`bookPlanner.js`) treats the markers as part of the sequence - a full
   card splits the photos into two runs that are laid out separately, a
   compact card takes one page next to the photos right after it, a
-  sub-heading is a line or a square cell at its spot (Anne style also: a
+  sub-heading is a line or a square among the photos at its spot (Anne style also: a
   text box filling the space beside a tall photo, if that spread has a
   portrait photo). In every style a stop can also "start on the right
   page" (toggle in the book preview, `bookStartRight`): the previous stop's

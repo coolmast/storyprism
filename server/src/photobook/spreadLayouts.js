@@ -931,6 +931,43 @@ function pageTitle(title, frame, size, align, ctx, color = ctx.accentColor || "#
   };
 }
 
+// A double page with a sub-heading square among its photos, for the styles
+// whose templates have no grid to put it in. `cells` = photos plus the square's
+// placeholder (turned into text afterwards, see tilesToText). Full-page photo
+// styles keep one photo over a whole page with the rest, square included, on
+// the other; the others arrange both pages like their single pages.
+export function headingSquareSpread(cells, spread, ctx) {
+  const band = ctx.title ? spread.h * 0.14 : 0;
+  const below = (box) => (band ? { ...box, y: box.y + band, h: box.h - band } : box);
+  const title = (side) => (ctx.title ? [titleElement(ctx.title, pageBox(spread, side), "tl", ctx, { dark: true })] : []);
+
+  if (ctx.pageStyle.bleed && cells.length <= 7) {
+    const photos = cells.filter((c) => !c.__tile);
+    const hero = photos[chooseBackdrop(photos, spread.w / 2 / spread.h, 0.62)];
+    const heroSide = ctx.variant % 2 ? "right" : "left";
+    const side = heroSide === "left" ? "right" : "left";
+    const rest = cells.filter((c) => c !== hero);
+    const frames = collageOn(rest, below(inset(pageBox(spread, side), 200)), { gap: 70, fill: 0.92, variant: ctx.variant });
+    return {
+      elements: [
+        image(hero, pageBox(spread, heroSide), { background: true }),
+        ...rest.map((p, i) => image(p, frames[i], { shadow: true })),
+        ...title(side),
+      ],
+      paper: "#ffffff",
+    };
+  }
+  const k = Math.ceil(cells.length / 2);
+  return {
+    elements: [
+      ...pagePhotos(cells.slice(0, k), below(ctx.pageStyle.box(spread, "left")), ctx),
+      ...pagePhotos(cells.slice(k), ctx.pageStyle.box(spread, "right"), ctx, ctx.variant + 1),
+      ...title("left"),
+    ],
+    paper: "#ffffff",
+  };
+}
+
 // --- Compact info card -----------------------------------------------------
 //
 // The full info card (infoCardSpread) takes a whole double page and leaves

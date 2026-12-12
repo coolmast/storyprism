@@ -8,6 +8,7 @@ import {
   layoutWithLines,
   tilePlaceholder,
   tilesToText,
+  headingSquareSpread,
   sharedSpread,
   openerTextFits,
   routeMapSpread,
@@ -151,6 +152,14 @@ function chunkIntoSpreads(photos, weights, spread, nextVariant, pinned = []) {
     recent.push(best.id);
     if (recent.length > 3) recent.shift();
   }
+  // A sub-heading square can't have a double page to itself (a pinned count of
+  // one can ask for that): it joins the neighbouring spread.
+  for (let n = spreads.length - 1; n >= 0 && spreads.length > 1; n--) {
+    if (spreads[n].photos.some((p) => !p.__tile)) continue;
+    const [alone] = spreads.splice(n, 1);
+    if (n < spreads.length) spreads[n].photos = [...alone.photos, ...spreads[n].photos];
+    else spreads[n - 1].photos = [...spreads[n - 1].photos, ...alone.photos];
+  }
   return spreads;
 }
 
@@ -266,16 +275,17 @@ export function planBook(story, { product: productId, strings } = {}) {
   const spreads = [];
   let burstSkips = 0;
   // Builds one spread. `photos` may contain tile placeholders (a sub-heading
-  // as a square cell of an Anne photo grid); `lines` = sub-heading lines
+  // as a square among the photos); `lines` = sub-heading lines
   // [{ title, subtitle, after }] (`after` = how many of `photos` precede it).
+  // `builder` replaces the template named by `layoutId`.
   const build = (layoutId, photos, v, extra = {}) => {
-    const { lines: givenLines = [], ...rest } = extra;
+    const { lines: givenLines = [], builder, ...rest } = extra;
     const ctx = { ...baseCtx, variant: v, ...rest };
     let lines = givenLines;
     // A square cell next to fewer than 5 photos would be huge: those tiles
     // become lines at their spot instead.
     const realCount = photos.filter((p) => !p.__tile).length;
-    if (photos.some((p) => p.__tile) && (realCount < 5 || layoutFamilyOf(layoutId) !== "anne")) {
+    if (!builder && photos.some((p) => p.__tile) && (realCount < 5 || layoutFamilyOf(layoutId) !== "anne")) {
       const converted = [];
       const kept = [];
       photos.forEach((p) => {
@@ -287,7 +297,7 @@ export function planBook(story, { product: productId, strings } = {}) {
     }
     const hasTiles = photos.some((p) => p.__tile);
     let { elements, paper } = layoutWithLines(
-      (size) => SPREAD_LAYOUTS[layoutId].build(photos, size, ctx),
+      (size) => (builder ? builder(photos, size, ctx) : SPREAD_LAYOUTS[layoutId].build(photos, size, ctx)),
       spreadSize,
       ctx,
       lines,
@@ -524,7 +534,20 @@ export function planBook(story, { product: productId, strings } = {}) {
           layoutId = "anne-tall-grid";
           mine = mine.filter((h) => h !== sideText);
         } else sideText = undefined;
-        const extra = { title: titleOpen ? stop.heading : null, lines: mine, sideText };
+        // A square sub-heading outside the Anne grids: the spread is arranged
+        // around it. (Anne's squares are already part of the photo sequence.)
+        // With a single photo, too many, or a pinned layout it stays a line.
+        let photos = c.photos;
+        let builder;
+        const square = mine.find((h) => h.square);
+        if (square && !c.layoutPinned && photos.length >= 2 && photos.length <= 10) {
+          photos = [...photos];
+          photos.splice(square.after, 0, tilePlaceholder({ title: square.title, subtitle: square.subtitle }));
+          layoutId = "heading-square";
+          builder = headingSquareSpread;
+          mine = mine.filter((h) => h !== square);
+        }
+        const extra = { title: titleOpen ? stop.heading : null, lines: mine, sideText, builder };
         out.push({
           kind: "photos",
           ...tag,
@@ -532,9 +555,10 @@ export function planBook(story, { product: productId, strings } = {}) {
           photoCount: c.photos.filter((p) => !p.__tile).length,
           pinned: c.pinned,
           layoutPinned: c.layoutPinned,
-          ...build(layoutId, c.photos, c.variant, extra),
+          ...(builder ? { layoutLabel: "Photos + heading square" } : {}),
+          ...build(layoutId, photos, c.variant, extra),
         });
-        lastBuilt = { entry: out.at(-1), layoutId, photos: c.photos, variant: c.variant, extra };
+        lastBuilt = { entry: out.at(-1), layoutId, photos, variant: c.variant, extra };
         titleOpen = false;
         start = end;
       });
@@ -630,8 +654,11 @@ export function planBook(story, { product: productId, strings } = {}) {
       while (qi < items.length && items[qi].pos <= i) {
         const it = items[qi++];
         if (it.type === "sub") {
-          if (it.h.style === "tile" && packFamily === "anne") seg.push(tilePlaceholder({ title: it.h.title, subtitle: it.h.subtitle }));
-          else lines.push({ h: { title: it.h.title, subtitle: it.h.subtitle, side: it.h.style === "side" && anne }, at: seg.length });
+          if (it.h.style === "tile" && anne) seg.push(tilePlaceholder({ title: it.h.title, subtitle: it.h.subtitle }));
+          else {
+            const flags = { side: it.h.style === "side" && anne, square: it.h.style === "tile" };
+            lines.push({ h: { title: it.h.title, subtitle: it.h.subtitle, ...flags }, at: seg.length });
+          }
         } else if (it.c.bookSize === "compact") {
           const nextPos = qi < items.length ? items[qi].pos : pool.length;
           const consumed = hostCompact(it.c, i, nextPos);
