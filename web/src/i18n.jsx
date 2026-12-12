@@ -13,6 +13,7 @@ const DICT = {
   en: {
     appTitle: "Storyprism",
     appTagline: "Turn a PhotoPrism album into a travel story",
+    sourceCode: "Source code (AGPL-3.0)",
     tabNewStory: "New Story",
     tabMyStories: "My Stories",
     pickAlbumHint: "Pick one or more albums to build an itinerary from.",
@@ -287,6 +288,7 @@ const DICT = {
   de: {
     appTitle: "Storyprism",
     appTagline: "Verwandle ein PhotoPrism-Album in eine Reisegeschichte",
+    sourceCode: "Quellcode (AGPL-3.0)",
     tabNewStory: "Neue Geschichte",
     tabMyStories: "Meine Geschichten",
     pickAlbumHint: "Wähle ein oder mehrere Alben, um eine Reiseroute zu erstellen.",
@@ -563,6 +565,7 @@ const DICT = {
   da: {
     appTitle: "Storyprism",
     appTagline: "Lav et PhotoPrism-album om til en rejsehistorie",
+    sourceCode: "Kildekode (AGPL-3.0)",
     tabNewStory: "Ny historie",
     tabMyStories: "Mine historier",
     pickAlbumHint: "Vælg et eller flere albummer for at bygge en rute.",

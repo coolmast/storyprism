@@ -12,6 +12,8 @@ import AlbumList from "./AlbumList.jsx";
 import ThemeStoryPicker from "./ThemeStoryPicker.jsx";
 import AlbumThemeStoryPicker from "./AlbumThemeStoryPicker.jsx";
 import ItineraryMap from "./ItineraryMap.jsx";
+
+const SOURCE_URL = "https://github.com/coolmast/storyprism";
 import StopList from "./StopList.jsx";
 import StoryList from "./StoryList.jsx";
 import StoryEditor from "./StoryEditor.jsx";
@@ -269,6 +271,10 @@ export default function App() {
             <span>{t("tabMyStories")}</span>
           </button>
         </nav>
+        {/* AGPL-3.0 section 13: people using a modified version over the network can get its source. */}
+        <a className="sidebar-source" href={SOURCE_URL} target="_blank" rel="noreferrer">
+          {t("sourceCode")}
+        </a>
         <button
           type="button"
           className="sidebar-collapse-btn"

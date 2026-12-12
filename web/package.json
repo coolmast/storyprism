@@ -2,7 +2,7 @@
   "name": "storyprism-web",
   "private": true,
   "version": "0.0.0",
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,7 +14,6 @@
     "leaflet": "^1.9.4",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-leaflet": "^5.0.0",
     "sortablejs": "^1.15.7"
   },
   "devDependencies": {
