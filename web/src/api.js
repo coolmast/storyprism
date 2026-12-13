@@ -43,6 +43,7 @@ export const exportBookPdf = async (id, story) => {
 
 export const fetchStories = () => fetch("/api/stories").then(json);
 export const fetchStory = (id) => fetch(`/api/stories/${id}`).then(json);
+export const fetchStoryUpdated = (id) => fetch(`/api/stories/${id}/updated`, { cache: "no-store" }).then(json);
 export const fetchStoryVersions = (id) => fetch(`/api/stories/${id}/versions`).then(json);
 export const fetchStoryVersion = (id, versionId) => fetch(`/api/stories/${id}/versions/${versionId}`).then(json);
 
