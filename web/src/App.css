@@ -2948,7 +2948,6 @@ textarea {
   margin: 0.4rem 0 0.8rem;
 }
 
-<<<<<<< HEAD
 /* A section left out of the book (kept, with all its settings). */
 .stop-editor.hidden-in-book {
   opacity: 0.6;
@@ -2964,7 +2963,8 @@ textarea {
   background: var(--warn-soft);
   border-radius: 999px;
   padding: 0.1rem 0.6rem;
-=======
+}
+
 /* A new version was deployed while this page stayed open. */
 .update-banner {
   display: flex;
@@ -2975,5 +2975,4 @@ textarea {
   background: var(--warn-soft);
   color: var(--warn-text);
   border-bottom: 1px solid var(--warn);
->>>>>>> feat/stale-client-hint
 }
