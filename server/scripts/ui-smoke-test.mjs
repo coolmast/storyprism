@@ -450,7 +450,7 @@ async function main() {
   const albums = await jsonFetch(`${BACKEND_URL}/api/albums`);
   const album = albums
     .filter((a) => a.type !== "moment" && a.photoCount > 0)
-    .sort((a, b) => a.photoCount - b.photoCount)[0];
+    .toSorted((a, b) => a.photoCount - b.photoCount)[0];
   if (!album) throw new Error("No usable album found to build a disposable test story from.");
 
   const story = await jsonFetch(`${BACKEND_URL}/api/stories`, {

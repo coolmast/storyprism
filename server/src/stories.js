@@ -271,7 +271,7 @@ const MONTH_NAMES = [
 // yearbook's non-thematic content readable as a monthly diary instead of
 // a wall of tiny same-city stops.
 function groupLeftoverByMonth(photos) {
-  const sorted = [...photos].sort((a, b) => new Date(a.takenAt) - new Date(b.takenAt));
+  const sorted = photos.toSorted((a, b) => new Date(a.takenAt) - new Date(b.takenAt));
   const byMonth = new Map();
   for (const p of sorted) {
     const key = p.takenAt.slice(0, 7); // YYYY-MM
@@ -333,13 +333,13 @@ export async function planThemeStops(scope) {
   const wantsLeftover = themes.some((t) => t.type === "leftover");
 
   const typeOrder = { trip: 0, place: 1, content: 2, person: 3, query: 4 };
-  const orderedThemes = [...realThemes].sort((a, b) => (typeOrder[a.type] ?? 9) - (typeOrder[b.type] ?? 9));
+  const orderedThemes = realThemes.toSorted((a, b) => (typeOrder[a.type] ?? 9) - (typeOrder[b.type] ?? 9));
 
   for (const theme of orderedThemes) {
     let photos = await photosForTheme(theme, scope, rangePhotos);
     if (!photos || photos.length === 0) continue;
 
-    photos = [...photos].sort((a, b) => new Date(a.takenAt) - new Date(b.takenAt));
+    photos = photos.toSorted((a, b) => new Date(a.takenAt) - new Date(b.takenAt));
     photos = sampleEvenly(photos, MAX_THEME_STOP_PHOTOS);
     for (const p of photos) claimed.add(p.uid);
     themeStops.push({

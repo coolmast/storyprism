@@ -185,7 +185,7 @@ export function importanceGrid({ faces = [], objects = [], saliency }) {
   if (saliency) {
     // Relative to the photo's own typical level: what stands out from the
     // rest of *this* picture (the sun in a dusk sky, a jacket on rock).
-    const med = [...saliency].sort((a, b) => a - b)[Math.floor(saliency.length / 2)];
+    const med = saliency.toSorted((a, b) => a - b)[Math.floor(saliency.length / 2)];
     for (let i = 0; i < g.length; i++) g[i] = Math.max(0, (saliency[i] - med) / Math.max(0.15, 1 - med)) ** 1.5 * 0.7;
   }
   const paint = (box, w) => {

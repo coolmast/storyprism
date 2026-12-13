@@ -291,7 +291,7 @@ export async function previewThemeForStory(storyId, theme) {
   }
   if (!photos) throw new Error(`Unknown theme type "${theme.type}"`);
 
-  photos = [...photos].sort((a, b) => new Date(a.takenAt) - new Date(b.takenAt));
+  photos = photos.toSorted((a, b) => new Date(a.takenAt) - new Date(b.takenAt));
   const inBook = new Set(
     db
       .prepare("SELECT sp.photo_uid FROM stop_photos sp JOIN stops s ON s.id = sp.stop_id WHERE s.story_id = ?")
@@ -417,7 +417,7 @@ export async function checkStoryUpdates(storyId) {
         const merged = [
           ...oldUids.map((uid) => ({ ...candidateByUid.get(uid), existingRowId: existingUidToRow.get(uid).id })),
           ...newPhotos,
-        ].sort((a, b) => new Date(a.takenAt) - new Date(b.takenAt));
+        ].toSorted((a, b) => new Date(a.takenAt) - new Date(b.takenAt));
         writeStopPhotos(stopId, merged);
       }
       applyStopOrder(storyId, order);

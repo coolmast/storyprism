@@ -163,7 +163,7 @@ export function knownPageCounts(product) {
   }
   return Object.keys(PAGE_ARTICLES[productId(product)] || {})
     .map(Number)
-    .sort((a, b) => a - b);
+    .toSorted((a, b) => a - b);
 }
 
 // The page count a book with `neededPages` of content is exported at: the
