@@ -19,7 +19,7 @@ import StopList from "./StopList.jsx";
 import StoryList from "./StoryList.jsx";
 import StoryEditor from "./StoryEditor.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
-import { useVersion } from "./useVersion.js";
+import { useVersion, useNewVersionAvailable } from "./useVersion.js";
 import { useI18n, UI_LANGUAGES } from "./i18n.jsx";
 import { Card, Modal, useToast } from "./ui/index.js";
 import "./App.css";
@@ -75,6 +75,7 @@ function readInitialSidebarCollapsed() {
 export default function App() {
   // The top bar's height, for things that stick right below it (--topbar-h).
   const version = useVersion();
+  const newVersionAvailable = useNewVersionAvailable();
   const topbarRef = useRef(null);
   useEffect(() => {
     const el = topbarRef.current;
@@ -342,6 +343,14 @@ export default function App() {
           </div>
         </header>
 
+        {newVersionAvailable && (
+          <div className="update-banner" role="status">
+            <span>{t("newVersionBanner")}</span>
+            <button type="button" className="ai-btn" onClick={() => window.location.reload()}>
+              {t("newVersionReload")}
+            </button>
+          </div>
+        )}
         <main className="app-content">
       {tab === "new" && (
         <div className="app-body">
