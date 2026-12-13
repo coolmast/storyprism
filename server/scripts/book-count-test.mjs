@@ -10,9 +10,9 @@
 process.env.LOG_LEVEL ??= "error"; // keep the planner's log lines out of the output
 const { planBook } = await import("../src/photobook/bookPlanner.js");
 const { buildBookPreviewHtml } = await import("../src/photobook/bookPreview.js");
-const { BOOK_LAYOUT_PACKS } = await import("../src/photobook/bookLayoutPacks.js");
+const { BOOK_LAYOUT_PACKS, packFamilyOf } = await import("../src/photobook/bookLayoutPacks.js");
 const { serializeSpreadCounts, parseSpreadCounts } = await import("../src/photobook/spreadCounts.js");
-const { maxPhotosPerSpread } = await import("../src/photobook/spreadLayouts.js");
+const { maxPhotosPerSpread, SPREAD_LAYOUTS } = await import("../src/photobook/spreadLayouts.js");
 
 const BOOKS = Number(process.env.COUNT_TEST_BOOKS) || 60;
 let seed = 12345;
@@ -111,6 +111,32 @@ for (let b = 0; b < BOOKS; b++) {
     if (t && t.cellCount !== s.cellCount + delta && !explained && !(delta > 0 && isLast))
       fail(ctx, `${s.stopId} spread ${s.photoIndex}: ${delta > 0 ? "+" : "-"} asked ${s.cellCount + delta} cells, got ${t.cellCount}, no note`);
   }
+
+  // 4b. "To previous" on a lone photo: the preview offers it exactly when the
+  //     previous spread can take one more; clicking pins that spread at +1 and the
+  //     lone photo moves there (nothing lost, the spread count grows by one).
+  const toPrevButtons = [...html.matchAll(/class="bp-to-prev" data-prev-count="(\d+)"/g)].length;
+  let expectedButtons = 0;
+  for (const s of photoSpreads) {
+    if (s.photoCount !== 1 || s.photoIndex === 0) continue;
+    const prev = photoSpreads.find((x) => x.stopId === s.stopId && x.photoIndex === s.photoIndex - 1);
+    if (!prev) continue;
+    const family = packFamilyOf(plan.layoutPack);
+    const max = prev.layoutPinned && SPREAD_LAYOUTS[prev.layoutId] ? SPREAD_LAYOUTS[prev.layoutId].photos.max : maxPhotosPerSpread(family);
+    if (prev.cellCount >= max) continue;
+    expectedButtons++;
+    const stop = story.stops.find((x) => x.id === s.stopId);
+    const pins = [];
+    for (const x of photoSpreads) if (x.stopId === s.stopId && x.photoIndex < prev.photoIndex && (x.pinned || x.layoutPinned)) pins[x.photoIndex] = { count: x.pinned ? x.cellCount : undefined, layoutId: x.layoutPinned ? x.layoutId : null };
+    pins[prev.photoIndex] = { count: prev.cellCount + 1, layoutId: prev.layoutPinned ? prev.layoutId : null };
+    const again = planBook({ ...story, stops: story.stops.map((x) => (x === stop ? { ...x, bookSpreadCounts: Array.from(pins, (p) => p ?? null) } : x)) }, {});
+    const t = again.spreads.filter((x) => x.kind === "photos" && x.stopId === s.stopId)[prev.photoIndex];
+    const explained = again.notes?.some((n) => n.stop === s.stopId && n.spread === prev.photoIndex);
+    if (t && t.cellCount !== prev.cellCount + 1 && !explained) fail(ctx, `${s.stopId} spread ${s.photoIndex}: "to previous" asked ${prev.cellCount + 1} cells on the previous spread, got ${t.cellCount}, no note`);
+    const ids = new Set(again.spreads.flatMap((x) => [...realImages(x)])); // photos also sit on start/info spreads
+    for (const ph of stop.photos) if (!ids.has(ph.id)) fail(ctx, `${s.stopId}: "to previous" lost photo ${ph.id}`);
+  }
+  if (toPrevButtons !== expectedButtons) fail(ctx, `preview has ${toPrevButtons} "to previous" buttons, expected ${expectedButtons}`);
 
   // 5. Info card host: the number it shows is the photos beside the card.
   for (const s of plan.spreads.filter((x) => x.kind === "info" && x.host)) {

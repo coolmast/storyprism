@@ -127,6 +127,11 @@ export function buildBookPreviewHtml(story) {
     entriesByStop.set(s.stopId, list);
   });
 
+  const prevPhotoSpread = new Map();
+  plan.spreads.forEach((s) => {
+    if (s.kind === "photos") prevPhotoSpread.set(`${s.stopId}:${s.photoIndex}`, s);
+  });
+
   // Photos next to a compact info card: − / + and, once set, ↺ Auto.
   const hostControls = (s) => {
     const h = s.host;
@@ -170,10 +175,17 @@ export function buildBookPreviewHtml(story) {
     // so +/- work on that number; the shown number stays the photos.
     const cells = s.cellCount ?? s.photoCount;
     const maxForSpread = s.layoutPinned && SPREAD_LAYOUTS[s.layoutId] ? SPREAD_LAYOUTS[s.layoutId].photos.max : maxPhotosPerSpread(packFamily);
+    // A spread with a single photo: offer to take it into the previous spread
+    // (the same as "+" there, but where the user is looking at the lonely page).
+    const prev = s.photoCount === 1 ? prevPhotoSpread.get(`${s.stopId}:${s.photoIndex - 1}`) : null;
+    const prevCells = prev ? prev.cellCount ?? prev.photoCount : 0;
+    const prevMax = prev ? (prev.layoutPinned && SPREAD_LAYOUTS[prev.layoutId] ? SPREAD_LAYOUTS[prev.layoutId].photos.max : maxPhotosPerSpread(packFamily)) : 0;
+    const toPrev = prev && prevCells < prevMax ? `<button type="button" class="bp-to-prev" data-prev-count="${prevCells + 1}" title="Move this lone photo to the previous spread">◀ To previous</button>` : "";
     return `<span class="bp-pace" data-stop-id="${escapeHtml(s.stopId)}" data-index="${s.photoIndex}" data-count="${cells}" data-entries="${escapeHtml(JSON.stringify(entries))}">
         <button type="button" data-delta="-1" title="Fewer photos on this spread (they move to the next one)"${cells <= (s.cellCount > s.photoCount ? 2 : 1) ? " disabled" : ""}>−</button>
         <b>${s.photoCount} 📷${s.pinned ? " 📌" : ""}</b>
         <button type="button" data-delta="1" title="More photos on this spread (taken from the following ones)"${isLast || cells >= maxForSpread ? " disabled" : ""}>+</button>
+        ${toPrev}
         ${
           s.pinned || s.layoutPinned
             ? `<button type="button" class="bp-reset-spread" title="Let the number of photos and the layout of this spread be chosen automatically again">↺ Auto</button>`
@@ -316,6 +328,7 @@ ${fontHead(plan.fonts)}
   }
   .bp-pace button:disabled { opacity: 0.3; cursor: default; }
   .bp-pace button { white-space: nowrap; }
+  .bp-pace button.bp-to-prev { width: auto; padding: 0 10px; border-radius: 15px; font-size: 12px; }
   .bp-start { white-space: nowrap; flex-wrap: nowrap; }
   .bp-start b { white-space: nowrap; }
   .bp-start-label { font-size: 0.78rem; opacity: 0.75; }
@@ -371,6 +384,16 @@ ${fontHead(plan.fonts)}
       var entries0 = JSON.parse(pace0.dataset.entries);
       entries0[Number(pace0.dataset.index)] = null;
       parent.postMessage({ type: "book-spread-counts", stopId: pace0.dataset.stopId, counts: entries0 }, "*");
+      return;
+    }
+    var toPrev = e.target.closest && e.target.closest(".bp-to-prev");
+    if (toPrev && !toPrev.disabled) {
+      var paceP = toPrev.parentNode;
+      var indexP = Number(paceP.dataset.index) - 1;
+      var entriesP = JSON.parse(paceP.dataset.entries).slice(0, indexP + 1);
+      var curP = entriesP[indexP] || {};
+      entriesP[indexP] = { count: Number(toPrev.dataset.prevCount), layoutId: curP.layoutId || null };
+      parent.postMessage({ type: "book-spread-counts", stopId: paceP.dataset.stopId, counts: entriesP }, "*");
       return;
     }
     var btn = e.target.closest && e.target.closest(".bp-pace button");
