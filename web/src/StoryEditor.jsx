@@ -59,6 +59,12 @@ export default function StoryEditor({ story, onSaved }) {
   const [saving, setSaving] = useState(false);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [dirty, setDirty] = useState(false);
+  // Autosave (see the block above markDirty): errors, a save from a second tab
+  // that got there first, and the counter that tells a direct write to refresh.
+  const [saveError, setSaveError] = useState(null);
+  const [conflict, setConflict] = useState(null); // the story as saved elsewhere
+  const [rev, setRev] = useState(0);
+  const [structureKey, setStructureKey] = useState(0);
   const [busy, setBusy] = useState(null); // id of photo/stop currently asking AI
   const [aiError, setAiError] = useState(null);
   const [themes, setThemes] = useState([]);
@@ -132,6 +138,8 @@ export default function StoryEditor({ story, onSaved }) {
   useEffect(() => {
     setDraft(story);
     setDirty(false);
+    baseRef.current = story.updatedAt;
+    savedRevRef.current = revRef.current;
   }, [story]);
 
   useEffect(() => {
@@ -140,9 +148,139 @@ export default function StoryEditor({ story, onSaved }) {
     fetchAiTextModels().then(setAiTextModels).catch(() => {});
   }, []);
 
+  // --- Autosave -------------------------------------------------------------
+  // Every change is saved ~1.5 s after the last one (8 s after a failure), the
+  // button only shows the state. `revRef` counts edits, `savedRevRef` is the
+  // edit the server has: a save that finishes while the user kept typing does
+  // not replace the draft (it would swallow those edits); the next one sends
+  // them. `baseRef` is the story version the edits started from: the server
+  // refuses a save on top of a newer one (another tab or device) with 409.
+  const draftRef = useRef(story);
+  const revRef = useRef(0);
+  const savedRevRef = useRef(0);
+  const baseRef = useRef(story.updatedAt);
+  const inflightRef = useRef(null);
+  const conflictRef = useRef(null);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    draftRef.current = draft;
+  });
+  useEffect(() => {
+    conflictRef.current = conflict;
+  }, [conflict]);
+
   function markDirty(updater) {
+    revRef.current += 1;
+    setRev(revRef.current);
     setDraft(updater);
     setDirty(true);
+  }
+
+  // One save request; true when the server has everything the user typed so far.
+  async function saveOnce(force = false) {
+    const sentRev = revRef.current;
+    setSaving(true);
+    try {
+      const saved = await saveStory(draftRef.current.id, { ...draftRef.current, baseUpdatedAt: baseRef.current, ...(force ? { force: true } : {}) });
+      baseRef.current = saved.updatedAt;
+      savedRevRef.current = sentRev;
+      if (mountedRef.current) {
+        setSaveError(null);
+        setConflict(null);
+        if (revRef.current === sentRev) {
+          setDraft(saved);
+          setDirty(false);
+          onSaved?.(saved);
+        }
+      }
+      return true;
+    } catch (e) {
+      if (mountedRef.current) {
+        if (e.status === 409 && e.body?.story) setConflict(e.body.story);
+        else setSaveError(e.message);
+      }
+      return false;
+    } finally {
+      if (mountedRef.current) setSaving(false);
+    }
+  }
+
+  // Saves until the server has all edits; false if that failed or a conflict
+  // needs a decision. Safe to call at any time (saves never run in parallel).
+  async function flushSave() {
+    for (;;) {
+      if (inflightRef.current) {
+        await inflightRef.current;
+        continue;
+      }
+      if (conflictRef.current) return false;
+      if (revRef.current === savedRevRef.current) return true;
+      const p = saveOnce();
+      inflightRef.current = p;
+      const ok = await p;
+      inflightRef.current = null;
+      if (!ok) return false;
+    }
+  }
+  const flushRef = useRef(flushSave);
+  useEffect(() => {
+    flushRef.current = flushSave;
+  });
+
+  useEffect(() => {
+    if (!dirty || conflict) return undefined;
+    const timer = setTimeout(() => flushRef.current(), saveError ? 8000 : 1500);
+    return () => clearTimeout(timer);
+  }, [rev, dirty, conflict, saveError]);
+
+  // Leaving the page with unsaved edits asks first; hiding the tab or leaving
+  // the editor saves right away.
+  useEffect(() => {
+    mountedRef.current = true;
+    const onBeforeUnload = (e) => {
+      if (revRef.current !== savedRevRef.current || inflightRef.current) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    const onHide = () => {
+      if (document.visibilityState === "hidden") flushRef.current();
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      document.removeEventListener("visibilitychange", onHide);
+      flushRef.current();
+      mountedRef.current = false;
+    };
+  }, []);
+
+  // The server wrote the story itself (add section, filter, photos, check for
+  // new photos): its answer is the new truth, and lists that depend on the
+  // story's content reload.
+  function adoptServerStory(updated) {
+    setDraft(updated);
+    setDirty(false);
+    baseRef.current = updated.updatedAt;
+    savedRevRef.current = revRef.current;
+    setStructureKey((k) => k + 1);
+    onSaved?.(updated);
+  }
+
+  // Another tab saved first: take its version (this tab's edits are dropped) ...
+  function takeTheirVersion() {
+    const theirs = conflict;
+    setConflict(null);
+    setSaveError(null);
+    adoptServerStory(theirs);
+  }
+
+  // ... or keep this tab's and overwrite it.
+  async function keepMyVersion() {
+    setConflict(null);
+    conflictRef.current = null;
+    await saveOnce(true);
   }
 
   function updateStop(stopId, patch) {
@@ -388,31 +526,16 @@ export default function StoryEditor({ story, onSaved }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function handleSave() {
-    setSaving(true);
-    try {
-      const saved = await saveStory(draft.id, draft);
-      setDraft(saved);
-      setDirty(false);
-      onSaved?.(saved);
-    } catch (e) {
-      setAiError(e.message);
-    } finally {
-      setSaving(false);
-    }
-  }
-
   // Re-runs the search that created this story and merges in anything new
-  // (see storyUpdate.js) - writes straight to the database, so it's blocked
-  // while there are unsaved local edits rather than risking silently
-  // discarding them when the fresh story replaces `draft`.
+  // (see storyUpdate.js) - writes straight to the database, so the editor
+  // saves its own edits first (the fresh story replaces `draft`).
   async function handleCheckUpdates() {
     setCheckingUpdates(true);
     setAiError(null);
     try {
+      if (!(await flushSave())) throw new Error(t("saveBeforeFailed"));
       const { summary, story: updated } = await checkStoryUpdates(draft.id);
-      setDraft(updated);
-      onSaved?.(updated);
+      adoptServerStory(updated);
       showToast(
         summary.newPhotoCount === 0
           ? t("noNewPhotosFound")
@@ -430,23 +553,20 @@ export default function StoryEditor({ story, onSaved }) {
   // ThemeSectionPanel.jsx) - swap it into the editor the same way
   // handleCheckUpdates does with its own freshly reconciled story.
   function handleThemeSectionAdded({ summary, story: updated }) {
-    setDraft(updated);
-    onSaved?.(updated);
+    adoptServerStory(updated);
     showToast(t("newPhotosFound", summary.newPhotoCount, summary.newStopCount), { tone: "ok" });
   }
 
   // A section's filter was edited, or photos were put into a section by hand:
   // the server already wrote it, so swap its answer into the editor.
   function handleFilterApplied({ summary, story: updated }) {
-    setDraft(updated);
-    onSaved?.(updated);
+    adoptServerStory(updated);
     setEditingTheme(null);
     showToast(t("editFilterDone", summary.added, summary.removed), { tone: "ok" });
   }
 
   function handlePhotosAdded({ added, story: updated }) {
-    setDraft(updated);
-    onSaved?.(updated);
+    adoptServerStory(updated);
     showToast(t("unassignedAdded", added), { tone: "ok" });
   }
 
@@ -520,12 +640,20 @@ export default function StoryEditor({ story, onSaved }) {
             <span aria-hidden="true">🔍</span>
             <span className="toolbar-btn-label">{t("previewPdfLayout")}</span>
           </button>
-          <button className="save-btn" onClick={handleSave} disabled={saving || !dirty}>
-            {saving ? t("saving") : dirty ? t("saveChanges") : t("saved")}
+          <button className="save-btn" onClick={() => flushSave()} disabled={saving || !dirty || !!conflict}>
+            {saving ? t("saving") : saveError ? t("saveRetry") : dirty ? t("saveChanges") : t("saved")}
           </button>
         </div>
       </div>
 
+      {saveError && <p className="error">{t("saveFailed", saveError)}</p>}
+      {conflict && (
+        <div className="error save-conflict" role="alert">
+          <p>{t("saveConflict")}</p>
+          <button type="button" className="ai-btn" onClick={takeTheirVersion}>{t("saveConflictReload")}</button>{" "}
+          <button type="button" className="ai-btn" onClick={keepMyVersion}>{t("saveConflictKeep")}</button>
+        </div>
+      )}
       {aiError && <p className="error">{aiError}</p>}
 
       <div className="story-title-row">
@@ -595,7 +723,8 @@ export default function StoryEditor({ story, onSaved }) {
                 : { from: draft.sourceConfig.from, to: draft.sourceConfig.to }
             }
             existingThemeIds={new Set((draft.sourceConfig.themes || []).map((th) => th.id))}
-            disabled={dirty}
+            disabled={!!conflict}
+            beforeWrite={flushSave}
             onAdded={handleThemeSectionAdded}
           />
         </details>
@@ -605,8 +734,9 @@ export default function StoryEditor({ story, onSaved }) {
         <UnassignedPhotos
           storyId={draft.id}
           stops={draft.stops}
-          disabled={dirty}
-          refreshKey={draft.updatedAt}
+          disabled={!!conflict}
+          beforeWrite={flushSave}
+          refreshKey={structureKey}
           onAdded={handlePhotosAdded}
         />
       )}
@@ -616,6 +746,7 @@ export default function StoryEditor({ story, onSaved }) {
         onClose={() => setEditingTheme(null)}
         storyId={draft.id}
         theme={editingTheme}
+        beforeWrite={flushSave}
         onApplied={handleFilterApplied}
       />
 
@@ -684,8 +815,8 @@ export default function StoryEditor({ story, onSaved }) {
                       type="button"
                       className="link-btn small stop-filter-btn"
                       onClick={() => setEditingTheme(themeOfStop(stop))}
-                      disabled={dirty}
-                      title={dirty ? t("editFilterDirty") : t("editFilterTitle")}
+                      disabled={!!conflict}
+                      title={t("editFilterTitle")}
                     >
                       ⚙ {t("editFilterBtn")}
                     </button>
@@ -1034,12 +1165,10 @@ export default function StoryEditor({ story, onSaved }) {
               type="button"
               className="ai-btn"
               onClick={handleCheckUpdates}
-              disabled={checkingUpdates || dirty}
-              title={dirty ? t("checkUpdatesDirtyHint") : undefined}
+              disabled={checkingUpdates || !!conflict}
             >
               {checkingUpdates ? t("checkingUpdates") : t("checkUpdatesBtn")}
             </button>
-            {dirty && <p className="route-embed-hint">{t("checkUpdatesDirtyHint")}</p>}
           </div>
         )}
 

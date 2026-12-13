@@ -1,7 +1,10 @@
 async function json(res) {
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.error || `Request failed (${res.status})`);
+    const err = new Error(body.error || `Request failed (${res.status})`);
+    err.status = res.status;
+    err.body = body;
+    throw err;
   }
   return res.status === 204 ? null : res.json();
 }

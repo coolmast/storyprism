@@ -64,6 +64,10 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
     if (m.type() === "error") consoleErrors.push(m.text());
   });
   page.on("pageerror", (e) => consoleErrors.push(String(e)));
+  // Names the URL behind "Failed to load resource" lines.
+  page.on("response", (r) => {
+    if (r.status() >= 400) consoleErrors.push(`(${r.status()} ${r.url()})`);
+  });
 
   const nav = width < 860 ? ".app-tabbar button" : ".app-nav button";
 
@@ -301,12 +305,7 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
   }
 
   // --- Editing a section's filter, and photos not in any section
-  // These write straight to the story, so the editor wants it saved first.
-  const saveBtn = page.locator(".editor-toolbar .save-btn").first();
-  if (await saveBtn.isEnabled().catch(() => false)) {
-    await saveBtn.click();
-    await page.waitForTimeout(1200);
-  }
+  // These write straight to the story; the editor saves its own edits first.
   const filterBtn = page.locator(".stop-filter-btn").first();
   if (await filterBtn.count()) {
     await filterBtn.scrollIntoViewIfNeeded();
@@ -395,6 +394,7 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
     );
   }
 
+  await page.waitForTimeout(2500); // pending autosave goes first, not into a deleted story
   await jsonFetch(`${BACKEND_URL}/api/stories/${themeStoryId}`, { method: "DELETE" });
 
   // --- Open the disposable test story's editor ---
@@ -404,6 +404,41 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
   await page.waitForTimeout(600);
   const titleValue = await page.locator(".story-title-input").inputValue();
   check(`[${tag}] editor opens with the right story loaded`, titleValue === story.title);
+
+  // --- Autosave: no Save click needed, a failed save is retried, a second tab cannot be overwritten silently ---
+  const titleInput = page.locator(".story-title-input");
+  const saveState = page.locator(".editor-toolbar .save-btn").first();
+  const serverTitle = async () => (await jsonFetch(`${BACKEND_URL}/api/stories/${story.id}`)).title;
+  await titleInput.fill(`${story.title} auto`);
+  check(`[${tag}] an edit marks the story as not yet saved`, await saveState.isEnabled());
+  for (let i = 0; i < 40 && (await serverTitle()) !== `${story.title} auto`; i++) await page.waitForTimeout(200);
+  await page.waitForTimeout(300);
+  check(`[${tag}] the edit is saved by itself (button back to saved)`, await saveState.isDisabled());
+  check(`[${tag}] ... and the server has it`, (await serverTitle()) === `${story.title} auto`);
+
+  await context.setOffline(true);
+  await titleInput.fill(`${story.title} offline`);
+  await page.waitForTimeout(2800);
+  check(`[${tag}] a failed autosave says so and keeps the edit`, (await page.locator(".error", { hasText: /\S/ }).count()) > 0 && (await saveState.isEnabled()));
+  await context.setOffline(false);
+  await saveState.click();
+  await page.waitForTimeout(800);
+  check(`[${tag}] after the connection is back, saving works and the error is gone`, (await serverTitle()) === `${story.title} offline` && (await page.locator(".error").count()) === 0);
+
+  const current = await jsonFetch(`${BACKEND_URL}/api/stories/${story.id}`);
+  await new Promise((r) => setTimeout(r, 20));
+  await jsonFetch(`${BACKEND_URL}/api/stories/${story.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...current, title: `${story.title} other tab` }) });
+  await titleInput.fill(`${story.title} mine`);
+  await page.locator(".save-conflict").waitFor({ timeout: 8000 }).catch(() => {});
+  check(`[${tag}] a save on top of another tab's newer version asks what to do`, (await page.locator(".save-conflict").count()) === 1);
+  check(`[${tag}] ... and has not overwritten it`, (await serverTitle()) === `${story.title} other tab`);
+  // The refused save is the point of the check, not an error.
+  consoleErrors.splice(0, consoleErrors.length, ...consoleErrors.filter((m) => !m.includes("409")));
+  await page.locator(".save-conflict button").nth(1).click();
+  await page.waitForTimeout(800);
+  check(`[${tag}] "keep my version" overwrites and clears the notice`, (await serverTitle()) === `${story.title} mine` && (await page.locator(".save-conflict").count()) === 0);
+  await titleInput.fill(story.title);
+  await page.waitForTimeout(2800);
 
   // --- Settings modal ---
   await page.locator(".settings-btn").click();
@@ -444,7 +479,9 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   check(`[${tag}] no horizontal overflow`, !overflow);
-  check(`[${tag}] no browser console errors`, consoleErrors.length === 0, consoleErrors.join("; "));
+  // The offline step of the autosave check fails requests on purpose.
+  const unexpectedErrors = consoleErrors.filter((m) => !m.includes("ERR_INTERNET_DISCONNECTED"));
+  check(`[${tag}] no browser console errors`, unexpectedErrors.length === 0, unexpectedErrors.join("; "));
 
   await context.close();
 }

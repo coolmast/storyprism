@@ -19,7 +19,7 @@ const port = await new Promise((resolve) => {
 const env = { ...process.env, STORYPRISM_DATA_DIR: dir, PORT: String(port), HOST: "127.0.0.1", PHOTOPRISM_BASE_URL: "http://127.0.0.1:1", LOG_LEVEL: "error" };
 env.OPENAI_API_KEY = "test-key-1"; // never used: no AI route is called here
 env.ANTHROPIC_API_KEY = "test-key-2";
-delete env.AI_PROVIDER;
+env.AI_PROVIDER = ""; // empty, not deleted: server/.env must not fill it in
 delete env.PHOTOPRISM_USERNAME;
 delete env.PHOTOPRISM_APP_PASSWORD;
 
@@ -135,6 +135,23 @@ check("the AI provider and model are saved", saved?.aiProvider === "anthropic" &
 saved = await jsonOf(await req("PUT", `/api/stories/${u(1)}`, { ...story, aiProvider: "nonsense", aiTextModel: "gpt-nonsense" }));
 check("an unknown provider or model is cleared to automatic", saved?.aiProvider === null && saved?.aiTextModel === null);
 await req("PUT", `/api/stories/${u(1)}`, { ...story, aiProvider: null, aiTextModel: null });
+
+// --- Two tabs: a save from a stale version is refused, not merged silently --------------
+{
+  const a = await jsonOf(await req("GET", `/api/stories/${u(1)}`));
+  await new Promise((ok) => setTimeout(ok, 5));
+  const first = await jsonOf(await req("PUT", `/api/stories/${u(1)}`, { ...a, title: "Tab 1", baseUpdatedAt: a.updatedAt }));
+  check("a save with the current version is accepted and returns a new version", first?.title === "Tab 1" && first?.updatedAt && first.updatedAt !== a.updatedAt);
+  await new Promise((ok) => setTimeout(ok, 5));
+  r = await req("PUT", `/api/stories/${u(1)}`, { ...a, title: "Tab 2 (stale)", baseUpdatedAt: a.updatedAt });
+  const conflict = await jsonOf(r);
+  check("a save from a stale version is refused with 409 and the current story", r.status === 409 && conflict?.conflict === true && conflict?.story?.title === "Tab 1", `got ${r.status}`);
+  check("the refused save changed nothing", (await jsonOf(await req("GET", `/api/stories/${u(1)}`)))?.title === "Tab 1");
+  r = await req("PUT", `/api/stories/${u(1)}`, { ...a, title: "Tab 2 (forced)", baseUpdatedAt: a.updatedAt, force: true });
+  check("'keep my version' (force) overwrites", r.status === 200 && (await jsonOf(r))?.title === "Tab 2 (forced)");
+  r = await req("PUT", `/api/stories/${u(1)}`, { ...a, title: "no version sent" });
+  check("a client that sends no version (older client, script) still saves", r.status === 200);
+}
 
 // --- A big story saves (the default 100 kB body limit once made saving fail with 413) --
 const big = structuredClone(reloaded);

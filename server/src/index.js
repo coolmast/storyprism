@@ -390,9 +390,19 @@ app.post("/api/stories/import", (req, res) => {
   }
 });
 
+// A save carries `baseUpdatedAt`: the version the editor started from. If the
+// story has been saved from elsewhere since (a second tab or device), the save
+// is refused with 409 and the current story, so nothing is overwritten
+// silently. `force: true` overwrites on purpose ("keep my version"). Clients
+// that send no baseUpdatedAt (older ones, scripts) save as before.
 app.put("/api/stories/:id", (req, res) => {
+  const current = getStory(req.params.id);
+  if (!current) return res.status(404).json({ error: "Not found" });
+  const { baseUpdatedAt, force } = req.body || {};
+  if (baseUpdatedAt && !force && baseUpdatedAt !== current.updatedAt) {
+    return res.status(409).json({ error: "This story was changed elsewhere since you opened it.", conflict: true, story: current });
+  }
   const story = updateStory(req.params.id, req.body);
-  if (!story) return res.status(404).json({ error: "Not found" });
   res.json(story);
 });
 

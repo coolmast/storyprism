@@ -37,7 +37,7 @@ function GroupChips({ label, items, onSelect, selectedId, disabled, renderPrevie
   );
 }
 
-export default function ThemeSectionPanel({ storyId, scope, existingThemeIds, disabled, onAdded }) {
+export default function ThemeSectionPanel({ storyId, scope, existingThemeIds, disabled, beforeWrite, onAdded }) {
   const { t } = useI18n();
   const [candidates, setCandidates] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -75,6 +75,7 @@ export default function ThemeSectionPanel({ storyId, scope, existingThemeIds, di
     setAddingId(theme.id);
     setError(null);
     try {
+      if (beforeWrite && !(await beforeWrite())) throw new Error(t("saveBeforeFailed"));
       const result = await addThemeSection(storyId, theme);
       setSelected(null);
       onAdded(result);
@@ -144,7 +145,6 @@ export default function ThemeSectionPanel({ storyId, scope, existingThemeIds, di
   return (
     <div className="theme-section-panel">
       <p className="route-embed-hint">{t("addSectionHint")}</p>
-      {disabled && <p className="route-embed-hint">{t("checkUpdatesDirtyHint")}</p>}
       {error && <p className="error">{error}</p>}
       {loading && <p className="hint">{t("discoveringThemes")}</p>}
 

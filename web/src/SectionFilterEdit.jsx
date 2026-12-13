@@ -6,7 +6,7 @@ import { Modal } from "./ui/index.js";
 // Edit the filter a section was created from (a date range or a search):
 // shows what the change would do before applying it. Photos that still match
 // keep everything the user did to them (server: sectionEdit.js).
-export default function SectionFilterEdit({ open, onClose, storyId, theme, onApplied }) {
+export default function SectionFilterEdit({ open, onClose, storyId, theme, beforeWrite, onApplied }) {
   const { t } = useI18n();
   const [title, setTitle] = useState("");
   const [from, setFrom] = useState("");
@@ -57,6 +57,7 @@ export default function SectionFilterEdit({ open, onClose, storyId, theme, onApp
     setSaving(true);
     setError(null);
     try {
+      if (beforeWrite && !(await beforeWrite())) throw new Error(t("saveBeforeFailed"));
       const result = await applySectionEdit(storyId, theme.id, patch);
       onApplied(result);
     } catch (e) {
