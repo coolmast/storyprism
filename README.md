@@ -739,7 +739,7 @@ Photos must still exist in the PhotoPrism the instance talks to.
 
 While developing run only the checks your change touches; run everything once
 before the PR with `npm run pre-pr` (lint, ui-rules, book-test, count-test,
-roundtrip-test, build; plus the smoke test when `SMOKE_FRONTEND_URL` and `SMOKE_BACKEND_URL`
+roundtrip-test, routes-test, build; plus the smoke test when `SMOKE_FRONTEND_URL` and `SMOKE_BACKEND_URL`
 point at a throwaway instance, otherwise it reports "NOT RUN").
 
 - `npm run book-test --workspace server`: 20 fixed books x styles must plan
@@ -747,6 +747,10 @@ point at a throwaway instance, otherwise it reports "NOT RUN").
   books must not change.
 - `npm run roundtrip-test --workspace server`: exports a story with every kind
   of setting and imports it again; the copy must be identical (backup/restore).
+- `npm run routes-test --workspace server`: starts the real server on a free
+  port with an empty data directory and checks the HTTP routes: 404/400 answers
+  are JSON, pins and edits survive save/load, a story over 100 kB saves, backup
+  export/import and delete work. No PhotoPrism needed.
 - `npm run count-test --workspace server`: random books in all five styles;
   photo counts shown, pinned and drawn agree, +/- do what they ask, no photo
   or sub-heading is lost, pins survive save/load
