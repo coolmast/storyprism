@@ -739,7 +739,7 @@ Photos must still exist in the PhotoPrism the instance talks to.
 
 While developing run only the checks your change touches; run everything once
 before the PR with `npm run pre-pr` (lint, ui-rules, book-test, count-test,
-roundtrip-test, routes-test, build; plus the smoke test when `SMOKE_FRONTEND_URL` and `SMOKE_BACKEND_URL`
+roundtrip-test, routes-test, export-cleanup-test, build; plus the smoke test when `SMOKE_FRONTEND_URL` and `SMOKE_BACKEND_URL`
 point at a throwaway instance, otherwise it reports "NOT RUN").
 
 - `npm run book-test --workspace server`: 20 fixed books x styles must plan
@@ -751,6 +751,8 @@ point at a throwaway instance, otherwise it reports "NOT RUN").
   port with an empty data directory and checks the HTTP routes: 404/400 answers
   are JSON, pins and edits survive save/load, a story over 100 kB saves, backup
   export/import and delete work. No PhotoPrism needed.
+- `npm run export-cleanup-test --workspace server`: old exports are removed by
+  age and by the size cap, running exports and the newest file are not.
 - `npm run count-test --workspace server`: random books in all five styles;
   photo counts shown, pinned and drawn agree, +/- do what they ask, no photo
   or sub-heading is lost, pins survive save/load
@@ -774,6 +776,12 @@ docker compose up --build
   mounted at `/data` (`STORYPRISM_DATA_DIR`). Optional Saal fonts go in
   `/data/saal-fonts` (see the commented bind mount in the compose file) -
   they are never baked into the image.
+- **Exports clean themselves up:** a finished export (`/data/book-exports`) is
+  kept 6 hours for download (`STORYPRISM_EXPORT_KEEP_HOURS`), and all together
+  at most 4 GB (`STORYPRISM_EXPORT_MAX_GB`; the oldest go first, the newest file
+  always stays). Checked at start, hourly and before each export; a failed
+  export removes its half-written file at once. Size the volume for the
+  database plus one running export plus that cap.
 - **CEWE's own fonts** (Casual, Function): to show them in the book preview,
   copy the files from the CEWE software into `/data/cewe-fonts` as
   `Casual-regular.ttf` and `Function-regular.ttf` (they're licensed, so they
