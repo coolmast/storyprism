@@ -6,9 +6,9 @@ const PAGE = 60;
 
 // Photos inside the story's source that no section holds, with a way to put
 // some of them into a section by hand (typically photos with missing
-// metadata). Loads lazily when opened; writes straight to the story, so it
-// is disabled while there are unsaved edits.
-export default function UnassignedPhotos({ storyId, stops, disabled, refreshKey, onAdded }) {
+// metadata). Loads lazily when opened; writes straight to the story, so the
+// editor saves its own edits first (beforeWrite).
+export default function UnassignedPhotos({ storyId, stops, disabled, beforeWrite, refreshKey, onAdded }) {
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const [data, setData] = useState(null); // { total, undated, photos }
@@ -59,6 +59,7 @@ export default function UnassignedPhotos({ storyId, stops, disabled, refreshKey,
     setAdding(true);
     setError(null);
     try {
+      if (beforeWrite && !(await beforeWrite())) throw new Error(t("saveBeforeFailed"));
       const result = await addPhotosToStop(storyId, target, [...selected]);
       setSelected(new Set());
       onAdded(result);
@@ -77,7 +78,6 @@ export default function UnassignedPhotos({ storyId, stops, disabled, refreshKey,
         <span className="add-section-title">{data ? t("unassignedTitle", data.total) : t("unassignedTitle", "…")}</span>
         <span className="add-section-sub">{t("unassignedSub")}</span>
       </summary>
-      {disabled && <p className="route-embed-hint">{t("checkUpdatesDirtyHint")}</p>}
       {error && <p className="error">{error}</p>}
       {loading && !data && <p className="hint">{t("previewLoading")}</p>}
       {data && data.total === 0 && <p className="hint">{t("unassignedEmpty")}</p>}

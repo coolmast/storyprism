@@ -178,6 +178,26 @@ outside `plan.spreads`, and is exported on the right half of the first
 `emptypage` (as CEWE's own files do). A failed right-page start is only logged
 at debug level now: it is the default, not a user mistake.
 
+## Autosave, and no silent overwrite from a second tab
+
+Every editor change is saved by itself (1.5 s after the last edit, retried
+every 8 s after a failure); the save button is only the status. Reasons: the
+old explicit save lost edits on a dropped connection or a closed tab, and the
+direct-write actions (add section, filter, add photos, check for new photos)
+had to be blocked while anything was unsaved. Now those first flush the
+pending save themselves. Rules that keep this safe:
+- A finished save never replaces the draft if the user typed meanwhile (edit
+  counter in `StoryEditor`); the next save sends those edits.
+- `PUT /api/stories/:id` takes `baseUpdatedAt`; if the story was saved from
+  elsewhere since, the answer is 409 with the current story and nothing is
+  written. The editor offers "load their version" or "keep mine" (`force`).
+  A client that sends no `baseUpdatedAt` saves as before.
+- Leaving the page with unsaved edits asks first; hiding the tab or leaving the
+  editor saves at once. Not covered: a failed save followed by closing the app
+  window without the browser's prompt (nothing can help there).
+- Lists that depend on the story's content (photos not in any section) reload
+  on `structureKey`, not on `updatedAt`, which now changes with every autosave.
+
 ## Open points
 
 - The preview's opener buttons duplicate the editor's "Opener" fold; remove
