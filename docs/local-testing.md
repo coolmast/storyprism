@@ -28,7 +28,7 @@ variables below are set). Agree the PR's scope first, see `AGENTS.md`.
 The individual commands:
 
 ```
-npm run lint --workspace web
+npm run lint                               # server, scripts, tools and web
 npm run build --workspace web
 npm run ui-rules --workspace web
 npm run book-test --workspace server       # no --update unless the layout change is intended

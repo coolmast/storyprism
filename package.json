@@ -3,6 +3,7 @@
   "private": true,
   "license": "AGPL-3.0-or-later",
   "scripts": {
+    "lint": "oxlint server/src server/scripts tools web/src",
     "pre-pr": "node tools/pre-pr.mjs"
   },
   "workspaces": [

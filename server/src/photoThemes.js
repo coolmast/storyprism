@@ -46,7 +46,7 @@ const TRIP_GAP_MS = 2 * 24 * 60 * 60 * 1000; // up to 2 days with no "away" phot
 const MIN_TRIP_PHOTOS = 15;
 
 async function mapWithConcurrency(items, limit, fn) {
-  const results = new Array(items.length);
+  const results = Array.from({ length: items.length });
   let next = 0;
   async function worker() {
     while (next < items.length) {

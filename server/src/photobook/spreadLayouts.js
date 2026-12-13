@@ -435,7 +435,7 @@ function pageBackdropsPlan(photos, spread, variant) {
   const rightCells = facesInSpread(bgs[1], R);
   // Which page gets the extra card matters too when their count is odd.
   let best = null;
-  for (const leftCount of [...new Set([Math.ceil(rest.length / 2), Math.floor(rest.length / 2)])]) {
+  for (const leftCount of new Set([Math.ceil(rest.length / 2), Math.floor(rest.length / 2)])) {
     const pickFor = (cards, page, cells, v0) =>
       leastFaceCost(
         [0, 1, 2, 3].map((d) => {

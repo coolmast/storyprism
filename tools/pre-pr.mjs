@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 
 const smoke = process.env.SMOKE_FRONTEND_URL && process.env.SMOKE_BACKEND_URL;
 const steps = [
-  ["lint", "npm run lint --workspace web"],
+  ["lint", "npm run lint"],
   ["ui-rules", "npm run ui-rules --workspace web"],
   ["book-test", "npm run book-test --workspace server"],
   ["count-test", "COUNT_TEST_BOOKS=100 npm run count-test --workspace server"],

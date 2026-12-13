@@ -21,7 +21,7 @@ function findPhoto(stops, hash) {
   return null;
 }
 
-function RolePicker({ roleKey, value, groups, stops, autoLabel, changeLabel, open, onToggle, onSelect, onClear }) {
+function RolePicker({ value, groups, stops, autoLabel, changeLabel, open, onToggle, onSelect, onClear }) {
   const photo = findPhoto(stops, value);
   return (
     <div className="cover-picker-role">
@@ -76,7 +76,6 @@ export default function CoverPicker({ stops, backdropHash, cardHashes, introBack
       <span className="section-label">{t("coverPhotosLabel")}</span>
       <div className="cover-picker-roles">
         <RolePicker
-          roleKey="backdrop"
           value={backdropHash || null}
           groups={groups}
           stops={stops}
@@ -93,7 +92,6 @@ export default function CoverPicker({ stops, backdropHash, cardHashes, introBack
         {[0, 1].map((i) => (
           <RolePicker
             key={i}
-            roleKey={`card${i}`}
             value={cards[i] || null}
             groups={groups}
             stops={stops}
@@ -116,7 +114,6 @@ export default function CoverPicker({ stops, backdropHash, cardHashes, introBack
         ))}
         {hasIntro && (
           <RolePicker
-            roleKey="intro"
             value={introBackdropHash || null}
             groups={groups}
             stops={stops}
@@ -133,7 +130,6 @@ export default function CoverPicker({ stops, backdropHash, cardHashes, introBack
         )}
         {hasOutro && (
           <RolePicker
-            roleKey="outro"
             value={outroBackdropHash || null}
             groups={groups}
             stops={stops}

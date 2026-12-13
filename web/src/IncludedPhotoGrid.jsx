@@ -26,11 +26,14 @@ export default function IncludedPhotoGrid({
   const gridRef = useRef(null);
   const [openCaptions, setOpenCaptions] = useState({});
   const onMoveRef = useRef(onMoveMarker);
-  onMoveRef.current = onMoveMarker;
   // Shift-click selects the range from the last clicked photo of this section.
   const lastSelected = useRef(null);
   const photosRef = useRef(photos);
-  photosRef.current = photos;
+  // Keep the refs current after every render (never write a ref while rendering).
+  useEffect(() => {
+    onMoveRef.current = onMoveMarker;
+    photosRef.current = photos;
+  });
 
   // Info cards and sub-headings appear as markers between the photos, at the
   // spot the book will put them. A marker follows photo `afterPhotoId` ("" =
