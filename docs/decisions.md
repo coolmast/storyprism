@@ -88,12 +88,14 @@ honoured (`plan.notes`). See README "Logging".
 *Why:* problems like "the +/- button misbehaves for one user" cannot be
 reproduced on demand; the log must already contain the cause.
 
-**The live instance is in k3s and used by other people.** Merging to `main`
-builds the Docker image and Renovate rolls it out, so the live version can lag
-behind `main` (a bug report may predate a merged fix: check the merge before
-debugging). Never run bulk previews or all-stories runs against it; the first
-preview of an unseen story is minutes of CPU. Test locally with a throwaway
-data directory. Real stories are never modified.
+**A running instance holds real data and is used by other people.** Merging to
+`main` builds the Docker image; how and when a deployment updates to it is the
+operator's own setup and not part of this repository. A running version can
+therefore lag behind `main` (a bug report may predate a merged fix: check which
+version it runs before debugging). Never run bulk previews or all-stories runs
+against a running instance; the first preview of an unseen story is minutes of
+CPU. Test locally with a throwaway data directory. Real stories are never
+modified.
 *Why:* real data and real users; photo analysis is expensive.
 
 **A human merges.** Agents push a branch and open a PR; they never push or

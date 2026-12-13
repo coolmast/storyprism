@@ -1,6 +1,6 @@
 # Testing a change locally
 
-Never test on the live instance (see `docs/decisions.md`, Operations). Use a
+Never test on a running instance with real data (see `docs/decisions.md`, Operations). Use a
 throwaway instance with its own data directory.
 
 ## Throwaway instance
