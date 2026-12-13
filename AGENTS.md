@@ -54,7 +54,7 @@ the PR, so one expensive run covers the finished change instead of several
 half-finished ones.
 
 ```
-npm run lint --workspace web
+npm run lint                                  # server, scripts, tools and web
 npm run build --workspace web
 npm run ui-rules --workspace web             # tokens only, strings in en/de/da
 npm run book-test --workspace server      # layout regression test

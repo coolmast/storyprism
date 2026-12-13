@@ -740,7 +740,7 @@ point at a throwaway instance, otherwise it reports "NOT RUN").
   photo counts shown, pinned and drawn agree, +/- do what they ask, no photo
   or sub-heading is lost, pins survive save/load
   ([`docs/photo-counts.md`](docs/photo-counts.md)).
-- `npm run lint`, `build` and `ui-rules` (`--workspace web`).
+- `npm run lint` (server, scripts, tools and web; config in `.oxlintrc.json`), and `build` and `ui-rules` (`--workspace web`).
 - Setting up a throwaway instance and what these checks do *not* cover:
   [`docs/local-testing.md`](docs/local-testing.md).
 
