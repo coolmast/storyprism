@@ -17,6 +17,7 @@ const port = await new Promise((resolve) => {
   });
 });
 const env = { ...process.env, STORYPRISM_DATA_DIR: dir, PORT: String(port), HOST: "127.0.0.1", PHOTOPRISM_BASE_URL: "http://127.0.0.1:1", LOG_LEVEL: "error" };
+env.STORYPRISM_MAX_VERSIONS = "6"; // small, to see the cap
 env.OPENAI_API_KEY = "test-key-1"; // never used: no AI route is called here
 env.ANTHROPIC_API_KEY = "test-key-2";
 env.AI_PROVIDER = ""; // empty, not deleted: server/.env must not fill it in
@@ -50,6 +51,13 @@ process.on("exit", stop);
 const base = `http://127.0.0.1:${port}`;
 const req = (method, path, body, raw) =>
   fetch(base + path, { method, headers: body === undefined ? {} : { "content-type": "application/json" }, body: raw ?? (body === undefined ? undefined : JSON.stringify(body)) });
+
+// A save as the editor sends it: on top of the version it just loaded.
+const put = async (body, extra = {}) => {
+  const url = `/api/stories/${u(1)}`;
+  const cur = await jsonOf(await req("GET", url));
+  return req("PUT", url, { ...body, baseUpdatedAt: cur.updatedAt, ...extra });
+};
 
 let up = false;
 for (let i = 0; i < 100 && !up; i++) {
@@ -121,7 +129,7 @@ story.stops[0].bookSpreadCounts = [null, { count: 9 }, { count: 6 }];
 story.stops[0].bookStartRight = true;
 story.stops[0].photos[1].caption = "Unterschrift";
 story.stops[0].photos[2].included = false;
-r = await req("PUT", `/api/stories/${u(1)}`, story);
+r = await put(story);
 check("saving answers 200", r.status === 200, `got ${r.status}`);
 const reloaded = await jsonOf(await req("GET", `/api/stories/${u(1)}`));
 const s0 = reloaded?.stops?.[0];
@@ -130,11 +138,11 @@ check("title, start-right, caption and excluded photo survive", reloaded?.title 
 
 story.aiProvider = "anthropic";
 story.aiTextModel = "claude-opus-5-5";
-let saved = await jsonOf(await req("PUT", `/api/stories/${u(1)}`, story));
+let saved = await jsonOf(await put(story));
 check("the AI provider and model are saved", saved?.aiProvider === "anthropic" && saved?.aiTextModel === "claude-opus-5-5", JSON.stringify([saved?.aiProvider, saved?.aiTextModel]));
-saved = await jsonOf(await req("PUT", `/api/stories/${u(1)}`, { ...story, aiProvider: "nonsense", aiTextModel: "gpt-nonsense" }));
+saved = await jsonOf(await put({ ...story, aiProvider: "nonsense", aiTextModel: "gpt-nonsense" }));
 check("an unknown provider or model is cleared to automatic", saved?.aiProvider === null && saved?.aiTextModel === null);
-await req("PUT", `/api/stories/${u(1)}`, { ...story, aiProvider: null, aiTextModel: null });
+await put({ ...story, aiProvider: null, aiTextModel: null });
 
 // --- Two tabs: a save from a stale version is refused, not merged silently --------------
 {
@@ -150,13 +158,63 @@ await req("PUT", `/api/stories/${u(1)}`, { ...story, aiProvider: null, aiTextMod
   r = await req("PUT", `/api/stories/${u(1)}`, { ...a, title: "Tab 2 (forced)", baseUpdatedAt: a.updatedAt, force: true });
   check("'keep my version' (force) overwrites", r.status === 200 && (await jsonOf(r))?.title === "Tab 2 (forced)");
   r = await req("PUT", `/api/stories/${u(1)}`, { ...a, title: "no version sent" });
-  check("a client that sends no version (older client, script) still saves", r.status === 200);
+  const refused = await jsonOf(r);
+  check("a save without a version (an editor page from before) is refused with 428 and says why", r.status === 428 && refused?.code === "version-required" && typeof refused?.error === "string", `got ${r.status}`);
+  check("... and changed nothing", (await jsonOf(await req("GET", `/api/stories/${u(1)}`)))?.title === "Tab 2 (forced)");
+}
+
+// --- Versions: what a save replaces is kept, and an older one can be brought back ------
+{
+  const url = `/api/stories/${u(1)}`;
+  let versions = (await jsonOf(await req("GET", `${url}/versions`)))?.versions;
+  check("the first save kept the state it replaced as a version", versions?.length >= 1 && versions.every((v) => v.id && v.createdAt && v.reason && typeof v.stops === "number" && typeof v.photos === "number"), JSON.stringify(versions)?.slice(0, 200));
+  r = await req("GET", `/api/stories/${u(99)}/versions`);
+  check("versions of an unknown story are 404", r.status === 404);
+  r = await req("GET", `${url}/versions/999999`);
+  check("an unknown version is 404", r.status === 404);
+
+  // A section is split off and a photo is excluded ...
+  const cur = await jsonOf(await req("GET", url));
+  const photos = cur.stops[0].photos;
+  const split = { ...structuredClone(cur.stops[0]), id: u(11), heading: "Abgespalten", photos: photos.slice(2).map((p) => ({ ...p })), subheadings: [], infoCards: [], embeds: [] };
+  const first = { ...cur.stops[0], photos: photos.slice(0, 2).map((p, i) => (i === 0 ? { ...p, included: false } : p)) };
+  r = await put({ ...cur, stops: [first, split] });
+  const s1 = await jsonOf(await req("GET", url));
+  check("the split section and the excluded photo are saved", r.status === 200 && s1.stops.length === 2 && s1.stops[1].photos.length === 2 && s1.stops[0].photos[0].included === false);
+
+  // ... then a stale editor saves the old single-section state (sections removed: the old state is kept first).
+  r = await put({ ...cur, stops: [cur.stops[0]] });
+  const afterLoss = await jsonOf(await req("GET", url));
+  check("(the overwrite really lost the split: this is what the version stack is for)", afterLoss.stops.length === 1 && afterLoss.stops[0].photos[0].included === true);
+  versions = (await jsonOf(await req("GET", `${url}/versions`))).versions;
+  const lost = versions.find((v) => v.reason === "sections-removed");
+  check("a save that removes sections keeps the replaced state as a version", !!lost && lost.stops === 2, JSON.stringify(versions.map((v) => [v.reason, v.stops])));
+
+  // Looking at a version changes nothing; saving it as a new version restores everything.
+  const seen = await jsonOf(await req("GET", `${url}/versions/${lost.id}`));
+  check("a version loads as the story it was", seen?.story?.stops?.length === 2 && seen.story.stops[1].photos.length === 2);
+  check("loading a version changed nothing", (await jsonOf(await req("GET", url))).stops.length === 1);
+  const countBefore = versions.length;
+  r = await put(seen.story, { restoredFrom: lost.id });
+  const back = await jsonOf(await req("GET", url));
+  check("restoring brings back the section, its photos (rows were deleted) and the excluded flag", r.status === 200 && back.stops.length === 2 && back.stops[1].photos.length === 2 && back.stops[1].heading === "Abgespalten" && back.stops[0].photos[0].included === false, JSON.stringify(back.stops.map((x) => [x.heading, x.photos.length])));
+  check("the restored photos are the same photos (ids and PhotoPrism references)", back.stops[1].photos.every((p, i) => p.id === split.photos[i].id && p.photoUid === `puid${i + 2}`));
+  versions = (await jsonOf(await req("GET", `${url}/versions`))).versions;
+  const replaced = versions.find((v) => v.reason === "restore");
+  check("the state that was replaced stays on the stack, and so does the restored version", !!replaced && replaced.stops === 1 && versions.some((v) => v.id === lost.id) && versions.length >= Math.min(6, countBefore + 1), JSON.stringify(versions.map((v) => [v.id, v.reason, v.stops])));
+  r = await put(seen.story, { restoredFrom: 424242 });
+  check("restoring from an unknown version is 404 and changes nothing", r.status === 404);
+
+  // The stack is capped (STORYPRISM_MAX_VERSIONS=6 here).
+  for (let k = 0; k < 8; k++) await put({ ...back, title: `Stand ${k}` }, { force: true });
+  versions = (await jsonOf(await req("GET", `${url}/versions`))).versions;
+  check("the version stack is capped", versions.length === 6, `got ${versions.length}`);
 }
 
 // --- A big story saves (the default 100 kB body limit once made saving fail with 413) --
 const big = structuredClone(reloaded);
 big.stops[0].narrative = "x".repeat(400_000);
-r = await req("PUT", `/api/stories/${u(1)}`, big);
+r = await put(big);
 check("a story well over 100 kB saves", r.status === 200, `got ${r.status}`);
 
 // --- Backup routes -------------------------------------------------------------------

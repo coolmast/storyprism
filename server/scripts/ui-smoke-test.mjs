@@ -427,7 +427,7 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
 
   const current = await jsonFetch(`${BACKEND_URL}/api/stories/${story.id}`);
   await new Promise((r) => setTimeout(r, 20));
-  await jsonFetch(`${BACKEND_URL}/api/stories/${story.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...current, title: `${story.title} other tab` }) });
+  await jsonFetch(`${BACKEND_URL}/api/stories/${story.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...current, baseUpdatedAt: current.updatedAt, title: `${story.title} other tab` }) });
   await titleInput.fill(`${story.title} mine`);
   await page.locator(".save-conflict").waitFor({ timeout: 8000 }).catch(() => {});
   check(`[${tag}] a save on top of another tab's newer version asks what to do`, (await page.locator(".save-conflict").count()) === 1);
@@ -437,6 +437,35 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
   await page.locator(".save-conflict button").nth(1).click();
   await page.waitForTimeout(800);
   check(`[${tag}] "keep my version" overwrites and clears the notice`, (await serverTitle()) === `${story.title} mine` && (await page.locator(".save-conflict").count()) === 0);
+  // --- Version history: look first, apply on purpose, the replaced state stays ---
+  const versionsOf = async () => (await jsonFetch(`${BACKEND_URL}/api/stories/${story.id}/versions`)).versions;
+  const versionTitle = async (id) => (await jsonFetch(`${BACKEND_URL}/api/stories/${story.id}/versions/${id}`)).story.title;
+  await titleInput.fill(`${story.title} current`);
+  for (let i = 0; i < 40 && (await serverTitle()) !== `${story.title} current`; i++) await page.waitForTimeout(200);
+  const older = (await versionsOf())[0];
+  const olderTitle = await versionTitle(older.id);
+  check(`[${tag}] the version stack has an earlier state with a different title`, !!older && olderTitle !== `${story.title} current`, olderTitle);
+  await page.locator(".versions-btn").click();
+  await page.locator(".version-item").first().waitFor({ timeout: 8000 }).catch(() => {});
+  check(`[${tag}] the versions dialog lists earlier versions`, (await page.locator(".version-item").count()) >= 1);
+  await page.locator(".version-item .ai-btn").first().click();
+  await page.waitForTimeout(500);
+  check(`[${tag}] looking at a version shows a notice and loads it into the editor`, (await page.locator(".version-banner").count()) === 1 && (await titleInput.inputValue()) === olderTitle);
+  await page.waitForTimeout(2500);
+  check(`[${tag}] ... without saving anything`, (await serverTitle()) === `${story.title} current`);
+  await page.locator(".version-banner .link-btn").click();
+  await page.waitForTimeout(600);
+  check(`[${tag}] discarding returns to the current story`, (await page.locator(".version-banner").count()) === 0 && (await titleInput.inputValue()) === `${story.title} current`);
+  const stackBefore = (await versionsOf()).length;
+  await page.locator(".versions-btn").click();
+  await page.locator(".version-item").first().waitFor({ timeout: 8000 }).catch(() => {});
+  await page.locator(".version-item .ai-btn").first().click();
+  await page.waitForTimeout(500);
+  await page.locator(".version-banner .save-btn").click();
+  await page.waitForTimeout(1200);
+  check(`[${tag}] applying saves it as the new current version`, (await serverTitle()) === olderTitle && (await page.locator(".version-banner").count()) === 0);
+  const stackAfter = await versionsOf();
+  check(`[${tag}] ... and the replaced state stays on the stack`, stackAfter.length > stackBefore && stackAfter[0].reason === "restore" && (await versionTitle(stackAfter[0].id)) === `${story.title} current`);
   await titleInput.fill(story.title);
   await page.waitForTimeout(2800);
 

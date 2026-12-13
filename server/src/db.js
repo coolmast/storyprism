@@ -87,6 +87,20 @@ db.exec(`
     data TEXT NOT NULL,
     fetched_at TEXT NOT NULL
   );
+
+  -- Earlier states of a story (gzipped JSON), taken before it is overwritten;
+  -- see storyVersions.js.
+  CREATE TABLE IF NOT EXISTS story_versions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    story_id TEXT NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    stops INTEGER NOT NULL DEFAULT 0,
+    photos INTEGER NOT NULL DEFAULT 0,
+    data BLOB NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS story_versions_story ON story_versions(story_id, id);
 `);
 
 // "CREATE TABLE IF NOT EXISTS" above only helps on a brand-new database -
