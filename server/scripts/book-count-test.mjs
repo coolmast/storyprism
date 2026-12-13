@@ -78,7 +78,7 @@ for (let b = 0; b < BOOKS; b++) {
 
   // 3. The preview's -/+ buttons work on cellCount and show photoCount.
   const html = buildBookPreviewHtml(story); // plans the same default product as above
-  const paces = [...html.matchAll(/class="bp-pace" data-stop-id="[^"]*" data-index="(\d+)" data-count="(\d+)"[^>]*>\s*<button[^>]*>[^<]*<\/button>\s*<b>(\d+) /g)];
+  const paces = [...html.matchAll(/class="bp-pace" data-stop-id="[^"]*" data-index="(\d+)" data-count="(\d+)"[^>]*>\s*(?:<span class="bp-tip"[^>]*>)?<button[^>]*>[^<]*<\/button>(?:<\/span>)?\s*<b>(\d+) /g)];
   if (paces.length !== photoSpreads.length) fail(ctx, `preview has ${paces.length} -/+ controls for ${photoSpreads.length} photo spreads`);
   // What -/+ sends back for a pinned spread is its cell count (data-entries), not the shown photo count.
   const entryLists = [...html.matchAll(/class="bp-pace" data-stop-id="([^"]*)" data-index="(\d+)" data-count="\d+" data-entries="([^"]*)"/g)];
@@ -111,6 +111,20 @@ for (let b = 0; b < BOOKS; b++) {
     if (t && t.cellCount !== s.cellCount + delta && !explained && !(delta > 0 && isLast))
       fail(ctx, `${s.stopId} spread ${s.photoIndex}: ${delta > 0 ? "+" : "-"} asked ${s.cellCount + delta} cells, got ${t.cellCount}, no note`);
   }
+
+  // 3b. Every spread shows the -/+ controls, and a button that cannot be used says why:
+  //     it is disabled inside a wrapper that carries the tooltip.
+  const figures = html.split('<figure class="bp-spread"').slice(1);
+  if (figures.length !== plan.spreads.length) fail(ctx, `preview has ${figures.length} spreads, the plan ${plan.spreads.length}`);
+  figures.forEach((f, i) => {
+    const caption = f.slice(f.indexOf("<figcaption>"), f.indexOf("</figcaption>"));
+    if (!/class="bp-pace\b/.test(caption)) fail(ctx, `spread ${i} (${plan.spreads[i]?.kind}) shows no -/+ controls`);
+    for (const m of caption.matchAll(/<button[^>]*\bdisabled\b[^>]*>/g)) {
+      const before = caption.slice(Math.max(0, m.index - 220), m.index);
+      const wrap = before.match(/<span class="bp-tip" title="([^"]*)">$/);
+      if (!wrap || !wrap[1].trim()) fail(ctx, `spread ${i}: a disabled button has no tooltip explaining why`);
+    }
+  });
 
   // 4b. "To previous" on a lone photo: the preview offers it exactly when the
   //     previous spread can take one more; clicking pins that spread at +1 and the

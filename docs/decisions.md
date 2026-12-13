@@ -76,6 +76,13 @@ as the fallback for photos without a date.
 *Why:* fix missing metadata (tags, dates) at the source instead of searching
 the photo by hand.
 
+**The preview's -/+ photo controls are on every spread; a button that cannot
+be used is disabled and says why.** Intro, section openers, info cards, route
+maps and blank pages show the group disabled, with the reason in a tooltip.
+*Why:* a missing button looks like a bug ("why can I not change the count
+here?"); a disabled one with a reason explains the rule. The tooltip sits on a
+wrapper because browsers show none on a disabled button.
+
 **Dialogs are centred with a margin on every side, never a bottom sheet.**
 *Why:* confirmed on a real phone; overrides the original design brief.
 

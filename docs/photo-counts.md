@@ -36,6 +36,11 @@ asks for a count that is off by the squares, and the spread jumps or stays.
    `plan.notes` (`{ stop, spread, asked, got, why }`). Silent clamping makes a
    button look broken. If a -/+ step can never work, the preview disables the
    button (for example "-" on a two-cell spread that holds a heading square).
+   The -/+ group is shown on **every** spread (intro, openers, info cards,
+   route maps, blank pages too); where the count cannot be set the buttons are
+   disabled, and every disabled button explains why in a tooltip (on its
+   `bp-tip` wrapper: browsers show no tooltip on a disabled button itself).
+   `count-test` check 3b enforces both.
 4. New pin fields are nullable columns added with `ensureColumn`, `NULL` =
    automatic, so existing books plan exactly as before.
 5. Planner changes stay opt-in or leave `book-test` snapshots untouched.
