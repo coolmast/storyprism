@@ -40,6 +40,15 @@ asks for a count that is off by the squares, and the spread jumps or stays.
    automatic, so existing books plan exactly as before.
 5. Planner changes stay opt-in or leave `book-test` snapshots untouched.
 
+## "To previous" on a lone photo
+
+A photo spread with a single photo (not the stop's first spread) shows
+"◀ To previous" in the preview, unless the previous spread is already full.
+It is not a new mechanism: it sends the same pin as "+" on the previous spread
+(`prev.cellCount + 1`, later spreads automatic). count-test check 4b plans that
+pin for every such spread and requires the count, no lost photo, and that the
+preview shows the button exactly when it can work.
+
 ## How to test
 
 ```
