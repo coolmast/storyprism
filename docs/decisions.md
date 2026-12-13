@@ -127,9 +127,27 @@ select styling came back because nothing checked them. Rule: a bug fix comes
 with the check that would have caught it (`count-test`, `ui-rules`, a smoke
 check), or the PR says why not.
 
+## Code quality
+
+**Lint everything, enforce a few rules that catch real error classes, and put
+the effort into tests rather than refactoring.** `npm run lint` (oxlint) covers
+server, scripts, tools and web with one config (`.oxlintrc.json`). Rules that
+guard against real faults are errors (unused variables, refs written during
+render, promises nobody handles); style-only findings are not enforced.
+We deliberately do **not**: reformat the whole code base with a formatter,
+chase the large "suspicious"/"style" rule sets, rewrite React effects to
+silence `set-state-in-effect`, or split large files and merge duplicates for
+their own sake. Tidy up files when a change touches them anyway.
+*Why:* the measured findings were mostly convention, not bugs; the only bugs of
+this period were found by `count-test`/logs. The planner is protected by
+`book-test`, but the routes and editor flows are thinly tested, so a
+refactoring there can add bugs nobody sees. Test coverage first, then
+restructuring.
+
 ## Open points
 
 - The preview's opener buttons duplicate the editor's "Opener" fold; remove
   later if the fold proves enough.
 - `ui-rules` and `count-test` are not yet run in CI (a maintainer must add them).
+- After the lint PRs are merged: add `oxc/no-async-endpoint-handlers` and `unicorn/no-array-sort` to `.oxlintrc.json` as errors (the code already complies).
 - Sonar findings are to be worked through in a later pass.
