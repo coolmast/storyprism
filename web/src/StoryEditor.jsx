@@ -8,6 +8,9 @@ import {
   fetchLanguages,
   fetchAiTextModels,
   checkStoryUpdates,
+  fetchStory,
+  fetchStoryVersions,
+  fetchStoryVersion,
   interviewTurn,
   draftFromInterview,
   tripInterviewTurn,
@@ -65,6 +68,12 @@ export default function StoryEditor({ story, onSaved }) {
   const [conflict, setConflict] = useState(null); // the story as saved elsewhere
   const [rev, setRev] = useState(0);
   const [structureKey, setStructureKey] = useState(0);
+  // The version history: the list, and an older version loaded for a look
+  // (nothing is saved until it is applied; autosave waits meanwhile).
+  const [showVersions, setShowVersions] = useState(false);
+  const [versions, setVersions] = useState(null);
+  const [versionsError, setVersionsError] = useState(null);
+  const [previewVersion, setPreviewVersion] = useState(null); // { id, createdAt }
   const [busy, setBusy] = useState(null); // id of photo/stop currently asking AI
   const [aiError, setAiError] = useState(null);
   const [themes, setThemes] = useState([]);
@@ -161,13 +170,15 @@ export default function StoryEditor({ story, onSaved }) {
   const baseRef = useRef(story.updatedAt);
   const inflightRef = useRef(null);
   const conflictRef = useRef(null);
+  const previewRef = useRef(null);
   const mountedRef = useRef(true);
   useEffect(() => {
     draftRef.current = draft;
   });
   useEffect(() => {
     conflictRef.current = conflict;
-  }, [conflict]);
+    previewRef.current = previewVersion;
+  }, [conflict, previewVersion]);
 
   function markDirty(updater) {
     revRef.current += 1;
@@ -177,17 +188,18 @@ export default function StoryEditor({ story, onSaved }) {
   }
 
   // One save request; true when the server has everything the user typed so far.
-  async function saveOnce(force = false) {
+  async function saveOnce(force = false, extra = {}) {
     const sentRev = revRef.current;
     setSaving(true);
     try {
-      const saved = await saveStory(draftRef.current.id, { ...draftRef.current, baseUpdatedAt: baseRef.current, ...(force ? { force: true } : {}) });
+      const saved = await saveStory(draftRef.current.id, { ...draftRef.current, baseUpdatedAt: baseRef.current, ...(force ? { force: true } : {}), ...extra });
       baseRef.current = saved.updatedAt;
       savedRevRef.current = sentRev;
       if (mountedRef.current) {
         setSaveError(null);
         setConflict(null);
-        if (revRef.current === sentRev) {
+        if (extra.restoredFrom != null) setPreviewVersion(null);
+        if (revRef.current === sentRev || extra.restoredFrom != null) {
           setDraft(saved);
           setDirty(false);
           onSaved?.(saved);
@@ -214,6 +226,8 @@ export default function StoryEditor({ story, onSaved }) {
         continue;
       }
       if (conflictRef.current) return false;
+      // An older version is only being looked at: never save that as a normal edit.
+      if (previewRef.current) return true;
       if (revRef.current === savedRevRef.current) return true;
       const p = saveOnce();
       inflightRef.current = p;
@@ -228,10 +242,10 @@ export default function StoryEditor({ story, onSaved }) {
   });
 
   useEffect(() => {
-    if (!dirty || conflict) return undefined;
+    if (!dirty || conflict || previewVersion) return undefined;
     const timer = setTimeout(() => flushRef.current(), saveError ? 8000 : 1500);
     return () => clearTimeout(timer);
-  }, [rev, dirty, conflict, saveError]);
+  }, [rev, dirty, conflict, saveError, previewVersion]);
 
   // Leaving the page with unsaved edits asks first; hiding the tab or leaving
   // the editor saves right away.
@@ -266,6 +280,43 @@ export default function StoryEditor({ story, onSaved }) {
     savedRevRef.current = revRef.current;
     setStructureKey((k) => k + 1);
     onSaved?.(updated);
+  }
+
+  // --- Versions: look at an earlier state, then apply it as a new version ------
+  async function openVersions() {
+    setShowVersions(true);
+    setVersions(null);
+    setVersionsError(null);
+    try {
+      if (!(await flushSave())) throw new Error(t("saveBeforeFailed"));
+      setVersions((await fetchStoryVersions(draftRef.current.id)).versions);
+    } catch (e) {
+      setVersionsError(e.message);
+    }
+  }
+
+  async function lookAtVersion(v) {
+    try {
+      const { story: old } = await fetchStoryVersion(draftRef.current.id, v.id);
+      setDraft(old);
+      setPreviewVersion({ id: v.id, createdAt: v.createdAt });
+      setShowVersions(false);
+    } catch (e) {
+      setVersionsError(e.message);
+    }
+  }
+
+  async function applyVersion() {
+    await saveOnce(false, { restoredFrom: previewVersion.id });
+  }
+
+  async function discardVersion() {
+    try {
+      adoptServerStory(await fetchStory(draftRef.current.id));
+      setPreviewVersion(null);
+    } catch (e) {
+      setAiError(e.message);
+    }
   }
 
   // Another tab saved first: take its version (this tab's edits are dropped) ...
@@ -645,8 +696,12 @@ export default function StoryEditor({ story, onSaved }) {
             <span aria-hidden="true">🔍</span>
             <span className="toolbar-btn-label">{t("previewPdfLayout")}</span>
           </button>
-          <button className="save-btn" onClick={() => flushSave()} disabled={saving || !dirty || !!conflict}>
-            {saving ? t("saving") : saveError ? t("saveRetry") : dirty ? t("saveChanges") : t("saved")}
+          <button className="toolbar-btn versions-btn" onClick={openVersions} disabled={!!previewVersion} title={t("versionsTitle")}>
+            <span aria-hidden="true">🕘</span>
+            <span className="toolbar-btn-label">{t("versionsBtn")}</span>
+          </button>
+          <button className="save-btn" onClick={() => flushSave()} disabled={saving || !dirty || !!conflict || !!previewVersion}>
+            {saving ? t("saving") : saveError ? t("saveRetry") : previewVersion ? t("versionNotApplied") : dirty ? t("saveChanges") : t("saved")}
           </button>
         </div>
       </div>
@@ -657,6 +712,13 @@ export default function StoryEditor({ story, onSaved }) {
           <p>{t("saveConflict")}</p>
           <button type="button" className="ai-btn" onClick={takeTheirVersion}>{t("saveConflictReload")}</button>{" "}
           <button type="button" className="ai-btn" onClick={keepMyVersion}>{t("saveConflictKeep")}</button>
+        </div>
+      )}
+      {previewVersion && (
+        <div className="version-banner" role="status">
+          <p>{t("versionBanner", new Date(previewVersion.createdAt).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }))}</p>
+          <button type="button" className="save-btn" onClick={applyVersion} disabled={saving}>{t("versionApply")}</button>{" "}
+          <button type="button" className="link-btn" onClick={discardVersion}>{t("versionDiscard")}</button>
         </div>
       )}
       {aiError && <p className="error">{aiError}</p>}
@@ -728,7 +790,7 @@ export default function StoryEditor({ story, onSaved }) {
                 : { from: draft.sourceConfig.from, to: draft.sourceConfig.to }
             }
             existingThemeIds={new Set((draft.sourceConfig.themes || []).map((th) => th.id))}
-            disabled={!!conflict}
+            disabled={!!conflict || !!previewVersion}
             beforeWrite={flushSave}
             onAdded={handleThemeSectionAdded}
           />
@@ -739,7 +801,7 @@ export default function StoryEditor({ story, onSaved }) {
         <UnassignedPhotos
           storyId={draft.id}
           stops={draft.stops}
-          disabled={!!conflict}
+          disabled={!!conflict || !!previewVersion}
           beforeWrite={flushSave}
           refreshKey={structureKey}
           onAdded={handlePhotosAdded}
@@ -820,7 +882,7 @@ export default function StoryEditor({ story, onSaved }) {
                       type="button"
                       className="link-btn small stop-filter-btn"
                       onClick={() => setEditingTheme(themeOfStop(stop))}
-                      disabled={!!conflict}
+                      disabled={!!conflict || !!previewVersion}
                       title={t("editFilterTitle")}
                     >
                       ⚙ {t("editFilterBtn")}
@@ -1163,6 +1225,38 @@ export default function StoryEditor({ story, onSaved }) {
       </Modal>
 
       <Modal
+        open={showVersions}
+        onClose={() => setShowVersions(false)}
+        title={t("versionsTitle")}
+        footer={
+          <button type="button" className="link-btn" onClick={() => setShowVersions(false)}>
+            {t("done")}
+          </button>
+        }
+      >
+        <p className="route-embed-hint">{t("versionsHint")}</p>
+        {versionsError && <p className="error">{versionsError}</p>}
+        {!versions && !versionsError && <p className="route-embed-hint">{t("versionsLoading")}</p>}
+        {versions && versions.length === 0 && <p className="route-embed-hint">{t("versionsEmpty")}</p>}
+        {versions && (
+          <ul className="version-list">
+            {versions.map((v) => (
+              <li key={v.id} className="version-item">
+                <div>
+                  <strong>{new Date(v.createdAt).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}</strong>
+                  <span className="version-meta">
+                    {t(`versionReason_${v.reason}`) || v.reason} · {t("versionCounts", v.stops, v.photos)}
+                  </span>
+                  {v.title && <span className="version-meta">{v.title}</span>}
+                </div>
+                <button type="button" className="ai-btn" onClick={() => lookAtVersion(v)}>{t("versionView")}</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Modal>
+
+      <Modal
         open={showSettings}
         onClose={() => setShowSettings(false)}
         title={t("storySettings")}
@@ -1181,7 +1275,7 @@ export default function StoryEditor({ story, onSaved }) {
               type="button"
               className="ai-btn"
               onClick={handleCheckUpdates}
-              disabled={checkingUpdates || !!conflict}
+              disabled={checkingUpdates || !!conflict || !!previewVersion}
             >
               {checkingUpdates ? t("checkingUpdates") : t("checkUpdatesBtn")}
             </button>

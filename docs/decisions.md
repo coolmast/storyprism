@@ -215,6 +215,30 @@ a section out of the book and the preview without touching anything in it
 - Undo: the preview lists hidden sections at the top (re-add chip), each
   section has an eye button in the editor, and "Hide section" is in the preview.
 
+## Version history, and a save needs a base version
+
+`PUT /api/stories/:id` replaces the whole story and removes sections the
+payload does not list, so a stale copy (a tab open for hours, an old editor
+page) silently undoes later work: split sections and excluded photos come back
+as they were. Two rules against that:
+- A save without `baseUpdatedAt` is refused (428). Older editor pages therefore
+  fail loudly ("reload the page") instead of overwriting.
+- Before a save overwrites, the state it replaces is kept in `story_versions`
+  (gzipped JSON of the story plus the raw section and photo rows): at most one
+  every 3 minutes while editing, always when a save removes sections, forces an
+  overwrite or restores a version. The newest 150 per story are kept
+  (`STORYPRISM_MAX_VERSIONS`, `STORYPRISM_VERSION_MIN_INTERVAL_MS`). Versions are
+  not part of backups.
+- An older version is first only *loaded* into the editor (banner, autosave
+  paused, nothing written). "Apply as new version" saves it with `restoredFrom`;
+  the server then keeps the state it replaces as a version too, so nothing on the
+  stack is ever lost by restoring. Restoring re-creates photo rows that were
+  deleted since (from the raw rows in the version), makes each section hold
+  exactly the photos of the version, and restores `source_config`.
+- Not versioned: what the direct-write actions change on their own (adding a
+  section, filter edits, new photos) is only captured by the next save's snapshot.
+  Edits made while a version is shown are part of what "apply" saves.
+
 ## Open points
 
 - The preview's opener buttons duplicate the editor's "Opener" fold; remove

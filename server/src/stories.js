@@ -667,7 +667,11 @@ const insertInfoCardStmt = db.prepare(`
 `);
 const touchStoryStmt = db.prepare("UPDATE stories SET updated_at = @now WHERE id = @id");
 
-export function updateStory(id, data) {
+// `restore` (storyVersions.getVersion): the save brings back an older version.
+// The editor sends the version as its draft; photos whose rows were deleted
+// since are re-created from the version's raw rows, and each section holds
+// exactly the photos the draft lists.
+export function updateStory(id, data, { restore = null } = {}) {
   const existing = getStory(id);
   if (!existing) return null;
   const now = new Date().toISOString();
@@ -757,7 +761,7 @@ export function updateStory(id, data) {
       clearFeaturedStmt.run({ stopId: stop.id });
       // Position comes from array order, not a client-sent field: the
       // editor's drag-to-reorder just reorders this array client-side.
-      (stop.photos ?? []).forEach((photo, index) => {
+      if (!restore) (stop.photos ?? []).forEach((photo, index) => {
         updatePhotoStmt.run({
           id: photo.id,
           stopId: stop.id,
@@ -839,6 +843,39 @@ export function updateStory(id, data) {
         });
       });
     });
+
+    if (restore) {
+      const rawPhotos = new Map(restore.rows.photos.map((r) => [r.id, r]));
+      const rawStops = new Map(restore.rows.stops.map((r) => [r.id, r]));
+      const hasPhoto = db.prepare("SELECT 1 FROM stop_photos WHERE id = ?");
+      const insertRaw = db.prepare(
+        "INSERT INTO stop_photos (id, stop_id, photo_uid, hash, width, height, position, caption, included, title, place_label, manual) VALUES (@id, @stopId, @photoUid, @hash, @width, @height, 0, '', 1, @title, @placeLabel, @manual)"
+      );
+      for (const stop of stopsData) {
+        const raw = rawStops.get(stop.id);
+        if (raw) db.prepare("UPDATE stops SET theme_id = ? WHERE id = ?").run(raw.theme_id ?? null, stop.id);
+        (stop.photos ?? []).forEach((photo, index) => {
+          if (!hasPhoto.get(photo.id)) {
+            const r = rawPhotos.get(photo.id);
+            if (!r) return;
+            insertRaw.run({ id: r.id, stopId: stop.id, photoUid: r.photo_uid, hash: r.hash, width: r.width, height: r.height, title: r.title || "", placeLabel: r.place_label || "", manual: r.manual ? 1 : 0 });
+          }
+          updatePhotoStmt.run({
+            id: photo.id,
+            stopId: stop.id,
+            caption: photo.caption ?? "",
+            included: photo.included === false ? 0 : 1,
+            featured: photo.featured ? 1 : 0,
+            bookBig: photo.bookBig ? 1 : 0,
+            bookShowCaption: photo.bookShowCaption ? 1 : 0,
+            position: index,
+          });
+        });
+        const listed = (stop.photos ?? []).map((p) => p.id);
+        db.prepare(`DELETE FROM stop_photos WHERE stop_id = ? AND id NOT IN (${listed.map(() => "?").join(",") || "NULL"})`).run(stop.id, ...listed);
+      }
+      db.prepare("UPDATE stories SET source_config = ? WHERE id = ?").run(restore.story.sourceConfig ? JSON.stringify(restore.story.sourceConfig) : null, id);
+    }
 
     // Prune stops no longer present (e.g. a "remove section" the user
     // triggered client-side) - guarded on a non-empty array so a client

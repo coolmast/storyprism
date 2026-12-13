@@ -47,6 +47,7 @@ import { fetchArticleText } from "./article.js";
 import { stravaWidgetImage } from "./stravaWidget.js";
 import { DATA_DIR } from "./paths.js";
 import { db } from "./db.js";
+import { snapshotStory, listVersions, getVersion } from "./storyVersions.js";
 import { log, requestContext, shortId } from "./log.js";
 import { VERSION } from "./version.js";
 
@@ -393,17 +394,44 @@ app.post("/api/stories/import", (req, res) => {
 // A save carries `baseUpdatedAt`: the version the editor started from. If the
 // story has been saved from elsewhere since (a second tab or device), the save
 // is refused with 409 and the current story, so nothing is overwritten
-// silently. `force: true` overwrites on purpose ("keep my version"). Clients
-// that send no baseUpdatedAt (older ones, scripts) save as before.
+// silently. `force: true` overwrites on purpose ("keep my version"). A save
+// without `baseUpdatedAt` is refused (428): an editor page from before this
+// existed would overwrite with whatever it loaded hours ago.
+// `restoredFrom` (a version id) saves an older version as the new current one.
+// Before anything is overwritten the current state goes on the version stack.
 app.put("/api/stories/:id", (req, res) => {
   const current = getStory(req.params.id);
   if (!current) return res.status(404).json({ error: "Not found" });
-  const { baseUpdatedAt, force } = req.body || {};
-  if (baseUpdatedAt && !force && baseUpdatedAt !== current.updatedAt) {
+  const { baseUpdatedAt, force, restoredFrom } = req.body || {};
+  if (!baseUpdatedAt) {
+    return res.status(428).json({ error: "This editor page is out of date. Reload the page; the changes in this tab have not been saved.", code: "version-required" });
+  }
+  if (!force && baseUpdatedAt !== current.updatedAt) {
     return res.status(409).json({ error: "This story was changed elsewhere since you opened it.", conflict: true, story: current });
   }
-  const story = updateStory(req.params.id, req.body);
-  res.json(story);
+  let restore = null;
+  if (restoredFrom != null) {
+    restore = getVersion(req.params.id, Number(restoredFrom));
+    if (!restore) return res.status(404).json({ error: "Unknown version" });
+  }
+  const ids = new Set((req.body.stops || []).map((s) => s.id));
+  const removesSections = ids.size > 0 && current.stops.some((s) => !ids.has(s.id));
+  snapshotStory(req.params.id, restore ? "restore" : force ? "overwrite" : removesSections ? "sections-removed" : "auto", {
+    always: !!restore || !!force || removesSections,
+  });
+  res.json(updateStory(req.params.id, req.body, { restore }));
+});
+
+// The version stack of a story: summaries, and one version to look at (the
+// story as it was; the editor loads it as a draft, nothing changes until it is saved).
+app.get("/api/stories/:id/versions", (req, res) => {
+  if (!getStory(req.params.id)) return res.status(404).json({ error: "Not found" });
+  res.json({ versions: listVersions(req.params.id) });
+});
+app.get("/api/stories/:id/versions/:versionId", (req, res) => {
+  const v = getVersion(req.params.id, Number(req.params.versionId));
+  if (!v) return res.status(404).json({ error: "Unknown version" });
+  res.json({ id: v.id, createdAt: v.createdAt, reason: v.reason, story: v.story });
 });
 
 app.delete("/api/stories/:id", (req, res) => {
