@@ -198,6 +198,23 @@ pending save themselves. Rules that keep this safe:
 - Lists that depend on the story's content (photos not in any section) reload
   on `structureKey`, not on `updatedAt`, which now changes with every autosave.
 
+## Hiding a section
+
+`stops.book_hidden` (`ensureColumn`, default 0: existing books unchanged) takes
+a section out of the book and the preview without touching anything in it
+(text, pins, layout choices, photos). Rules:
+- The plan is built with the hidden sections in it and their spreads are taken
+  out afterwards. So no other section's layout, photo count or page can change
+  because of hiding; `count-test` compares every visible section's spreads with
+  the book planned without hiding.
+- A spread shared by two sections (a section opening on the right page) stays,
+  and only the hidden section's page is left empty (its elements are removed by
+  position). Page 1 stays empty if its section is hidden.
+- The page count follows the visible spreads. The cover, intro and outro
+  backdrops no longer pick photos of hidden sections.
+- Undo: the preview lists hidden sections at the top (re-add chip), each
+  section has an eye button in the editor, and "Hide section" is in the preview.
+
 ## Open points
 
 - The preview's opener buttons duplicate the editor's "Opener" fold; remove

@@ -503,6 +503,7 @@ export default function StoryEditor({ story, onSaved }) {
     else if (target === "chapter") updateStop(stopId, { bookHideText: hidden });
     else if (target === "start-right") updateStop(stopId, { bookStartRight: hidden });
     else if (target === "chapter-tall") updateStop(stopId, { bookChapterStyle: hidden ? "tall" : null });
+    else if (target === "stop-hidden") updateStop(stopId, { bookHidden: !!hidden });
     else if (target === "chapter-count") updateStop(stopId, { bookChapterCount: count });
     else if (target === "start-count") updateStop(stopId, field === "left" ? { bookStartLeftCount: count } : { bookStartRightCount: count });
     else if (target === "card-count")
@@ -762,7 +763,7 @@ export default function StoryEditor({ story, onSaved }) {
         const summaryThumb = includedPhotos.find((p) => p.thumbUrl) || stop.photos.find((p) => p.thumbUrl);
 
         return (
-          <section key={stop.id} className={`stop-editor ${isCollapsed ? "collapsed" : ""}`}>
+          <section key={stop.id} className={`stop-editor ${isCollapsed ? "collapsed" : ""}${stop.bookHidden ? " hidden-in-book" : ""}`}>
             <div className="stop-summary-row">
               {draft.stops.length > 1 && (
                 <span className="stop-drag-handle" title={t("dragHandleTitle")} aria-hidden="true">
@@ -832,6 +833,17 @@ export default function StoryEditor({ story, onSaved }) {
                   )}
                 </div>
               )}
+              {stop.bookHidden && <span className="stop-hidden-badge">{t("sectionHiddenBadge")}</span>}
+              <button
+                type="button"
+                className={`stop-remove-btn stop-hide-btn${stop.bookHidden ? " on" : ""}`}
+                title={stop.bookHidden ? t("showSection") : t("hideSection")}
+                aria-label={stop.bookHidden ? t("showSection") : t("hideSection")}
+                aria-pressed={!!stop.bookHidden}
+                onClick={() => updateStop(stop.id, { bookHidden: !stop.bookHidden })}
+              >
+                {stop.bookHidden ? "🙈" : "👁"}
+              </button>
             </div>
 
             {!isCollapsed && (

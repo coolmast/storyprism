@@ -316,7 +316,7 @@ export function buildBookPreviewHtml(story) {
                 ? ` <button type="button" class="bp-reset" data-stop-id="${escapeHtml(stop.id)}" title="Let the photos of this stop be paced automatically again">↺ Auto</button>`
                 : ""
             }</span>
-            ${tallChapterBtn(stop)}${startRightBtn(stop)}
+            ${tallChapterBtn(stop)}${startRightBtn(stop)}${toggleBtn({ target: "stop-hidden", stopId: stop.id }, true, "Hide section")}
             <select class="bp-override" data-stop-id="${escapeHtml(stop.id)}">
               <option value="">Automatic</option>
               ${layoutOptions

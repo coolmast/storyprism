@@ -342,8 +342,13 @@ export function planBook(story, { product: productId, strings } = {}) {
     return { layoutId, elements: [...elements, ...captions], paper: paper || "#ffffff" };
   };
 
-  const allIncluded = story.stops.flatMap((s) => s.photos.filter((p) => p.included));
-  const featured = story.stops.map((s) => s.photos.find((p) => p.included && p.featured)).filter(Boolean);
+  // Sections the user hid (stop.bookHidden) stay in the plan while it is built,
+  // so no other section's layout changes; their spreads are taken out
+  // afterwards (see below). The cover and backdrops do not use their photos.
+  const hiddenStopIds = new Set(story.stops.filter((s) => s.bookHidden).map((s) => s.id));
+  const bookStops = hiddenStopIds.size ? story.stops.filter((s) => !hiddenStopIds.has(s.id)) : story.stops;
+  const allIncluded = bookStops.flatMap((s) => s.photos.filter((p) => p.included));
+  const featured = bookStops.map((s) => s.photos.find((p) => p.included && p.featured)).filter(Boolean);
   const coverPool = featured.length ? featured : allIncluded;
 
   // Intro spread: story title + intro text over a photo from the trip.
@@ -775,6 +780,8 @@ export function planBook(story, { product: productId, strings } = {}) {
         layoutId: "shared-start",
         layoutLabel: left.pageOne ? "New section on page 1" : "New section on the right page",
         ...(left.pageOne ? { firstPage: true } : {}),
+        // Whose photos stand on the left page (the previous section's last ones).
+        leftStopId: left.stopId || null,
         startCounts: {
           stopId: stop.id,
           // Nothing to the left of page 1: no left-page count.
@@ -854,7 +861,7 @@ export function planBook(story, { product: productId, strings } = {}) {
           lines = [];
         }
         flush();
-        carry = { photos: tail.filter((p) => !p.__tile), headings, title: titleOpen ? stop.heading : null, available: real };
+        carry = { photos: tail.filter((p) => !p.__tile), headings, title: titleOpen ? stop.heading : null, available: real, stopId: stop.id };
       }
     }
     flush();
@@ -873,6 +880,47 @@ export function planBook(story, { product: productId, strings } = {}) {
     const rest = stopSpreads.length ? out : out.slice(1);
     spreads.push(...lead, ...routeSpreads, ...rest);
   });
+
+  // Hidden sections: their spreads go. On a spread shared with a neighbour
+  // (a section opening on the right page) only the hidden section's page
+  // goes blank; the neighbour keeps exactly the layout it had.
+  if (hiddenStopIds.size) {
+    const mid = spreadSize.w / 2;
+    const eps = spreadSize.w * 0.004;
+    const headingOf = (id) => story.stops.find((x) => x.id === id)?.heading;
+    const blankHalf = (sp, side) => {
+      const elements = sp.elements.filter((el) => {
+        const f = el.frame;
+        if (!f) return true;
+        return side === "left" ? f.x + f.w > mid + eps : f.x < mid - eps;
+      });
+      const counts = sp.startCounts && { ...sp.startCounts, [side]: null, [`${side}Pinned`]: false, [`${side}Max`]: null };
+      return {
+        ...sp,
+        elements,
+        startCounts: counts,
+        // the page that stays belongs to the neighbour: it is shown under that section
+        ...(side === "right" ? { stopId: sp.leftStopId, stopHeading: headingOf(sp.leftStopId), toggle: undefined } : {}),
+        layoutLabel: `${sp.layoutLabel} (${side} page blank: section hidden)`,
+      };
+    };
+    const kept = [];
+    for (const sp of spreads) {
+      if (sp.kind === "shared") {
+        const leftHidden = !!sp.leftStopId && hiddenStopIds.has(sp.leftStopId);
+        const rightHidden = hiddenStopIds.has(sp.stopId);
+        if (leftHidden && rightHidden) continue;
+        kept.push(leftHidden ? blankHalf(sp, "left") : rightHidden ? blankHalf(sp, "right") : sp);
+      } else if (!(sp.stopId && hiddenStopIds.has(sp.stopId))) kept.push(sp);
+    }
+    spreads.splice(0, spreads.length, ...kept);
+    if (pageOneStop && hiddenStopIds.has(pageOneStop)) firstPage = null; // page 1 stays empty
+    for (let i = hiddenItems.length - 1; i >= 0; i--) if (hiddenItems[i].stopId && hiddenStopIds.has(hiddenItems[i].stopId)) hiddenItems.splice(i, 1);
+    for (let i = notes.length - 1; i >= 0; i--) if (hiddenStopIds.has(notes[i].stop)) notes.splice(i, 1);
+  }
+  // Re-addable from the preview.
+  for (const stop of story.stops)
+    if (hiddenStopIds.has(stop.id)) hiddenItems.push({ label: `Section · ${stop.heading || "?"}`, toggle: { target: "stop-hidden", stopId: stop.id } });
 
   if (story.outro && story.bookHideOutro) hiddenItems.push({ label: "Outro", toggle: { target: "outro" } });
   if (story.outro && !story.bookHideOutro) {
