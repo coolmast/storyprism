@@ -360,6 +360,7 @@ export default function StoryEditor({ story, onSaved }) {
 
   // Remove / re-add a text part of the printed book (from the preview).
   const handleBookToggle = useCallback(({ target, stopId, cardIndex, hidden, count, field }) => {
+    logClient("preview-toggle", draft.id, { target, stop: stopId ? String(stopId).slice(0, 8) : undefined, count });
     if (target === "intro") markDirty((d) => ({ ...d, bookHideIntro: hidden }));
     else if (target === "outro") markDirty((d) => ({ ...d, bookHideOutro: hidden }));
     else if (target === "chapter") updateStop(stopId, { bookHideText: hidden });
@@ -385,6 +386,9 @@ export default function StoryEditor({ story, onSaved }) {
             : { ...s, infoCards: (s.infoCards || []).map((c, i) => (i === cardIndex ? { ...c, bookHidden: hidden } : c)) }
         ),
       }));
+    // A button of a newer preview than this editor knows (the page is older
+    // than the server): say so instead of doing nothing.
+    else showToast(t("previewOutdated"), { tone: "bad" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

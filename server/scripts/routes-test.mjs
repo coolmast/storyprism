@@ -19,7 +19,7 @@ const port = await new Promise((resolve) => {
 const env = { ...process.env, STORYPRISM_DATA_DIR: dir, PORT: String(port), HOST: "127.0.0.1", PHOTOPRISM_BASE_URL: "http://127.0.0.1:1", LOG_LEVEL: "error" };
 env.OPENAI_API_KEY = "test-key-1"; // never used: no AI route is called here
 env.ANTHROPIC_API_KEY = "test-key-2";
-delete env.AI_PROVIDER;
+env.AI_PROVIDER = ""; // empty, not deleted: server/.env must not fill it in
 delete env.PHOTOPRISM_USERNAME;
 delete env.PHOTOPRISM_APP_PASSWORD;
 

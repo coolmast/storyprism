@@ -417,9 +417,22 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
   await page.locator(".editor-toolbar .toolbar-btn").first().click();
   await page.waitForTimeout(300);
   check(`[${tag}] book preview drawer opens`, await page.locator(".pdf-live-preview").isVisible());
+  // A preview button this editor does not know (page older than the server) says so.
+  await page.locator(".pdf-live-preview iframe").waitFor({ timeout: 8000 });
+  await page.frameLocator(".pdf-live-preview iframe").locator("body").evaluate(() => parent.postMessage({ type: "book-toggle", toggle: { target: "from-the-future" } }, "*"));
+  await page.waitForTimeout(300);
+  check(`[${tag}] an unknown preview button tells the user to reload instead of doing nothing`, (await page.locator(".ui-toast-bad").count()) > 0);
   await page.locator(".pdf-live-close").click();
   await page.waitForTimeout(200);
   check(`[${tag}] book preview drawer closes`, (await page.locator(".pdf-live-preview").count()) === 0);
+
+  // --- A deployment while the page is open: the next check shows the reload banner ---
+  check(`[${tag}] no reload banner while the server version is unchanged`, (await page.locator(".update-banner").count()) === 0);
+  await page.route("**/api/version", (route) => route.fulfill({ json: { version: "next", commit: "deployed-while-open" } }));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await page.waitForTimeout(500);
+  check(`[${tag}] a changed server version shows the reload banner`, (await page.locator(".update-banner").count()) === 1);
+  await page.unroute("**/api/version");
 
   // --- Remove-section confirmation modal (cancel, never confirm) ---
   const removeSectionBtn = page.locator(".link-btn.danger.small").first();
