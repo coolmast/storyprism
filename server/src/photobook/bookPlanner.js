@@ -426,8 +426,12 @@ export function planBook(story, { product: productId, strings } = {}) {
     const reserve = (stop.subheadings || []).some((h) => String(h.title || "").trim()) ? 2 : 0;
     if (stop.bookChapterStyle === "tall" && !left && hasText && included.length >= 3 + reserve) {
       // Anne's grids take up to 8 beside the tall photo; the other styles a page worth.
-      let take = Math.min(included.length - reserve, anne ? 9 : 1 + Math.min(pageStyle.perPage, 6));
-      if (!reserve && included.length - take === 1) take += 1; // never leave one photo behind
+      // A count the user set (bookChapterCount: the tall photo plus the ones beside it) wins.
+      const openerMax = Math.min(included.length - reserve, anne ? 9 : 1 + Math.min(pageStyle.perPage, 6));
+      const openerWanted = Number.isInteger(stop.bookChapterCount) && stop.bookChapterCount >= 1 ? Math.max(3, stop.bookChapterCount) : null;
+      let take = openerWanted ? Math.min(openerWanted, openerMax) : openerMax;
+      if (openerWanted && take !== openerWanted) notes.push({ stop: stop.id, spread: "opener", asked: openerWanted, got: take, why: "not-enough-photos" });
+      if (!openerWanted && !reserve && included.length - take === 1) take += 1; // never leave one photo behind
       let picked = included.slice(0, take);
       if (pickTallPhoto(picked) < 0) {
         const later = included.slice(take);
@@ -438,7 +442,7 @@ export function planBook(story, { product: productId, strings } = {}) {
       const result = picked
         ? opener(spreadSize, { ...baseCtx, variant: 0 }, { photos: picked, title: stop.heading, narrative: stop.narrative, pullQuote: stop.pullQuote })
         : null;
-      if (result) tallChapter = { picked, result };
+      if (result) tallChapter = { picked, result, max: openerMax, pinned: openerWanted != null };
     }
 
     let pool = included;
@@ -456,6 +460,7 @@ export function planBook(story, { product: productId, strings } = {}) {
         toggle: { target: "chapter", stopId: stop.id },
         layoutId: anne ? "anne-chapter" : "tall-chapter",
         layoutLabel: "Opener: tall photo + text",
+        openerCounts: { stopId: stop.id, count: tallChapter.picked.length, min: 3, max: Math.max(tallChapter.max, tallChapter.picked.length), pinned: tallChapter.pinned },
         elements: [...tallChapter.result.elements, ...tallChapter.result.elements.flatMap((el) => captionOverlaysFor(el, baseCtx))],
         paper: tallChapter.result.paper,
       });

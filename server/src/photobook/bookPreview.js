@@ -143,7 +143,7 @@ export function buildBookPreviewHtml(story) {
   // Spreads whose photos are not set with −/+ still show the group, disabled,
   // with the reason - so the controls look the same everywhere.
   const LOCKED_WHY = {
-    chapter: "The photos of a section opener follow the opener layout and cannot be counted here. Pick another opener in the section's Opener options.",
+    chapter: "This opener shows its story text over one background photo, so there is no count to set. The \"Opener: tall photo + text\" layout has one.",
     intro: "The intro shows one background photo; change it under Cover & backgrounds.",
     outro: "The outro shows one background photo; change it under Cover & backgrounds.",
     info: "An info card page has a fixed layout; its photos cannot be counted here.",
@@ -187,6 +187,20 @@ export function buildBookPreviewHtml(story) {
         ${pinned ? btn(field, null, "↺ Auto", "Choose this number automatically again", false, "bp-reset-spread") : ""}
       </span>`;
     return group("left", "Left page", c.left, c.leftPinned, c.leftMax) + (c.right != null ? group("right", "Right page", c.right, c.rightPinned, c.rightMax) : "");
+  };
+
+  // The tall-photo section opener: how many photos it shows (the tall one
+  // plus the grid beside it). Once set, ↺ Auto.
+  const openerControls = (s) => {
+    const o = s.openerCounts;
+    const btn = (count, text, title, whyNot, cls = "") =>
+      paceBtn(`${cls ? `class="${cls}" ` : ""}data-opener="${escapeHtml(JSON.stringify({ stopId: o.stopId, count }))}"`, text, title, whyNot);
+    return `<span class="bp-pace bp-opener">
+        ${btn(o.count - 1, "−", "Fewer photos on the opener", o.count <= o.min && `The opener needs the tall photo plus at least ${o.min - 1} more.`)}
+        <b>${o.count} 📷${o.pinned ? " 📌" : ""}</b>
+        ${btn(o.count + 1, "+", "More photos on the opener", o.count >= o.max && `At most ${o.max} photos fit on this opener (or the section has no more photos).`)}
+        ${o.pinned ? btn(null, "↺ Auto", "Let the number of photos on the opener be chosen automatically again", false, "bp-reset-spread") : ""}
+      </span>`;
   };
 
   const pacingControls = (s) => {
@@ -260,7 +274,7 @@ export function buildBookPreviewHtml(story) {
     const photoIds = [...new Set(s.elements.filter((el) => el.kind === "image" && el.photo && !el.photo.__tile).map((el) => el.photo.id))];
     return `<figure class="bp-spread" data-photo-ids="${escapeHtml(photoIds.join(","))}">
       <div class="bp-canvas">${inlineSvg(s, plan.spreadSize, `spread-${i}`)}<span class="bp-fold"></span></div>
-      <figcaption><span>${first + i * 2}–${first + i * 2 + 1} · ${label}</span>${s.kind === "photos" ? pacingControls(s) + spreadLayoutSelect(s) : s.kind === "shared" ? startControls(s) : hostControls(s)}${
+      <figcaption><span>${first + i * 2}–${first + i * 2 + 1} · ${label}</span>${s.kind === "photos" ? pacingControls(s) + spreadLayoutSelect(s) : s.kind === "shared" ? startControls(s) : s.openerCounts ? openerControls(s) : hostControls(s)}${
         s.toggle ? toggleBtn(s.toggle, true, "✕ Remove from book") : ""
       }</figcaption>
     </figure>`;
@@ -403,6 +417,12 @@ ${fontHead(plan.fonts)}
     if (start && !start.disabled) {
       var sd = JSON.parse(start.dataset.start);
       parent.postMessage({ type: "book-toggle", toggle: { target: "start-count", stopId: sd.stopId, field: sd.field, count: sd.count } }, "*");
+      return;
+    }
+    var opener = e.target.closest && e.target.closest(".bp-opener button");
+    if (opener && !opener.disabled) {
+      var od = JSON.parse(opener.dataset.opener);
+      parent.postMessage({ type: "book-toggle", toggle: { target: "chapter-count", stopId: od.stopId, count: od.count } }, "*");
       return;
     }
     var host = e.target.closest && e.target.closest(".bp-host button");

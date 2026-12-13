@@ -32,6 +32,7 @@ function randomBook(pack) {
     const stop = { id: `s${s}`, heading: `Abschnitt ${s}`, photos, infoCards: [], subheadings: [], embeds: [] };
     if (rnd() < 0.4) stop.narrative = text;
     if (s > 0 && rnd() < 0.4) stop.bookStartRight = true;
+    if (stop.narrative && rnd() < 0.5) stop.bookChapterStyle = "tall";
     if (n > 8 && rnd() < 0.5) stop.subheadings.push({ id: `h${s}`, title: `UNIQ-${s}`, subtitle: "x", style: pick(["line", "tile", "rect", "side"]), afterPhotoId: `p${s}-${int(1, n - 2)}` });
     if (n > 8 && rnd() < 0.4) stop.infoCards.push({ id: `c${s}`, placeName: "Schloss", summary: "Eine Burg. Sehr alt.", facts: [], afterPhotoId: `p${s}-${int(1, n - 2)}`, bookSize: "compact", ...(rnd() < 0.5 ? { bookHostCount: int(2, 6) } : {}), ...(rnd() < 0.4 ? { bookCardStyle: pick(["tall-left", "tall-right"]) } : {}) });
     if (rnd() < 0.35) stop.bookSpreadCounts = Array.from({ length: int(1, 4) }, () => (rnd() < 0.6 ? { count: int(2, 8) } : null));
@@ -125,6 +126,24 @@ for (let b = 0; b < BOOKS; b++) {
       if (!wrap || !wrap[1].trim()) fail(ctx, `spread ${i}: a disabled button has no tooltip explaining why`);
     }
   });
+
+  // 3c. The tall opener's photo count: shown as the plan says, and -/+ (pinning
+  //     count +/- 1) gives exactly that many unless the planner explains why not.
+  for (const o of plan.spreads.filter((x) => x.openerCounts)) {
+    const { stopId, count, min, max } = o.openerCounts;
+    if (o.photoCount !== undefined && o.photoCount !== count) fail(ctx, `${stopId} opener: counts say ${count}`);
+    const drawn = new Set(o.elements.filter((el) => el.kind === "image" && el.photo && !el.photo.__tile).map((el) => el.photo.id)).size;
+    if (drawn !== count) fail(ctx, `${stopId} opener: shows ${count} photos in the controls but draws ${drawn}`);
+    if (!(html.includes(`data-opener="{&quot;stopId&quot;:&quot;${stopId}&quot;,&quot;count&quot;:${count + 1}}"`))) fail(ctx, `${stopId} opener: preview has no "+" sending ${count + 1}`);
+    for (const target of [count + 1, count - 1]) {
+      if (target < min || target > max) continue;
+      const again = planBook({ ...story, stops: story.stops.map((x) => (x.id === stopId ? { ...x, bookChapterCount: target } : x)) }, {});
+      const t = again.spreads.find((x) => x.openerCounts?.stopId === stopId);
+      const explained = again.notes?.some((n) => n.stop === stopId && n.spread === "opener");
+      if (t && t.openerCounts.count !== target && !explained) fail(ctx, `${stopId} opener: asked ${target} photos, got ${t.openerCounts.count}, no note`);
+      if (t && !t.openerCounts.pinned) fail(ctx, `${stopId} opener: a set count is not reported as pinned`);
+    }
+  }
 
   // 4b. "To previous" on a lone photo: the preview offers it exactly when the
   //     previous spread can take one more; clicking pins that spread at +1 and the
