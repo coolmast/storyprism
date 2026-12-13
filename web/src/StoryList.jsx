@@ -1,8 +1,10 @@
+import { useRef } from "react";
 import { useI18n } from "./i18n.jsx";
 import { EmptyState } from "./ui/index.js";
 
-export default function StoryList({ stories, onOpen, onDelete, onCreateNew }) {
+export default function StoryList({ stories, onOpen, onDelete, onCreateNew, onImport }) {
   const { t, locale } = useI18n();
+  const fileRef = useRef(null);
   if (stories.length === 0) {
     return (
       <EmptyState
@@ -21,6 +23,23 @@ export default function StoryList({ stories, onOpen, onDelete, onCreateNew }) {
   }
 
   return (
+    <>
+    <div className="story-list-tools">
+      <button type="button" className="link-btn" onClick={() => fileRef.current?.click()}>
+        {t("importStory")}
+      </button>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="application/json,.json"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) onImport?.(f);
+        }}
+      />
+    </div>
     <ul className="story-list">
       {stories.map((s) => (
         <li key={s.id} className="story-card">
@@ -30,11 +49,15 @@ export default function StoryList({ stories, onOpen, onDelete, onCreateNew }) {
               {t("storyCardMeta", s.albumTitle, s.stopCount, new Date(s.updatedAt).toLocaleDateString(locale))}
             </span>
           </button>
+          <a className="story-card-export" href={`/api/stories/${s.id}/export`} download title={t("exportStoryTitle")} aria-label={t("exportStoryTitle")}>
+            ⤓
+          </a>
           <button className="story-card-delete" onClick={() => onDelete(s.id)} title={t("deleteStoryTitle")}>
             ✕
           </button>
         </li>
       ))}
     </ul>
+    </>
   );
 }

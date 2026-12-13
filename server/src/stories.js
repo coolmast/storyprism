@@ -863,3 +863,113 @@ export function getMatchingPhotosForPlace(stopId, placeName) {
 export function deleteStory(id) {
   return db.prepare("DELETE FROM stories WHERE id = ?").run(id).changes > 0;
 }
+
+// --- Backup / restore ---------------------------------------------------------
+// A story as one JSON file: all its texts and settings plus references to the
+// photos (PhotoPrism uid + hash), never the photo files and never a secret.
+// Importing always creates a NEW story with fresh ids, so it doubles as
+// "duplicate this story".
+const EXPORT_FORMAT = "storyprism-story";
+const EXPORT_VERSION = 1;
+const IMPORT_LIMITS = { stops: 500, photosPerStop: 5000 };
+
+export function exportStory(id, build = null) {
+  const story = getStory(id);
+  if (!story) return null;
+  // Photo title / place label are not part of the editor's story, but place
+  // suggestions and info-card photo matching need them after a restore.
+  const meta = db.prepare("SELECT id, title, place_label FROM stop_photos WHERE stop_id IN (SELECT id FROM stops WHERE story_id = ?)").all(id);
+  const byId = new Map(meta.map((m) => [m.id, m]));
+  for (const stop of story.stops) {
+    for (const p of stop.photos) {
+      const m = byId.get(p.id);
+      p.title = m?.title || "";
+      p.placeLabel = m?.place_label || "";
+      delete p.thumbUrl; // derived from the hash
+      delete p.fullUrl;
+    }
+  }
+  return { format: EXPORT_FORMAT, formatVersion: EXPORT_VERSION, exportedAt: new Date().toISOString(), app: build, story };
+}
+
+const isId = (v) => typeof v === "string" && /^[\w-]{1,64}$/.test(v);
+
+// Returns the new story. Throws an Error with .status 400 for a file that is
+// not a Storyprism backup.
+export function importStory(file) {
+  const bad = (msg) => Object.assign(new Error(msg), { status: 400 });
+  if (!file || file.format !== EXPORT_FORMAT) throw bad("Not a Storyprism story file");
+  if (!(file.formatVersion <= EXPORT_VERSION)) throw bad("This file is from a newer version of Storyprism");
+  const src = file.story;
+  if (!src || !Array.isArray(src.stops)) throw bad("The file has no story");
+  if (src.stops.length > IMPORT_LIMITS.stops) throw bad("Too many sections");
+
+  // Fresh ids everywhere; references between them (afterPhotoId) follow along.
+  const photoIds = new Map();
+  const stops = src.stops.map((stop) => {
+    if (!Array.isArray(stop.photos ?? [])) throw bad("A section has no photo list");
+    if ((stop.photos ?? []).length > IMPORT_LIMITS.photosPerStop) throw bad("Too many photos in a section");
+    return {
+      ...stop,
+      id: randomUUID(),
+      photos: (stop.photos ?? []).map((p) => {
+        if (!isId(p.photoUid) || (p.hash != null && !isId(p.hash))) throw bad("A photo reference is invalid");
+        const id = randomUUID();
+        photoIds.set(p.id, id);
+        return { ...p, id };
+      }),
+    };
+  });
+  const remapAfter = (item) => ({ ...item, id: randomUUID(), afterPhotoId: photoIds.get(item.afterPhotoId) ?? null });
+  for (const stop of stops) {
+    stop.subheadings = (stop.subheadings ?? []).map(remapAfter);
+    stop.infoCards = (stop.infoCards ?? []).map(remapAfter);
+  }
+
+  const storyId = randomUUID();
+  const now = new Date().toISOString();
+  db.transaction(() => {
+    insertStory.run({
+      id: storyId,
+      albumUid: typeof src.albumUid === "string" ? src.albumUid : "",
+      albumTitle: typeof src.albumTitle === "string" ? src.albumTitle : "",
+      title: String(src.title || "").slice(0, 300) || "Imported story",
+      theme: typeof src.theme === "string" && src.theme ? src.theme : DEFAULT_THEME,
+      contentLanguage: typeof src.contentLanguage === "string" && src.contentLanguage ? src.contentLanguage : DEFAULT_LANGUAGE,
+      sourceType: typeof src.sourceType === "string" ? src.sourceType : "",
+      sourceConfig: src.sourceConfig && typeof src.sourceConfig === "object" ? JSON.stringify(src.sourceConfig) : null,
+      now,
+    });
+    stops.forEach((stop, i) => {
+      insertStop.run({
+        id: stop.id,
+        storyId,
+        position: i,
+        lat: stop.lat ?? null,
+        lng: stop.lng ?? null,
+        placeLabel: stop.placeLabel ?? null,
+        startedAt: stop.startedAt ?? null,
+        endedAt: stop.endedAt ?? null,
+        heading: String(stop.heading ?? ""),
+        themeId: typeof stop.themeId === "string" ? stop.themeId : null,
+      });
+      stop.photos.forEach((p, j) => {
+        insertPhoto.run({
+          id: p.id,
+          stopId: stop.id,
+          photoUid: p.photoUid,
+          hash: p.hash ?? null,
+          width: p.width ?? null,
+          height: p.height ?? null,
+          position: j,
+          included: p.included === false ? 0 : 1,
+          title: typeof p.title === "string" ? p.title : "",
+          placeLabel: typeof p.placeLabel === "string" ? p.placeLabel : "",
+        });
+      });
+    });
+  })();
+  // Everything else (texts, book settings, captions, cards...) goes through the
+  // same validation as a normal save.
+  return updateStory(storyId, { ...src, stops });
+}

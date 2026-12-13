@@ -870,6 +870,25 @@
   font-size: 0.85rem;
 }
 
+.story-list-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.5rem;
+}
+
+.story-card-export {
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  text-decoration: none;
+  padding: 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+.story-card-export:hover {
+  color: var(--text);
+}
+
 .story-card-delete {
   border: none;
   background: none;

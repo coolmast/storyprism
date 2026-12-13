@@ -55,6 +55,13 @@ export const saveStory = (id, data) =>
     body: JSON.stringify(data),
   }).then(json);
 
+export const importStoryFile = (file) =>
+  fetch("/api/stories/import", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(file),
+  }).then(json);
+
 export const deleteStory = (id) =>
   fetch(`/api/stories/${id}`, { method: "DELETE" }).then(json);
 

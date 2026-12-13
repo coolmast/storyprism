@@ -7,6 +7,7 @@ import {
   fetchStory,
   createStory,
   deleteStory,
+  importStoryFile,
 } from "./api.js";
 import AlbumList from "./AlbumList.jsx";
 import ThemeStoryPicker from "./ThemeStoryPicker.jsx";
@@ -225,6 +226,16 @@ export default function App() {
     goTo("editor", story);
   }
 
+  async function importStoryFromFile(file) {
+    try {
+      const story = await importStoryFile(JSON.parse(await file.text()));
+      refreshStories();
+      showToast(t("importStoryDone", story.title), { tone: "ok" });
+    } catch (e) {
+      showToast(e instanceof SyntaxError ? t("importStoryBad") : e.message, { tone: "bad" });
+    }
+  }
+
   function requestDeleteStory(id) {
     setPendingDelete(id);
   }
@@ -418,6 +429,7 @@ export default function App() {
               stories={stories}
               onOpen={openStory}
               onDelete={requestDeleteStory}
+              onImport={importStoryFromFile}
               onCreateNew={() => goTo("new")}
             />
           </main>
