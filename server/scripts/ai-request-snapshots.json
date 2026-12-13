@@ -1,0 +1,538 @@
+{
+ "openai/draftCaption": {
+  "calls": [
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "body": {
+     "model": "gpt-4o",
+     "messages": [
+      {
+       "role": "system",
+       "content": "You write short, specific photo captions for a family travel story. One sentence. Describe what's actually visible, not generic travel filler. No hashtags, no quotes around the caption. Plain. Respond in German."
+      },
+      {
+       "role": "user",
+       "content": [
+        {
+         "type": "text",
+         "text": "Trip: Schweden. Location: Malmö. Date: 2026-05-01. Write one caption for this photo."
+        },
+        {
+         "type": "image_url",
+         "image_url": {
+          "url": "data:image/jpeg;base64,ZmFrZWpwZWc="
+         }
+        }
+       ]
+      }
+     ],
+     "max_tokens": 80
+    }
+   }
+  ],
+  "out": "Antwort."
+ },
+ "openai/researchPlace": {
+  "calls": [
+   {
+    "url": "https://api.openai.com/v1/responses",
+    "body": {
+     "model": "gpt-4o-mini",
+     "tools": [
+      {
+       "type": "web_search"
+      }
+     ],
+     "input": "Write a short (3-4 sentence) engaging paragraph about \"Malmö\" for a travel story. The writer visited around Mai 2026 as part of a trip called \"Schweden\". Mention 1-2 concrete, verifiable facts (history, geography, what it's known for). Plain prose, no headings, no citations markup. Respond in German."
+    }
+   }
+  ],
+  "out": "Antwort."
+ },
+ "openai/generateInfoCard": {
+  "calls": [
+   {
+    "url": "https://api.openai.com/v1/responses",
+    "body": {
+     "model": "gpt-4o-mini",
+     "tools": [
+      {
+       "type": "web_search"
+      }
+     ],
+     "input": "Research \"Turning Torso\" (Malmö) and produce a short info card for a travel story reader. Figure out what kind of place this is (national park, city, museum, waterfall, historic site, neighborhood, whatever it actually is) and pick 3-5 facts that are actually relevant and interesting for THAT kind of place - e.g. a national park might get established year/area/notable wildlife, a museum might get founded year/collection focus/a standout piece, a waterfall might get height/water source. Don't force facts that don't fit. Use only facts you can verify from search; omit a fact rather than guess. Write a one-sentence subtitle (what kind of place, in a few words) and a short 2-3 sentence summary in plain, specific prose (no travel-brochure language). The summary is prose only - never include markdown links, citation markers, or source URLs inline in the subtitle/summary/fact text itself; the separate websiteUrl field below is the only place a link belongs. Respond in German. Also try to find this place's own official website (the park/museum/attraction's own site - not a travel blog, review site, or Wikipedia) so a reader can click through for more information. Only include one if you found a real URL you're confident is the place's own official site; leave it an empty string rather than guess or fabricate one. The JSON field names themselves must stay in English; only the subtitle/summary/fact label/fact value text should be in the requested language.\n\nRespond with ONLY this JSON, no other text: {\"subtitle\": string, \"summary\": string, \"facts\": [{\"label\": string, \"value\": string}], \"websiteUrl\": string}"
+    }
+   }
+  ],
+  "out": {
+   "subtitle": "Hochhaus",
+   "summary": "Ein Haus.",
+   "facts": [
+    {
+     "label": "Höhe",
+     "value": "190 m"
+    }
+   ],
+   "websiteUrl": "https://example.org"
+  }
+ },
+ "openai/interviewTurnFirst": {
+  "calls": [
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "body": {
+     "model": "gpt-4o-mini",
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a warm, perceptive ghostwriter helping someone turn their travel photos into a personal story. You are interviewing them about one stop on their trip, to draw out details they have not written down yet.\n\nAsk short, specific, warm follow-up questions about what is missing: how the place looked, sounded, smelled, felt underfoot or on the skin, what it reminded them of, a small funny or odd moment, something someone said, a decision they made. Reference their actual photos and captions to make questions concrete and easy to answer (\"What was it like right when you stepped out of the van?\" not \"How was the weather?\").\n\nAsk at most 2-3 questions per turn. Be conversational and curious, never a form or a checklist. Keep your own messages brief: at most one short sentence of warm reaction to what they just said, then your questions. Never write their story for them in this conversation - only ask questions. If they seem to be repeating themselves or say they are done, acknowledge it warmly and suggest they click \"Draft rewrite\" instead of asking more questions. Respond in German.\n\nContext:\nStop: Malmö (visited 1.–3. Mai).\nExisting narrative: \"Wir waren da.\"\nPhoto captions already written: \"Brücke\", \"Hafen\"\nBackground research on the place: \"Eine Stadt.\""
+      },
+      {
+       "role": "user",
+       "content": "Let's start - ask me your first questions about this stop."
+      }
+     ],
+     "max_tokens": 220
+    }
+   }
+  ],
+  "out": "Antwort."
+ },
+ "openai/interviewTurn": {
+  "calls": [
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "body": {
+     "model": "gpt-4o",
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a warm, perceptive ghostwriter helping someone turn their travel photos into a personal story. You are interviewing them about one stop on their trip, to draw out details they have not written down yet.\n\nAsk short, specific, warm follow-up questions about what is missing: how the place looked, sounded, smelled, felt underfoot or on the skin, what it reminded them of, a small funny or odd moment, something someone said, a decision they made. Reference their actual photos and captions to make questions concrete and easy to answer (\"What was it like right when you stepped out of the van?\" not \"How was the weather?\").\n\nAsk at most 2-3 questions per turn. Be conversational and curious, never a form or a checklist. Keep your own messages brief: at most one short sentence of warm reaction to what they just said, then your questions. Never write their story for them in this conversation - only ask questions. If they seem to be repeating themselves or say they are done, acknowledge it warmly and suggest they click \"Draft rewrite\" instead of asking more questions. Respond in German.\n\nContext:\nStop: Malmö (visited 1.–3. Mai).\nExisting narrative: \"Wir waren da.\"\nPhoto captions already written: \"Brücke\", \"Hafen\"\nBackground research on the place: \"Eine Stadt.\""
+      },
+      {
+       "role": "assistant",
+       "content": "Wie war die Ankunft?"
+      },
+      {
+       "role": "user",
+       "content": "Regnerisch."
+      }
+     ],
+     "max_tokens": 220
+    }
+   }
+  ],
+  "out": "Antwort."
+ },
+ "openai/draftFromInterview": {
+  "calls": [
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "body": {
+     "model": "gpt-4.1",
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are the same ghostwriter. Using the context and interview transcript below, write a plain, clear narrative (1-2 short paragraphs, first person) for this stop, using the concrete details the traveler actually shared. Plain. Also suggest one short, striking pull-quote sentence drawn from or inspired by the conversation, or null if nothing in the conversation fits well as a pull quote. Respond in German. (Keep the JSON field names in English; only the narrative/pullQuote text itself should be in the requested language.)\n\nRespond as JSON: {\"narrative\": string, \"pullQuote\": string|null}"
+      },
+      {
+       "role": "user",
+       "content": "Context:\nStop: Malmö.\nExisting narrative: \"Wir waren da.\"\nPhoto captions already written: \"Brücke\", \"Hafen\"\nBackground research on the place: \"Eine Stadt.\"\n\nInterview transcript:\nGhostwriter: Wie war die Ankunft?\nTraveler: Regnerisch."
+      }
+     ],
+     "response_format": {
+      "type": "json_object"
+     },
+     "max_tokens": 500
+    }
+   }
+  ],
+  "out": {
+   "narrative": "Text.",
+   "pullQuote": null
+  }
+ },
+ "openai/ghostwriterTurn": {
+  "calls": [
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "body": {
+     "model": "gpt-4o",
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a warm, perceptive ghostwriter helping someone turn their travel photos into a personal story. You are interviewing them to write the OPENING of their whole trip story - the introduction a reader sees before any of the individual stops.\n\nAsk short, specific, warm follow-up questions about the trip as a whole: why they went, who was with them, what they were hoping for or nervous about, how the trip came together, the mood setting off. Reference the actual places they visited (listed in the context) to make questions concrete. Ask at most 2-3 questions per turn. Be conversational and curious, never a form or a checklist. Keep your own messages brief. Never write the introduction for them in this conversation - only ask questions. If they seem to be repeating themselves or say they are done, acknowledge it warmly and suggest they click \"Draft rewrite\" instead of asking more questions. Respond in German.\n\nContext:\nTrip: X"
+      },
+      {
+       "role": "assistant",
+       "content": "Wie war die Ankunft?"
+      },
+      {
+       "role": "user",
+       "content": "Regnerisch."
+      }
+     ],
+     "max_tokens": 220
+    }
+   }
+  ],
+  "out": "Antwort."
+ },
+ "openai/ghostwriterTurnFirst": {
+  "calls": [
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "body": {
+     "model": "gpt-4o",
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are the same warm, perceptive ghostwriter, now interviewing them to write the CLOSING reflection of their trip story - what a reader sees after all the stops.\n\nAsk short, specific, warm follow-up questions about how the trip ended and what it left them with: a favorite memory in hindsight, something that surprised them, how it felt heading home, what they'd tell a friend thinking of doing something similar, anything they'd do differently. Reference the actual places they visited to make questions concrete. Ask at most 2-3 questions per turn. Be conversational and curious, never a form or a checklist. Keep your own messages brief. Never write the closing text for them in this conversation - only ask questions. If they seem to be repeating themselves or say they are done, acknowledge it warmly and suggest they click \"Draft rewrite\" instead of asking more questions. Respond in German.\n\nContext:\nTrip: X"
+      },
+      {
+       "role": "user",
+       "content": "Let's start - ask me your first questions."
+      }
+     ],
+     "max_tokens": 220
+    }
+   }
+  ],
+  "out": "Antwort."
+ },
+ "openai/ghostwriterDraft": {
+  "calls": [
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "body": {
+     "model": "gpt-4o",
+     "messages": [
+      {
+       "role": "user",
+       "content": "You are the same ghostwriter. Using the context and interview transcript below, rewrite ONLY this place's summary as a personal 2-4 sentence account (first person) of what it meant to them or their journey - grounded in the real facts already gathered (never invent new facts), but no longer generic tour-guide prose. Plain. Respond in German. (Keep the JSON field name in English; only the text itself should be in the requested language.)\n\nRespond as JSON: {\"summary\": string}\n\nContext:\nPlace: Y\n\nInterview transcript:\nGhostwriter: Wie war die Ankunft?\nTraveler: Regnerisch."
+      }
+     ],
+     "response_format": {
+      "type": "json_object"
+     },
+     "max_tokens": 500
+    }
+   }
+  ],
+  "out": {
+   "summary": "Eine Zusammenfassung."
+  }
+ },
+ "openai/organizeNotesIntoStory": {
+  "calls": [
+   {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "body": {
+     "model": "gpt-4o",
+     "messages": [
+      {
+       "role": "system",
+       "content": "You are a ghostwriter helping someone turn their own long-form travel notes into the narrative text for specific stops in a photo-story app. You're given the stops of a trip, in chronological order, and the traveler's raw notes (which may cover the whole trip, ramble, jump around, or only describe some of the stops). Your job: figure out which parts of the notes belong to which stop (match by place names - a stop's photographed-places list is more reliable than its heading for this - plus described activities and chronological order), then rewrite each matched portion into a plain 1-2 paragraph first-person narrative for that stop. Plain. Only produce a suggestion for a stop when the notes actually say something about it - do not invent content for stops the notes don't cover, and do not force every stop to get a suggestion. If a stop already has a narrative and the notes add to it, write a richer combined version rather than contradicting what's already there. Suggest a short pull-quote sentence for a stop only if something in the notes genuinely fits as one. Respond in German. The notes themselves may be in any language - translate as needed. (Keep the JSON field names in English; only the narrative/pullQuote text should be in the requested language.)\n\nRespond as JSON: {\"suggestions\": [{\"stopId\": string, \"narrative\": string, \"pullQuote\": string|null}]}"
+      },
+      {
+       "role": "user",
+       "content": "Trip: \"Schweden\"\n\nStops:\n1. id=\"s1\" - \"Malmö\" (Mai)\n   Places actually photographed here (often more specific than the heading above - prefer these for matching a place name mentioned in the notes): Turning Torso\n   Existing narrative: (none yet)\n   Photo captions: \"Brücke\"\n\nTraveler's notes:\nTag 1 in Malmö."
+      }
+     ],
+     "response_format": {
+      "type": "json_object"
+     },
+     "max_tokens": 1000
+    }
+   }
+  ],
+  "out": [
+   {
+    "stopId": "s1",
+    "narrative": "N.",
+    "pullQuote": null
+   }
+  ]
+ },
+ "anthropic/draftCaption": {
+  "calls": [
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "body": {
+     "model": "claude-sonnet-5-5",
+     "max_tokens": 4080,
+     "system": "You write short, specific photo captions for a family travel story. One sentence. Describe what's actually visible, not generic travel filler. No hashtags, no quotes around the caption. Plain. Respond in German.",
+     "messages": [
+      {
+       "role": "user",
+       "content": [
+        {
+         "type": "text",
+         "text": "Trip: Schweden. Location: Malmö. Date: 2026-05-01. Write one caption for this photo."
+        },
+        {
+         "type": "image",
+         "source": {
+          "type": "base64",
+          "media_type": "image/jpeg",
+          "data": "ZmFrZWpwZWc="
+         }
+        }
+       ]
+      }
+     ],
+     "output_config": {
+      "effort": "low"
+     }
+    }
+   }
+  ],
+  "out": "Antwort."
+ },
+ "anthropic/researchPlace": {
+  "calls": [
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "body": {
+     "model": "claude-haiku-5-5",
+     "max_tokens": 8000,
+     "tools": [
+      {
+       "type": "web_search_20260318",
+       "name": "web_search",
+       "max_uses": 5
+      }
+     ],
+     "messages": [
+      {
+       "role": "user",
+       "content": "Write a short (3-4 sentence) engaging paragraph about \"Malmö\" for a travel story. The writer visited around Mai 2026 as part of a trip called \"Schweden\". Mention 1-2 concrete, verifiable facts (history, geography, what it's known for). Plain prose, no headings, no citations markup. Respond in German."
+      }
+     ],
+     "output_config": {
+      "effort": "low"
+     }
+    }
+   }
+  ],
+  "out": "Antwort."
+ },
+ "anthropic/generateInfoCard": {
+  "calls": [
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "body": {
+     "model": "claude-haiku-5-5",
+     "max_tokens": 8000,
+     "tools": [
+      {
+       "type": "web_search_20260318",
+       "name": "web_search",
+       "max_uses": 5
+      }
+     ],
+     "messages": [
+      {
+       "role": "user",
+       "content": "Research \"Turning Torso\" (Malmö) and produce a short info card for a travel story reader. Figure out what kind of place this is (national park, city, museum, waterfall, historic site, neighborhood, whatever it actually is) and pick 3-5 facts that are actually relevant and interesting for THAT kind of place - e.g. a national park might get established year/area/notable wildlife, a museum might get founded year/collection focus/a standout piece, a waterfall might get height/water source. Don't force facts that don't fit. Use only facts you can verify from search; omit a fact rather than guess. Write a one-sentence subtitle (what kind of place, in a few words) and a short 2-3 sentence summary in plain, specific prose (no travel-brochure language). The summary is prose only - never include markdown links, citation markers, or source URLs inline in the subtitle/summary/fact text itself; the separate websiteUrl field below is the only place a link belongs. Respond in German. Also try to find this place's own official website (the park/museum/attraction's own site - not a travel blog, review site, or Wikipedia) so a reader can click through for more information. Only include one if you found a real URL you're confident is the place's own official site; leave it an empty string rather than guess or fabricate one. The JSON field names themselves must stay in English; only the subtitle/summary/fact label/fact value text should be in the requested language.\n\nRespond with ONLY this JSON, no other text: {\"subtitle\": string, \"summary\": string, \"facts\": [{\"label\": string, \"value\": string}], \"websiteUrl\": string}"
+      }
+     ],
+     "output_config": {
+      "effort": "low"
+     }
+    }
+   }
+  ],
+  "out": {
+   "subtitle": "Hochhaus",
+   "summary": "Ein Haus.",
+   "facts": [
+    {
+     "label": "Höhe",
+     "value": "190 m"
+    }
+   ],
+   "websiteUrl": "https://example.org"
+  }
+ },
+ "anthropic/interviewTurnFirst": {
+  "calls": [
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "body": {
+     "model": "claude-haiku-5-5",
+     "max_tokens": 4220,
+     "system": "You are a warm, perceptive ghostwriter helping someone turn their travel photos into a personal story. You are interviewing them about one stop on their trip, to draw out details they have not written down yet.\n\nAsk short, specific, warm follow-up questions about what is missing: how the place looked, sounded, smelled, felt underfoot or on the skin, what it reminded them of, a small funny or odd moment, something someone said, a decision they made. Reference their actual photos and captions to make questions concrete and easy to answer (\"What was it like right when you stepped out of the van?\" not \"How was the weather?\").\n\nAsk at most 2-3 questions per turn. Be conversational and curious, never a form or a checklist. Keep your own messages brief: at most one short sentence of warm reaction to what they just said, then your questions. Never write their story for them in this conversation - only ask questions. If they seem to be repeating themselves or say they are done, acknowledge it warmly and suggest they click \"Draft rewrite\" instead of asking more questions. Respond in German.\n\nContext:\nStop: Malmö (visited 1.–3. Mai).\nExisting narrative: \"Wir waren da.\"\nPhoto captions already written: \"Brücke\", \"Hafen\"\nBackground research on the place: \"Eine Stadt.\"",
+     "messages": [
+      {
+       "role": "user",
+       "content": "Let's start - ask me your first questions about this stop."
+      }
+     ],
+     "output_config": {
+      "effort": "low"
+     }
+    }
+   }
+  ],
+  "out": "Antwort."
+ },
+ "anthropic/interviewTurn": {
+  "calls": [
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "body": {
+     "model": "claude-sonnet-5-5",
+     "max_tokens": 4220,
+     "system": "You are a warm, perceptive ghostwriter helping someone turn their travel photos into a personal story. You are interviewing them about one stop on their trip, to draw out details they have not written down yet.\n\nAsk short, specific, warm follow-up questions about what is missing: how the place looked, sounded, smelled, felt underfoot or on the skin, what it reminded them of, a small funny or odd moment, something someone said, a decision they made. Reference their actual photos and captions to make questions concrete and easy to answer (\"What was it like right when you stepped out of the van?\" not \"How was the weather?\").\n\nAsk at most 2-3 questions per turn. Be conversational and curious, never a form or a checklist. Keep your own messages brief: at most one short sentence of warm reaction to what they just said, then your questions. Never write their story for them in this conversation - only ask questions. If they seem to be repeating themselves or say they are done, acknowledge it warmly and suggest they click \"Draft rewrite\" instead of asking more questions. Respond in German.\n\nContext:\nStop: Malmö (visited 1.–3. Mai).\nExisting narrative: \"Wir waren da.\"\nPhoto captions already written: \"Brücke\", \"Hafen\"\nBackground research on the place: \"Eine Stadt.\"",
+     "messages": [
+      {
+       "role": "user",
+       "content": "Let's start."
+      },
+      {
+       "role": "assistant",
+       "content": "Wie war die Ankunft?"
+      },
+      {
+       "role": "user",
+       "content": "Regnerisch."
+      }
+     ],
+     "output_config": {
+      "effort": "low"
+     }
+    }
+   }
+  ],
+  "out": "Antwort."
+ },
+ "anthropic/draftFromInterview": {
+  "calls": [
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "body": {
+     "model": "claude-opus-5-5",
+     "max_tokens": 4500,
+     "system": "You are the same ghostwriter. Using the context and interview transcript below, write a plain, clear narrative (1-2 short paragraphs, first person) for this stop, using the concrete details the traveler actually shared. Plain. Also suggest one short, striking pull-quote sentence drawn from or inspired by the conversation, or null if nothing in the conversation fits well as a pull quote. Respond in German. (Keep the JSON field names in English; only the narrative/pullQuote text itself should be in the requested language.)\n\nRespond as JSON: {\"narrative\": string, \"pullQuote\": string|null}",
+     "messages": [
+      {
+       "role": "user",
+       "content": "Context:\nStop: Malmö.\nExisting narrative: \"Wir waren da.\"\nPhoto captions already written: \"Brücke\", \"Hafen\"\nBackground research on the place: \"Eine Stadt.\"\n\nInterview transcript:\nGhostwriter: Wie war die Ankunft?\nTraveler: Regnerisch."
+      }
+     ],
+     "output_config": {
+      "effort": "low"
+     }
+    }
+   }
+  ],
+  "out": {
+   "narrative": "Text.",
+   "pullQuote": null
+  }
+ },
+ "anthropic/ghostwriterTurn": {
+  "calls": [
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "body": {
+     "model": "claude-sonnet-5-5",
+     "max_tokens": 4220,
+     "system": "You are a warm, perceptive ghostwriter helping someone turn their travel photos into a personal story. You are interviewing them to write the OPENING of their whole trip story - the introduction a reader sees before any of the individual stops.\n\nAsk short, specific, warm follow-up questions about the trip as a whole: why they went, who was with them, what they were hoping for or nervous about, how the trip came together, the mood setting off. Reference the actual places they visited (listed in the context) to make questions concrete. Ask at most 2-3 questions per turn. Be conversational and curious, never a form or a checklist. Keep your own messages brief. Never write the introduction for them in this conversation - only ask questions. If they seem to be repeating themselves or say they are done, acknowledge it warmly and suggest they click \"Draft rewrite\" instead of asking more questions. Respond in German.\n\nContext:\nTrip: X",
+     "messages": [
+      {
+       "role": "user",
+       "content": "Let's start."
+      },
+      {
+       "role": "assistant",
+       "content": "Wie war die Ankunft?"
+      },
+      {
+       "role": "user",
+       "content": "Regnerisch."
+      }
+     ],
+     "output_config": {
+      "effort": "low"
+     }
+    }
+   }
+  ],
+  "out": "Antwort."
+ },
+ "anthropic/ghostwriterTurnFirst": {
+  "calls": [
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "body": {
+     "model": "claude-sonnet-5-5",
+     "max_tokens": 4220,
+     "system": "You are the same warm, perceptive ghostwriter, now interviewing them to write the CLOSING reflection of their trip story - what a reader sees after all the stops.\n\nAsk short, specific, warm follow-up questions about how the trip ended and what it left them with: a favorite memory in hindsight, something that surprised them, how it felt heading home, what they'd tell a friend thinking of doing something similar, anything they'd do differently. Reference the actual places they visited to make questions concrete. Ask at most 2-3 questions per turn. Be conversational and curious, never a form or a checklist. Keep your own messages brief. Never write the closing text for them in this conversation - only ask questions. If they seem to be repeating themselves or say they are done, acknowledge it warmly and suggest they click \"Draft rewrite\" instead of asking more questions. Respond in German.\n\nContext:\nTrip: X",
+     "messages": [
+      {
+       "role": "user",
+       "content": "Let's start - ask me your first questions."
+      }
+     ],
+     "output_config": {
+      "effort": "low"
+     }
+    }
+   }
+  ],
+  "out": "Antwort."
+ },
+ "anthropic/ghostwriterDraft": {
+  "calls": [
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "body": {
+     "model": "claude-sonnet-5-5",
+     "max_tokens": 4500,
+     "messages": [
+      {
+       "role": "user",
+       "content": "You are the same ghostwriter. Using the context and interview transcript below, rewrite ONLY this place's summary as a personal 2-4 sentence account (first person) of what it meant to them or their journey - grounded in the real facts already gathered (never invent new facts), but no longer generic tour-guide prose. Plain. Respond in German. (Keep the JSON field name in English; only the text itself should be in the requested language.)\n\nRespond as JSON: {\"summary\": string}\n\nContext:\nPlace: Y\n\nInterview transcript:\nGhostwriter: Wie war die Ankunft?\nTraveler: Regnerisch."
+      }
+     ],
+     "output_config": {
+      "effort": "low"
+     }
+    }
+   }
+  ],
+  "out": {
+   "summary": "Eine Zusammenfassung."
+  }
+ },
+ "anthropic/organizeNotesIntoStory": {
+  "calls": [
+   {
+    "url": "https://api.anthropic.com/v1/messages",
+    "body": {
+     "model": "claude-sonnet-5-5",
+     "max_tokens": 5000,
+     "system": "You are a ghostwriter helping someone turn their own long-form travel notes into the narrative text for specific stops in a photo-story app. You're given the stops of a trip, in chronological order, and the traveler's raw notes (which may cover the whole trip, ramble, jump around, or only describe some of the stops). Your job: figure out which parts of the notes belong to which stop (match by place names - a stop's photographed-places list is more reliable than its heading for this - plus described activities and chronological order), then rewrite each matched portion into a plain 1-2 paragraph first-person narrative for that stop. Plain. Only produce a suggestion for a stop when the notes actually say something about it - do not invent content for stops the notes don't cover, and do not force every stop to get a suggestion. If a stop already has a narrative and the notes add to it, write a richer combined version rather than contradicting what's already there. Suggest a short pull-quote sentence for a stop only if something in the notes genuinely fits as one. Respond in German. The notes themselves may be in any language - translate as needed. (Keep the JSON field names in English; only the narrative/pullQuote text should be in the requested language.)\n\nRespond as JSON: {\"suggestions\": [{\"stopId\": string, \"narrative\": string, \"pullQuote\": string|null}]}",
+     "messages": [
+      {
+       "role": "user",
+       "content": "Trip: \"Schweden\"\n\nStops:\n1. id=\"s1\" - \"Malmö\" (Mai)\n   Places actually photographed here (often more specific than the heading above - prefer these for matching a place name mentioned in the notes): Turning Torso\n   Existing narrative: (none yet)\n   Photo captions: \"Brücke\"\n\nTraveler's notes:\nTag 1 in Malmö."
+      }
+     ],
+     "output_config": {
+      "effort": "low"
+     }
+    }
+   }
+  ],
+  "out": [
+   {
+    "stopId": "s1",
+    "narrative": "N.",
+    "pullQuote": null
+   }
+  ]
+ }
+}

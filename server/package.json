@@ -12,9 +12,11 @@
     "count-test": "node scripts/book-count-test.mjs",
     "roundtrip-test": "node scripts/story-roundtrip-test.mjs",
     "routes-test": "node scripts/routes-test.mjs",
+    "ai-request-test": "node scripts/ai-request-test.mjs",
     "export-cleanup-test": "node scripts/export-cleanup-test.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@mozilla/readability": "^0.6.0",
     "better-sqlite3": "^12.11.1",
     "cors": "^2.8.5",

@@ -79,6 +79,18 @@ the photo by hand.
 **Dialogs are centred with a margin on every side, never a bottom sheet.**
 *Why:* confirmed on a real phone; overrides the original design brief.
 
+**AI providers: OpenAI and Anthropic, the prompts exist once, the model is a
+level.** The keys in the environment decide what is usable (`OPENAI_API_KEY`,
+`ANTHROPIC_API_KEY`); the provider picker appears only when both are set. A
+story stores a level ("Basic / Balanced / Most advanced", as before) and
+optionally a provider; the concrete model is shown as a small hint under the
+picker, not as a tooltip. A stored model id of the other provider maps to the
+same level, so switching keeps the choice. Claude runs at low effort (these
+are short texts) and web research uses the cheapest Claude model.
+*Why:* a user with only one key should not see a choice; old stories must keep
+working; one prompt text per task means a prompt fix applies to both.
+`ai-request-test` pins what is sent to each provider.
+
 ## Operations
 
 **Logging is for single-user problems.** Structured logfmt lines on stdout

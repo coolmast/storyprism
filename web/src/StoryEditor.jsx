@@ -63,7 +63,7 @@ export default function StoryEditor({ story, onSaved }) {
   const [aiError, setAiError] = useState(null);
   const [themes, setThemes] = useState([]);
   const [languages, setLanguages] = useState([]);
-  const [aiTextModels, setAiTextModels] = useState({ models: [], defaultModel: "" });
+  const [aiTextModels, setAiTextModels] = useState({ providers: [], defaultProvider: null, models: [], defaultModel: "" });
   const [collapsedStops, setCollapsedStops] = useState(() => new Set());
   // The filter-edit dialog: the theme (date range / search) of the section being edited.
   const [editingTheme, setEditingTheme] = useState(null);
@@ -479,6 +479,20 @@ export default function StoryEditor({ story, onSaved }) {
     } finally {
       setBusy(null);
     }
+  }
+
+  // AI assistant settings. A provider picker appears only when the server has
+  // keys for more than one; the model list is the chosen provider's, and a
+  // stored model of another provider counts as the same level there.
+  const aiProviders = aiTextModels.providers || [];
+  const aiProvider = aiProviders.find((p) => p.id === draft.aiProvider) || aiProviders.find((p) => p.id === aiTextModels.defaultProvider) || aiProviders[0];
+  const tierOf = (id) => aiProviders.flatMap((p) => p.models).find((m) => m.id === id)?.tier;
+  const aiModel = draft.aiTextModel ? aiProvider?.models.find((m) => m.tier === tierOf(draft.aiTextModel)) : null;
+  const aiDefaultModel = aiProvider?.models.find((m) => m.tier === aiTextModels.defaultTier);
+  function switchAiProvider(d, providerId) {
+    const next = aiProviders.find((p) => p.id === providerId);
+    const tier = tierOf(d.aiTextModel);
+    return { ...d, aiProvider: providerId, aiTextModel: tier ? next?.models.find((m) => m.tier === tier)?.id ?? null : d.aiTextModel };
   }
 
   return (
@@ -1061,27 +1075,42 @@ export default function StoryEditor({ story, onSaved }) {
 
         <Fold title={t("settingsGroupAi")} count={draft.aiStylePrompt ? 1 : 0}>
         <div className="settings-section">
+          {aiProviders.length > 1 && (
+            <div className="settings-section">
+              <label className="control-label" htmlFor="ai-provider-select">
+                {t("aiProviderLabel")}
+              </label>
+              <select
+                id="ai-provider-select"
+                className="settings-select"
+                value={aiProvider?.id || ""}
+                onChange={(e) => markDirty((d) => switchAiProvider(d, e.target.value))}
+              >
+                {aiProviders.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <label className="control-label" htmlFor="ai-model-select">
             {t("aiTextModelLabel")}
           </label>
           <select
             id="ai-model-select"
             className="settings-select"
-            value={draft.aiTextModel || ""}
+            value={aiModel?.id || ""}
             onChange={(e) => markDirty((d) => ({ ...d, aiTextModel: e.target.value || null }))}
           >
-            <option value="">
-              {t(
-                "aiTextModelAuto",
-                aiTextModels.models.find((m) => m.id === aiTextModels.defaultModel)?.label || aiTextModels.defaultModel
-              )}
-            </option>
-            {aiTextModels.models.map((m) => (
+            <option value="">{t("aiTextModelAuto", aiDefaultModel?.label || "")}</option>
+            {(aiProvider?.models || []).map((m) => (
               <option key={m.id} value={m.id}>
                 {m.label}
               </option>
             ))}
           </select>
+          {(aiModel || aiDefaultModel) && <p className="route-embed-hint ai-model-hint">{t("aiModelHint", (aiModel || aiDefaultModel).id)}</p>}
         </div>
 
         <div className="settings-section">

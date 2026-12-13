@@ -17,6 +17,7 @@ const steps = [
   ["roundtrip-test", "npm run roundtrip-test --workspace server"],
   ["routes-test", "npm run routes-test --workspace server"],
   ["export-cleanup-test", "npm run export-cleanup-test --workspace server"],
+  ["ai-request-test", "npm run ai-request-test --workspace server"],
   ["build", "npm run build --workspace web"],
   ...(smoke ? [["smoke-test", "npm run smoke-test --workspace server"]] : []),
 ];

@@ -130,7 +130,7 @@ below are the short version.
 ## AI prompts
 
 Writing style is one editable instruction (`DEFAULT_STYLE_PROMPT` in
-`server/src/ai/openaiProvider.js`, overridable per story). Texts should be
+`server/src/ai/aiTasks.js`, overridable per story). Texts should be
 plain and concrete and must not invent details. When you change a prompt,
 compare old and new output on the same input and say what changed.
 

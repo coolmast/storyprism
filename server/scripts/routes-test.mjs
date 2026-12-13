@@ -17,6 +17,9 @@ const port = await new Promise((resolve) => {
   });
 });
 const env = { ...process.env, STORYPRISM_DATA_DIR: dir, PORT: String(port), HOST: "127.0.0.1", PHOTOPRISM_BASE_URL: "http://127.0.0.1:1", LOG_LEVEL: "error" };
+env.OPENAI_API_KEY = "test-key-1"; // never used: no AI route is called here
+env.ANTHROPIC_API_KEY = "test-key-2";
+delete env.AI_PROVIDER;
 delete env.PHOTOPRISM_USERNAME;
 delete env.PHOTOPRISM_APP_PASSWORD;
 
@@ -84,6 +87,11 @@ r = await req("GET", "/api/book-products");
 const prods = await jsonOf(r);
 check("/api/book-products lists products, layout packs, layouts and fonts", r.status === 200 && ["products", "packs", "layouts", "fonts"].every((k) => Array.isArray(prods?.[k]) && prods[k].length > 0) && prods.products.every((p) => p.id && p.label), `got ${r.status}`);
 
+r = await req("GET", "/api/ai-text-models");
+const ai = await jsonOf(r);
+check("/api/ai-text-models offers both providers with three levels each", r.status === 200 && ai?.providers?.length === 2 && ai.providers.every((p) => p.models.length === 3) && ai.defaultProvider === "openai" && typeof ai.defaultStylePrompt === "string", JSON.stringify(ai).slice(0, 200));
+check("/api/ai-text-models still has the flat list for older editors", ai?.models?.length === 3 && ai.defaultModel === "gpt-4o");
+
 // --- Unknown ids are 404 with a JSON body --------------------------------------------
 for (const [m, p] of [["GET", `/api/stories/${u(99)}`], ["PUT", `/api/stories/${u(99)}`], ["DELETE", `/api/stories/${u(99)}`], ["GET", `/api/stories/${u(99)}/export`], ["GET", "/api/book-exports/nope"], ["GET", "/api/book-exports/nope/download"]]) {
   r = await req(m, p, m === "PUT" ? { stops: [] } : undefined);
@@ -119,6 +127,14 @@ const reloaded = await jsonOf(await req("GET", `/api/stories/${u(1)}`));
 const s0 = reloaded?.stops?.[0];
 check("the pins survive a save and load", s0?.bookSpreadCounts?.[1]?.count === 9 && s0?.bookSpreadCounts?.[2]?.count === 6 && s0?.bookSpreadCounts?.[0] == null, JSON.stringify(s0?.bookSpreadCounts));
 check("title, start-right, caption and excluded photo survive", reloaded?.title === "Neuer Titel" && s0?.bookStartRight === true && s0?.photos?.[1]?.caption === "Unterschrift" && s0?.photos?.[2]?.included === false);
+
+story.aiProvider = "anthropic";
+story.aiTextModel = "claude-opus-5-5";
+let saved = await jsonOf(await req("PUT", `/api/stories/${u(1)}`, story));
+check("the AI provider and model are saved", saved?.aiProvider === "anthropic" && saved?.aiTextModel === "claude-opus-5-5", JSON.stringify([saved?.aiProvider, saved?.aiTextModel]));
+saved = await jsonOf(await req("PUT", `/api/stories/${u(1)}`, { ...story, aiProvider: "nonsense", aiTextModel: "gpt-nonsense" }));
+check("an unknown provider or model is cleared to automatic", saved?.aiProvider === null && saved?.aiTextModel === null);
+await req("PUT", `/api/stories/${u(1)}`, { ...story, aiProvider: null, aiTextModel: null });
 
 // --- A big story saves (the default 100 kB body limit once made saving fail with 413) --
 const big = structuredClone(reloaded);
