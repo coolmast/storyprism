@@ -128,6 +128,8 @@ ensureColumn("stops", "book_chapter_style", "TEXT");
 // A section that starts on the right page: how many photos stand on the left page (the previous section's last ones) and on the right page (its own first ones). NULL = automatic.
 ensureColumn("stops", "book_start_left_count", "INTEGER");
 ensureColumn("stops", "book_start_right_count", "INTEGER");
+// Page 1 of a glued book (CEWE) is used (the intro or the first section opens on it) and new sections start on the right page by default. NOT NULL DEFAULT 0 keeps every existing book exactly as it was; stories created from now on set it to 1.
+ensureColumn("stories", "book_first_page", "INTEGER NOT NULL DEFAULT 0");
 // Photos on the tall-photo section opener (NULL = automatic).
 ensureColumn("stops", "book_chapter_count", "INTEGER");
 // Short in-section headings (e.g. one per day of a trip): a line of text

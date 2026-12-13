@@ -14,6 +14,7 @@ import {
   headingSquareSpread,
   textBesideSpread,
   sharedSpread,
+  firstPageSpread,
   openerTextFits,
   routeMapSpread,
   coverSpread,
@@ -350,12 +351,29 @@ export function planBook(story, { product: productId, strings } = {}) {
   // most likely to double as the cover's own background - a manual pick
   // (introBackdropHash) always wins over either.
   if (story.intro && story.bookHideIntro) hiddenItems.push({ label: "Intro", toggle: { target: "intro" } });
+  // Glued books (CEWE) have a single right-hand page 1 next to the inside of
+  // the cover. With story.bookFirstPage (new books; older ones keep it blank)
+  // it is used: by the intro if there is one, else by the first section when
+  // that opens on the right page.
+  const usePageOne = !!story.bookFirstPage && (product.singlePages || 0) > 0;
+  const introOnPageOne = usePageOne && !!story.intro && !story.bookHideIntro;
+  let firstPage = null;
   if (story.intro && !story.bookHideIntro) {
     const manualIntroBackdrop = story.introBackdropHash
       ? allIncluded.find((p) => p.hash === story.introBackdropHash)
       : null;
     const backdrop = manualIntroBackdrop || coverPool[1] || coverPool[0] || null;
-    spreads.push({
+    if (introOnPageOne) {
+      firstPage = {
+        kind: "intro",
+        firstPage: true,
+        label: "Intro",
+        toggle: { target: "intro" },
+        layoutLabel: "Intro on page 1",
+        layoutId: "first-page",
+        ...firstPageSpread(spreadSize, baseCtx, { right: { title: story.title, narrative: story.intro, pullQuote: null, hero: backdrop, photos: [], headings: [] } }),
+      };
+    } else spreads.push({
       kind: "intro",
       label: "Intro",
       toggle: { target: "intro" },
@@ -377,6 +395,13 @@ export function planBook(story, { product: productId, strings } = {}) {
   // The previous stop's last photos, waiting to become the left page of the
   // spread the next stop opens on.
   let carry = null;
+  // Page 1 (see usePageOne above): the first section's right-page opener goes
+  // there, with nothing to its left.
+  let pageOneStop = null;
+  if (usePageOne && !introOnPageOne && filled[0] && canStartRight(filled[0])) {
+    pageOneStop = filled[0].id;
+    carry = { photos: [], headings: [], title: null, available: 0, pageOne: true };
+  }
   const startedRight = new Set();
   // Sections that really got the Anne "tall photo" opener they asked for.
   const tallChapters = new Set();
@@ -748,24 +773,26 @@ export function planBook(story, { product: productId, strings } = {}) {
         kind: "shared",
         ...tag,
         layoutId: "shared-start",
-        layoutLabel: "New section on the right page",
+        layoutLabel: left.pageOne ? "New section on page 1" : "New section on the right page",
+        ...(left.pageOne ? { firstPage: true } : {}),
         startCounts: {
           stopId: stop.id,
-          left: left.photos.length,
-          leftPinned: Number.isInteger(stop.bookStartLeftCount) && stop.bookStartLeftCount >= 1,
+          // Nothing to the left of page 1: no left-page count.
+          left: left.pageOne ? null : left.photos.length,
+          leftPinned: !left.pageOne && Number.isInteger(stop.bookStartLeftCount) && stop.bookStartLeftCount >= 1,
           right: hasText ? null : photos.length,
           rightPinned: !hasText && rightWanted != null,
           // The most each page can show: the left page only takes what the
           // previous section still has in its last run, the right one what
           // comes before the next placeholder.
           // (the automatic run can be one longer than the usual maximum: no photo is left alone)
-          leftMax: Math.min(Math.max(SIDE_MAX, left.photos.length), left.available ?? left.photos.length),
+          leftMax: left.pageOne ? null : Math.min(Math.max(SIDE_MAX, left.photos.length), left.available ?? left.photos.length),
           rightMax,
           max: SIDE_MAX,
         },
         ...(hasText ? { toggle: { target: "chapter", stopId: stop.id } } : {}),
-        ...sharedSpread(spreadSize, ctx, {
-          left,
+        ...(left.pageOne ? firstPageSpread : sharedSpread)(spreadSize, ctx, {
+          ...(left.pageOne ? {} : { left }),
           right: {
             title: stop.heading,
             narrative: hasText ? stop.narrative : null,
@@ -841,6 +868,7 @@ export function planBook(story, { product: productId, strings } = {}) {
 
     // The route map comes right after the first spread (the one carrying the
     // stop title, or the chapter page).
+    if (pageOneStop === stop.id) firstPage = stopSpreads.splice(stopSpreads.findIndex((x) => x.firstPage), 1)[0] || null;
     const lead = stopSpreads.length ? stopSpreads : out.slice(0, 1);
     const rest = stopSpreads.length ? out : out.slice(1);
     spreads.push(...lead, ...routeSpreads, ...rest);
@@ -915,6 +943,9 @@ export function planBook(story, { product: productId, strings } = {}) {
     layoutPack,
     spreadSize,
     cover,
+    firstPage,
+    // The first section (or the intro) can use page 1 of this product.
+    pageOneAvailable: usePageOne && !introOnPageOne,
     spreads,
     numPages,
     fonts,

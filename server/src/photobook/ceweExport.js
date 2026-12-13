@@ -261,9 +261,11 @@ export async function runCeweExport(job, story, plan) {
     pages += pageXml('pagenr="0" type="fullcover"', coverBox, 4, (await areasFor(plan.cover, plan.cover.size, cb, cb)) + spineLogo);
     pages += pageXml('pagenr="0" type="spine"', coverBox, 4);
     pages += pageXml('pagenr="0" type="fullcover"', coverBox, 4);
-    // Inside front cover + page 1 (a single right page, left blank).
-    pages += pageXml('pagenr="0" type="emptypage"', pageBox, 1);
+    // Inside front cover + page 1 (a single right page; the left half stays blank).
+    // CEWE keeps page 1 on the right half of this page; the areas use the
+    // spread's coordinates, like every other page.
     const bleed = product.bleed;
+    pages += pageXml('pagenr="0" type="emptypage"', pageBox, 1, plan.firstPage ? await areasFor(plan.firstPage, plan.spreadSize, bleed, bleed) : "");
     for (let p = 1; p <= plan.numPages; p++) {
       // Spread j covers pages 2j+2 | 2j+3; its areas live on the left page.
       const j = (p - 2) / 2;

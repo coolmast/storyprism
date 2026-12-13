@@ -176,7 +176,8 @@ export function buildBookPreviewHtml(story) {
   // without a story text). Each: - / + and, once set, ↺ Auto.
   const startControls = (s) => {
     const c = s.startCounts;
-    if (!c) return lockedControls(s);
+    // Page 1 with a story text: no left page, and the right page is the text.
+    if (!c || (c.left == null && c.right == null)) return lockedControls(s);
     const btn = (field, count, text, title, whyNot, cls = "") =>
       paceBtn(`${cls ? `class="${cls}" ` : ""}data-start="${escapeHtml(JSON.stringify({ stopId: c.stopId, field, count }))}"`, text, title, whyNot);
     const group = (field, label, n, pinned, top) =>
@@ -186,7 +187,7 @@ export function buildBookPreviewHtml(story) {
         ${btn(field, n + 1, "+", `More photos on the ${label.toLowerCase()}`, n >= (top ?? c.max) && `At most ${top ?? c.max} photos fit on the ${label.toLowerCase()}.`)}
         ${pinned ? btn(field, null, "↺ Auto", "Choose this number automatically again", false, "bp-reset-spread") : ""}
       </span>`;
-    return group("left", "Left page", c.left, c.leftPinned, c.leftMax) + (c.right != null ? group("right", "Right page", c.right, c.rightPinned, c.rightMax) : "");
+    return (c.left != null ? group("left", "Left page", c.left, c.leftPinned, c.leftMax) : "") + (c.right != null ? group("right", "Right page", c.right, c.rightPinned, c.rightMax) : "");
   };
 
   // The tall-photo section opener: how many photos it shows (the tall one
@@ -266,7 +267,7 @@ export function buildBookPreviewHtml(story) {
   // Glued books (CEWE) start with a single right-hand page 1, so their
   // first spread is pages 2-3.
   const first = plan.product.singlePages ? 2 : 1;
-  const spreadCard = (s, i) => {
+  const spreadCard = (s, i, pageOne = false) => {
     const label =
       s.kind === "photos"
         ? escapeHtml(s.layoutLabel || SPREAD_LAYOUTS[s.layoutId]?.label || s.layoutId)
@@ -274,7 +275,7 @@ export function buildBookPreviewHtml(story) {
     const photoIds = [...new Set(s.elements.filter((el) => el.kind === "image" && el.photo && !el.photo.__tile).map((el) => el.photo.id))];
     return `<figure class="bp-spread" data-photo-ids="${escapeHtml(photoIds.join(","))}">
       <div class="bp-canvas">${inlineSvg(s, plan.spreadSize, `spread-${i}`)}<span class="bp-fold"></span></div>
-      <figcaption><span>${first + i * 2}–${first + i * 2 + 1} · ${label}</span>${s.kind === "photos" ? pacingControls(s) + spreadLayoutSelect(s) : s.kind === "shared" ? startControls(s) : s.openerCounts ? openerControls(s) : hostControls(s)}${
+      <figcaption><span>${pageOne ? "1" : `${first + i * 2}–${first + i * 2 + 1}`} · ${label}</span>${s.kind === "photos" ? pacingControls(s) + spreadLayoutSelect(s) : s.kind === "shared" ? startControls(s) : s.openerCounts ? openerControls(s) : hostControls(s)}${
         s.toggle ? toggleBtn(s.toggle, true, "✕ Remove from book") : ""
       }</figcaption>
     </figure>`;
@@ -282,7 +283,9 @@ export function buildBookPreviewHtml(story) {
 
   // Every section but the first can open on a right-hand page.
   const startRightBtn = (stop) => {
-    if (stop.id === story.stops[0]?.id) return "";
+    // The first section can only start on the right page when page 1 is free.
+    const isFirst = stop.id === story.stops[0]?.id;
+    if (isFirst && !plan.pageOneAvailable && !plan.firstPage?.stopId) return "";
     const on = !!stop.bookStartRight;
     const failed = on && !plan.startedRight.has(stop.id);
     const data = escapeHtml(JSON.stringify({ target: "start-right", stopId: stop.id, hidden: !on }));
@@ -398,6 +401,10 @@ ${fontHead(plan.fonts)}
       <figcaption>Back · spine · front</figcaption>
     </figure>
   </section>
+  ${plan.firstPage ? `<section class="bp-group">
+    <div class="bp-group-head"><span>Page 1</span></div>
+    ${spreadCard(plan.firstPage, "p1", true)}
+  </section>` : ""}
   ${groupsHtml}
 <script>
   // The editor asks to show where a photo ended up (click on its tile).
@@ -507,6 +514,7 @@ export function buildBookPdfHtml(story) {
   const page = (cls, size, svg) => `<div class="pg ${cls}">${svg}</div>`;
   const pages = [
     page("pg-cover", plan.cover.size, inlineSvg(plan.cover, plan.cover.size, "cover", true)),
+    ...(plan.firstPage ? [page("pg-spread", plan.spreadSize, inlineSvg(plan.firstPage, plan.spreadSize, "page-one"))] : []),
     ...plan.spreads.map((s, i) => page("pg-spread", plan.spreadSize, inlineSvg(s, plan.spreadSize, `spread-${i}`))),
   ];
   const html = `<!doctype html>

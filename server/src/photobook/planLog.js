@@ -27,6 +27,6 @@ export function logPlan(plan, story, where) {
   }
   for (const s of stops) {
     if (s.bookChapterStyle === "tall" && !plan.tallChapters?.has(s.id)) log.warn("book-tall-opener-fallback", { story: sid, stop: short(s.id) });
-    if (s.bookStartRight && !plan.startedRight?.has(s.id) && s.id !== stops[0]?.id) log.warn("book-start-right-fallback", { story: sid, stop: short(s.id) });
+    if (s.bookStartRight && !plan.startedRight?.has(s.id) && s.id !== stops[0]?.id) log.debug("book-start-right-fallback", { story: sid, stop: short(s.id) });
   }
 }

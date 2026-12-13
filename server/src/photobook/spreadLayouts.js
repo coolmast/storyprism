@@ -1206,8 +1206,10 @@ function bleedOpener(spread, ctx, right) {
 
 // `left` = { photos, title, headings }, `right` = { photos, title, headings,
 // narrative, pullQuote, hero }; `headings` = sub-headings [{ title, subtitle }].
-export function sharedSpread(spread, ctx, { left, right }) {
-  const elements = photoPage(spread, "left", ctx, left);
+// The right page of a section that opens on it: a story text (with one photo
+// above it), or the title over a photo grid.
+function rightPageOpener(spread, ctx, right) {
+  const elements = [];
   const { gap, shadow } = ctx.pageStyle;
   const rowH = lineRowH(ctx);
   const box = ctx.pageStyle.box(spread, "right");
@@ -1232,6 +1234,19 @@ export function sharedSpread(spread, ctx, { left, right }) {
     const top = titleH + right.headings.length * rowH + gap * 0.5;
     elements.push(...pagePhotos(right.photos, { ...box, y: box.y + top, h: box.h - top }, ctx, 0));
   }
+  return elements;
+}
+
+export function sharedSpread(spread, ctx, { left, right }) {
+  const elements = [...photoPage(spread, "left", ctx, left), ...rightPageOpener(spread, ctx, right)];
+  return { elements: [...elements, ...elements.flatMap((el) => captionOverlaysFor(el, ctx))], paper: "#ffffff" };
+}
+
+// Page 1 of a glued book (CEWE): a single right-hand page next to the inside
+// of the cover, which cannot be designed. Same canvas as a spread with the
+// left half empty, so it exports like one.
+export function firstPageSpread(spread, ctx, { right }) {
+  const elements = rightPageOpener(spread, ctx, right);
   return { elements: [...elements, ...elements.flatMap((el) => captionOverlaysFor(el, ctx))], paper: "#ffffff" };
 }
 

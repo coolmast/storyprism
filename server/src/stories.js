@@ -70,12 +70,12 @@ function normalizeWebsiteUrl(url) {
 }
 
 const insertStory = db.prepare(`
-  INSERT INTO stories (id, album_uid, album_title, title, intro, outro, theme, content_language, source_type, source_config, created_at, updated_at)
-  VALUES (@id, @albumUid, @albumTitle, @title, '', '', @theme, @contentLanguage, @sourceType, @sourceConfig, @now, @now)
+  INSERT INTO stories (id, album_uid, album_title, title, intro, outro, theme, content_language, source_type, source_config, book_first_page, created_at, updated_at)
+  VALUES (@id, @albumUid, @albumTitle, @title, '', '', @theme, @contentLanguage, @sourceType, @sourceConfig, @firstPage, @now, @now)
 `);
 const insertStop = db.prepare(`
-  INSERT INTO stops (id, story_id, position, lat, lng, place_label, started_at, ended_at, heading, narrative, theme_id)
-  VALUES (@id, @storyId, @position, @lat, @lng, @placeLabel, @startedAt, @endedAt, @heading, '', @themeId)
+  INSERT INTO stops (id, story_id, position, lat, lng, place_label, started_at, ended_at, heading, narrative, theme_id, book_start_right)
+  VALUES (@id, @storyId, @position, @lat, @lng, @placeLabel, @startedAt, @endedAt, @heading, '', @themeId, @startRight)
 `);
 const insertPhoto = db.prepare(`
   INSERT INTO stop_photos (id, stop_id, photo_uid, hash, width, height, position, caption, included, title, place_label)
@@ -108,6 +108,7 @@ function insertStops(storyId, stops) {
       endedAt: stop.endedAt,
       heading: stop.placeCity || stop.placeLabel || `Stop ${i + 1}`,
       themeId: stop.themeId || null,
+      startRight: 1, // new books: sections start on the right page by default
     });
 
     stop.photos.forEach((p, j) => {
@@ -156,6 +157,7 @@ export async function createStoryFromAlbums(albumUids, title, contentLanguage = 
 
   const tx = db.transaction(() => {
     insertStory.run({
+      firstPage: 1,
       id: storyId,
       // Only meaningful (and only ever used) as a "look the album back up"
       // reference, which stops making sense once a story merges more than
@@ -194,6 +196,7 @@ export async function createStoryFromDateRange(from, to, title, contentLanguage 
 
   const tx = db.transaction(() => {
     insertStory.run({
+      firstPage: 1,
       id: storyId,
       albumUid: "",
       albumTitle: storyTitle,
@@ -396,6 +399,7 @@ export async function createStoryFromThemePlan({ from, to, title, contentLanguag
   const storyTitle = (title || "").trim() || `Yearbook ${from} – ${to}`;
 
   insertStory.run({
+      firstPage: 1,
     id: storyId,
     albumUid: "",
     albumTitle: storyTitle,
@@ -423,6 +427,7 @@ export async function createStoryFromAlbumPlan({ albumUid, title, contentLanguag
   const storyTitle = (title || "").trim() || album.title;
 
   insertStory.run({
+      firstPage: 1,
     id: storyId,
     albumUid,
     albumTitle: album.title,
@@ -491,6 +496,7 @@ export function getStory(id) {
     bookTitleFont: story.book_title_font || null,
     bookBodyFont: story.book_body_font || null,
     bookKeepBursts: !!story.book_keep_bursts,
+    bookFirstPage: !!story.book_first_page,
     bookHideIntro: !!story.book_hide_intro,
     bookHideOutro: !!story.book_hide_outro,
     bookTitleScale: story.book_title_scale ?? 1,
@@ -598,7 +604,7 @@ export function getStory(id) {
 }
 
 const updateStoryStmt = db.prepare(
-  "UPDATE stories SET title = @title, intro = @intro, outro = @outro, theme = @theme, content_language = @contentLanguage, book_product = @bookProduct, book_layout_pack = @bookLayoutPack, book_title_font = @bookTitleFont, book_body_font = @bookBodyFont, book_keep_bursts = @bookKeepBursts, book_hide_intro = @bookHideIntro, book_hide_outro = @bookHideOutro, book_title_scale = @bookTitleScale, book_body_scale = @bookBodyScale, book_cover_backdrop_hash = @bookCoverBackdropHash, book_cover_cards = @bookCoverCards, intro_backdrop_hash = @introBackdropHash, outro_backdrop_hash = @outroBackdropHash, ai_text_model = @aiTextModel, ai_provider = @aiProvider, ai_style_prompt = @aiStylePrompt, updated_at = @now WHERE id = @id"
+  "UPDATE stories SET title = @title, intro = @intro, outro = @outro, theme = @theme, content_language = @contentLanguage, book_product = @bookProduct, book_layout_pack = @bookLayoutPack, book_title_font = @bookTitleFont, book_body_font = @bookBodyFont, book_keep_bursts = @bookKeepBursts, book_first_page = @bookFirstPage, book_hide_intro = @bookHideIntro, book_hide_outro = @bookHideOutro, book_title_scale = @bookTitleScale, book_body_scale = @bookBodyScale, book_cover_backdrop_hash = @bookCoverBackdropHash, book_cover_cards = @bookCoverCards, intro_backdrop_hash = @introBackdropHash, outro_backdrop_hash = @outroBackdropHash, ai_text_model = @aiTextModel, ai_provider = @aiProvider, ai_style_prompt = @aiStylePrompt, updated_at = @now WHERE id = @id"
 );
 // Upsert, not a plain UPDATE: the editor can now create brand-new stops
 // client-side (splitting one stop into two, or adding a blank section) and
@@ -681,6 +687,7 @@ export function updateStory(id, data) {
       bookTitleFont: validFont(data.bookTitleFont, existing.bookTitleFont),
       bookBodyFont: validFont(data.bookBodyFont, existing.bookBodyFont),
       bookKeepBursts: (data.bookKeepBursts ?? existing.bookKeepBursts) ? 1 : 0,
+      bookFirstPage: (data.bookFirstPage ?? existing.bookFirstPage) ? 1 : 0,
       bookHideIntro: (data.bookHideIntro ?? existing.bookHideIntro) ? 1 : 0,
       bookHideOutro: (data.bookHideOutro ?? existing.bookHideOutro) ? 1 : 0,
       bookTitleScale: textScale(data.bookTitleScale, existing.bookTitleScale),
@@ -937,6 +944,7 @@ export function importStory(file) {
   const now = new Date().toISOString();
   db.transaction(() => {
     insertStory.run({
+      firstPage: 1,
       id: storyId,
       albumUid: typeof src.albumUid === "string" ? src.albumUid : "",
       albumTitle: typeof src.albumTitle === "string" ? src.albumTitle : "",
@@ -959,6 +967,7 @@ export function importStory(file) {
         endedAt: stop.endedAt ?? null,
         heading: String(stop.heading ?? ""),
         themeId: typeof stop.themeId === "string" ? stop.themeId : null,
+        startRight: 0, // set from the backup right after
       });
       stop.photos.forEach((p, j) => {
         insertPhoto.run({
@@ -978,5 +987,5 @@ export function importStory(file) {
   })();
   // Everything else (texts, book settings, captions, cards...) goes through the
   // same validation as a normal save.
-  return updateStory(storyId, { ...src, stops });
+  return updateStory(storyId, { ...src, bookFirstPage: !!src.bookFirstPage, stops });
 }

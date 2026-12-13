@@ -54,8 +54,8 @@ const insertPhotoRow = db.prepare(`
   VALUES (@id, @stopId, @photoUid, @hash, @width, @height, @position, '', @included, @title, @placeLabel)
 `);
 const insertStopRow = db.prepare(`
-  INSERT INTO stops (id, story_id, position, lat, lng, place_label, started_at, ended_at, heading, narrative, theme_id)
-  VALUES (@id, @storyId, @position, @lat, @lng, @placeLabel, @startedAt, @endedAt, @heading, '', @themeId)
+  INSERT INTO stops (id, story_id, position, lat, lng, place_label, started_at, ended_at, heading, narrative, theme_id, book_start_right)
+  VALUES (@id, @storyId, @position, @lat, @lng, @placeLabel, @startedAt, @endedAt, @heading, '', @themeId, @startRight)
 `);
 
 export async function mergeAlbumPhotos(albumUids) {
@@ -114,6 +114,8 @@ function insertNewStop(storyId, draft, position) {
     endedAt: draft.endedAt,
     heading: draft.placeCity || draft.placeLabel || "New section",
     themeId: draft.themeId || null,
+    // Books made with the new defaults keep them for sections added later.
+    startRight: db.prepare("SELECT book_first_page FROM stories WHERE id = ?").get(storyId)?.book_first_page ? 1 : 0,
   });
   writeStopPhotos(
     stopId,
