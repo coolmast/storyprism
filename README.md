@@ -227,17 +227,26 @@ with one theme appended to the list, instead of duplicating it.
 
 #### AI assist
 
-Behind a provider interface (`server/src/ai/`); OpenAI is wired up
-(vision captioning, web-search-backed place research, and a ghostwriter
-interview - see below).
+Behind a provider interface (`server/src/ai/`): OpenAI and Anthropic
+(Claude) are wired up (vision captioning, web-search-backed place research,
+and a ghostwriter interview - see below). The prompts exist once
+(`aiTasks.js`); `openaiBackend.js` and `anthropicBackend.js` only send them.
+Which providers are usable follows the keys: `OPENAI_API_KEY` and/or
+`ANTHROPIC_API_KEY`. With both set, each story picks its provider in
+"Story settings" > AI assistant (`story.aiProvider`; `NULL` = the default,
+OpenAI unless `AI_PROVIDER=anthropic`). With one key there is no choice to
+make and nothing to show.
 
 Which model writes every *prose* call (captions, interview replies,
 ghostwriter drafts, notes-import rewriting) is a per-story setting
 (`story.aiTextModel`, "Story settings" modal) - "Basic" (fastest/
-cheapest), "Balanced" (the default), or "Most advanced", all
+cheapest), "Balanced" (the default), or "Most advanced" (the concrete model
+is shown under the picker: `gpt-4o-mini` / `gpt-4o` / `gpt-4.1` at OpenAI,
+`claude-haiku-5-5` / `claude-sonnet-5-5` / `claude-opus-5-5` at Anthropic,
+`ai/models.js`; a stored id of the other provider maps to the same level), all
 vision-capable and none needing tool use, so any is safe for any of these
 calls; `NULL` means "whatever the server's own current default is"
-(`DEFAULT_AI_TEXT_MODEL` in `openaiProvider.js`), so an existing story
+(the balanced level, `ai/models.js`), so an existing story
 never gets stuck on an older default after that changes. Web-search-backed
 place research (facts, not prose style) stays on its own fixed model
 instead, since not every model supports the Responses API's `web_search`
@@ -355,7 +364,7 @@ hold it legibly.
   `server/src/article.js`'s Readability-based parser) can be handed to
   the AI, which reads all the story's stops and segments/rewrites the
   notes across the right ones (`organizeNotesIntoStory` in
-  `server/src/ai/openaiProvider.js`).
+  `server/src/ai/aiTasks.js`).
 - Each stop can carry optional, AI-suggested "info cards" (place name,
   subtitle, a short summary, and a handful of facts) — candidates come
   from PhotoPrism's own `PlaceLabel`s and auto-generated photo titles
@@ -675,9 +684,9 @@ probes that the real software opened without complaint.
   the Saal/CEWE photobook export and Strava route-map
   screenshots (`server/src/stravaWidget.js`, the book export pipeline).
   Everything else (browsing, editing) works without it.
-- An **OpenAI API key** is optional - it only enables AI-assisted
-  captions/research/the ghostwriter interview; the rest of the app works
-  without one.
+- An **OpenAI or Anthropic API key** (either, or both) is optional - it only
+  enables AI-assisted captions/research/the ghostwriter interview; the rest
+  of the app works without one.
 - Extracting Saal's own fonts locally (`tools/extract_saal_fonts.py`,
   see "Saal project format" below) is **optional and only cosmetic** -
   the text-sizing metrics it would produce are already committed
@@ -739,7 +748,7 @@ Photos must still exist in the PhotoPrism the instance talks to.
 
 While developing run only the checks your change touches; run everything once
 before the PR with `npm run pre-pr` (lint, ui-rules, book-test, count-test,
-roundtrip-test, routes-test, export-cleanup-test, build; plus the smoke test when `SMOKE_FRONTEND_URL` and `SMOKE_BACKEND_URL`
+roundtrip-test, routes-test, export-cleanup-test, ai-request-test, build; plus the smoke test when `SMOKE_FRONTEND_URL` and `SMOKE_BACKEND_URL`
 point at a throwaway instance, otherwise it reports "NOT RUN").
 
 - `npm run book-test --workspace server`: 20 fixed books x styles must plan
@@ -751,6 +760,10 @@ point at a throwaway instance, otherwise it reports "NOT RUN").
   port with an empty data directory and checks the HTTP routes: 404/400 answers
   are JSON, pins and edits survive save/load, a story over 100 kB saves, backup
   export/import and delete work. No PhotoPrism needed.
+- `npm run ai-request-test --workspace server`: every AI function against a
+  mocked network; what OpenAI receives must stay exactly as recorded
+  (`server/scripts/ai-request-snapshots.json`), the Anthropic requests are
+  pinned the same way, plus how replies are read and which provider is used.
 - `npm run export-cleanup-test --workspace server`: old exports are removed by
   age and by the size cap, running exports and the newest file are not.
 - `npm run count-test --workspace server`: random books in all five styles;
@@ -823,7 +836,7 @@ imports = [ storyprism.nixosModules.default ];
 services.storyprism = {
   enable = true;
   photoprismUrl = "http://127.0.0.1:2342";
-  # PHOTOPRISM_API_TOKEN=... and/or OPENAI_API_KEY=..., kept out of the Nix store
+  # PHOTOPRISM_API_TOKEN=... and/or OPENAI_API_KEY=... / ANTHROPIC_API_KEY=..., kept out of the Nix store
   environmentFile = "/run/secrets/storyprism.env";
 };
 ```

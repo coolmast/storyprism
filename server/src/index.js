@@ -33,7 +33,8 @@ import {
 import { checkStoryUpdates, addThemeToStory, previewThemeForStory } from "./storyUpdate.js";
 import { listUnassignedPhotos, addUnassignedPhotos, previewSectionEdit, applySectionEdit } from "./sectionEdit.js";
 import { LANGUAGES, NATIVE_LANGUAGE_NAMES, languageName } from "./i18n.js";
-import { getProvider } from "./ai/index.js";
+import { getProvider, describeProviders } from "./ai/index.js";
+import { DEFAULT_STYLE_PROMPT } from "./ai/aiTasks.js";
 import { BOOK_PRODUCTS } from "./photobook/products.js";
 import { BOOK_LAYOUT_PACKS, packFamilyOf } from "./photobook/bookLayoutPacks.js";
 import { SPREAD_LAYOUTS, layoutFamilyOf, BOOK_FONTS, CEWE_FONTS, CEWE_FONT_FOR, DEFAULT_TITLE_FONT, DEFAULT_BODY_FONT } from "./photobook/spreadLayouts.js";
@@ -182,10 +183,13 @@ app.get("/api/languages", (req, res) => {
 });
 
 app.get("/api/ai-text-models", (req, res) => {
-  const { AI_TEXT_MODELS, DEFAULT_AI_TEXT_MODEL, DEFAULT_STYLE_PROMPT } = getProvider();
+  const info = describeProviders();
+  // `models` / `defaultModel` (the default provider's) keep older editors working.
+  const main = info.providers.find((p) => p.id === info.defaultProvider);
   res.json({
-    models: Object.entries(AI_TEXT_MODELS).map(([id, m]) => ({ id, label: m.label })),
-    defaultModel: DEFAULT_AI_TEXT_MODEL,
+    ...info,
+    models: main ? main.models.map((m) => ({ id: m.id, label: m.label })) : [],
+    defaultModel: main?.models.find((m) => m.tier === info.defaultTier)?.id ?? "",
     defaultStylePrompt: DEFAULT_STYLE_PROMPT,
   });
 });
@@ -489,7 +493,7 @@ app.post("/api/stories/:id/stops/:stopId/photos/:photoId/draft-caption", asyncRo
   if (!photo.hash) return res.status(400).json({ error: "Photo has no image to look at" });
 
   try {
-    const caption = await getProvider().draftCaption({
+    const caption = await getProvider(story.aiProvider).draftCaption({
       photoHash: photo.hash,
       place: stop.heading || stop.placeLabel,
       date: stop.startedAt,
@@ -511,7 +515,7 @@ app.post("/api/stories/:id/stops/:stopId/research", asyncRoute(async (req, res) 
   if (!stop) return res.status(404).json({ error: "Not found" });
 
   try {
-    const research = await getProvider().researchPlace({
+    const research = await getProvider(story.aiProvider).researchPlace({
       place: stop.heading || stop.placeLabel || "this place",
       storyTitle: story.title,
       dateRange: new Date(stop.startedAt).toLocaleDateString(),
@@ -530,7 +534,7 @@ app.post("/api/stories/:id/stops/:stopId/interview", asyncRoute(async (req, res)
   if (!stop) return res.status(404).json({ error: "Not found" });
 
   try {
-    const reply = await getProvider().interviewTurn({
+    const reply = await getProvider(story.aiProvider).interviewTurn({
       heading: stop.heading || stop.placeLabel || "this stop",
       dateRange: new Date(stop.startedAt).toLocaleDateString(),
       narrative: stop.narrative,
@@ -554,7 +558,7 @@ app.post("/api/stories/:id/stops/:stopId/interview/draft", asyncRoute(async (req
   if (!stop) return res.status(404).json({ error: "Not found" });
 
   try {
-    const result = await getProvider().draftFromInterview({
+    const result = await getProvider(story.aiProvider).draftFromInterview({
       heading: stop.heading || stop.placeLabel || "this stop",
       narrative: stop.narrative,
       captions: stop.photos.filter((p) => p.included && p.caption).map((p) => p.caption),
@@ -572,7 +576,7 @@ app.post("/api/stories/:id/stops/:stopId/interview/draft", asyncRoute(async (req
 }));
 
 // Same ghostwriter as the per-stop one above, generalized to the story's
-// intro/outro (see openaiProvider.js's ghostwriterTurn/ghostwriterDraft).
+// intro/outro (see ai/aiTasks.js's ghostwriterTurn/ghostwriterDraft).
 // `target` distinguishes intro from outro; `text` is the *current* draft
 // text from the browser, not a fresh DB read - unlike the stop version,
 // this can't just re-fetch it from the saved story, since the whole point
@@ -584,13 +588,13 @@ app.post("/api/stories/:id/interview", asyncRoute(async (req, res) => {
   if (target !== "intro" && target !== "outro") return res.status(400).json({ error: "target must be intro or outro" });
 
   try {
-    const context = getProvider().describeTripContext({
+    const context = getProvider(story.aiProvider).describeTripContext({
       title: story.title,
       stops: story.stops,
       text,
       textLabel: target === "intro" ? "introduction" : "closing text",
     });
-    const reply = await getProvider().ghostwriterTurn({
+    const reply = await getProvider(story.aiProvider).ghostwriterTurn({
       kind: target,
       context,
       history: Array.isArray(history) ? history : [],
@@ -612,13 +616,13 @@ app.post("/api/stories/:id/interview/draft", asyncRoute(async (req, res) => {
   if (target !== "intro" && target !== "outro") return res.status(400).json({ error: "target must be intro or outro" });
 
   try {
-    const context = getProvider().describeTripContext({
+    const context = getProvider(story.aiProvider).describeTripContext({
       title: story.title,
       stops: story.stops,
       text,
       textLabel: target === "intro" ? "introduction" : "closing text",
     });
-    const result = await getProvider().ghostwriterDraft({
+    const result = await getProvider(story.aiProvider).ghostwriterDraft({
       kind: target,
       context,
       history: Array.isArray(history) ? history : [],
@@ -647,8 +651,8 @@ app.post("/api/stories/:id/stops/:stopId/info-cards/interview", asyncRoute(async
   if (!card || !card.placeName) return res.status(400).json({ error: "card (with placeName) is required" });
 
   try {
-    const context = getProvider().describeInfoCardContext({ card, stopHeading: stop.heading, stopNarrative: stop.narrative });
-    const reply = await getProvider().ghostwriterTurn({
+    const context = getProvider(story.aiProvider).describeInfoCardContext({ card, stopHeading: stop.heading, stopNarrative: stop.narrative });
+    const reply = await getProvider(story.aiProvider).ghostwriterTurn({
       kind: "infoCard",
       context,
       history: Array.isArray(history) ? history : [],
@@ -671,8 +675,8 @@ app.post("/api/stories/:id/stops/:stopId/info-cards/interview/draft", asyncRoute
   if (!card || !card.placeName) return res.status(400).json({ error: "card (with placeName) is required" });
 
   try {
-    const context = getProvider().describeInfoCardContext({ card, stopHeading: stop.heading, stopNarrative: stop.narrative });
-    const result = await getProvider().ghostwriterDraft({
+    const context = getProvider(story.aiProvider).describeInfoCardContext({ card, stopHeading: stop.heading, stopNarrative: stop.narrative });
+    const result = await getProvider(story.aiProvider).ghostwriterDraft({
       kind: "infoCard",
       context,
       history: Array.isArray(history) ? history : [],
@@ -701,7 +705,7 @@ app.post("/api/stories/:id/import-notes", asyncRoute(async (req, res) => {
       return res.status(400).json({ error: "Paste some notes or provide a URL" });
     }
 
-    const suggestions = await getProvider().organizeNotesIntoStory({
+    const suggestions = await getProvider(story.aiProvider).organizeNotesIntoStory({
       storyTitle: story.title,
       notesText,
       language: languageName(story.contentLanguage),
@@ -739,7 +743,7 @@ app.post("/api/stories/:id/stops/:stopId/info-cards", asyncRoute(async (req, res
   if (!placeName) return res.status(400).json({ error: "placeName is required" });
 
   try {
-    const card = await getProvider().generateInfoCard({
+    const card = await getProvider(story.aiProvider).generateInfoCard({
       placeName,
       context: stop.heading !== placeName ? `near ${stop.heading}` : "",
       language: languageName(story.contentLanguage),

@@ -1,27 +1,12 @@
 import { fetchThumbBuffer } from "../photoprism.js";
 
-const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
-// Web-search-backed facts (place research, info cards) stay on a fixed
-// model rather than the user's own text-model choice below - not every
-// model supports the Responses API's web_search tool, and getting facts
-// right matters more here than matching writing style/creativity to taste.
-const RESEARCH_MODEL = "gpt-4o-mini";
-
-// The model behind every *prose* generation call (captions, interview
-// replies, ghostwriter drafts, notes-import rewriting) - configurable per
-// story (story.aiTextModel), "very basic" to "most advanced" so cost and
-// writing quality are the user's own call rather than a single hardcoded
-// default. All three support vision (captions send a photo) and none need
-// tool use, so any of them is safe to swap in for any of these calls.
-export const AI_TEXT_MODELS = {
-  "gpt-4o-mini": { label: "Basic (fastest, cheapest)" },
-  "gpt-4o": { label: "Balanced" },
-  "gpt-4.1": { label: "Most advanced" },
-};
-export const DEFAULT_AI_TEXT_MODEL = "gpt-4o";
-function resolveTextModel(id) {
-  return AI_TEXT_MODELS[id] ? id : DEFAULT_AI_TEXT_MODEL;
-}
+// Everything the AI writes (captions, research, interview, drafts, info cards,
+// notes import): the prompts and how replies are read. Which company's model
+// answers is the backend's business (openaiBackend.js, anthropicBackend.js);
+// a backend offers two calls - complete() for chat-style text/JSON and
+// search() for a web-search-backed answer - so every prompt exists once.
+// The model a call uses is passed as `model` (a stored model id or tier id)
+// and resolved per provider by the backend (models.js).
 
 // Omit the instruction for English - the model defaults there anyway, and
 // it keeps prompts shorter for the common case.
@@ -29,94 +14,64 @@ function languageInstruction(language) {
   return language && language !== "English" ? ` Respond in ${language}.` : "";
 }
 
-async function fetchImageAsDataUrl(photoHash) {
+async function fetchImagePart(photoHash) {
   // Straight to PhotoPrism, in-process - the browser never sees a PhotoPrism
   // URL (see photoprism.js), but this call happens on the server, same as
   // every other AI request here.
   const { buffer, contentType } = await fetchThumbBuffer(photoHash);
-  return `data:${contentType};base64,${buffer.toString("base64")}`;
+  return { type: "image", mediaType: contentType, data: buffer.toString("base64") };
 }
 
-export async function draftCaption({ photoHash, place, date, storyTitle, language, model, style }) {
-  const dataUrl = await fetchImageAsDataUrl(photoHash);
-
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${OPENAI_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: resolveTextModel(model),
-      messages: [
-        {
-          role: "system",
-          content:
-            "You write short, specific photo captions for a family travel story. " +
-            "One sentence. Describe what's actually visible, not generic travel filler. No hashtags, no quotes around the caption. " +
-            styleRules(style) +
-            languageInstruction(language),
-        },
-        {
-          role: "user",
-          content: [
-            {
-              type: "text",
-              text: `Trip: ${storyTitle}. Location: ${place || "unknown"}. Date: ${date || "unknown"}. Write one caption for this photo.`,
-            },
-            { type: "image_url", image_url: { url: dataUrl } },
-          ],
-        },
-      ],
-      max_tokens: 80,
-    }),
+export async function draftCaption(ai, { photoHash, place, date, storyTitle, language, model, style }) {
+  const image = await fetchImagePart(photoHash);
+  return ai.complete({
+    task: "caption",
+    model,
+    maxTokens: 80,
+    system:
+      "You write short, specific photo captions for a family travel story. " +
+      "One sentence. Describe what's actually visible, not generic travel filler. No hashtags, no quotes around the caption. " +
+      styleRules(style) +
+      languageInstruction(language),
+    messages: [
+      {
+        role: "user",
+        content: [
+          {
+            type: "text",
+            text: `Trip: ${storyTitle}. Location: ${place || "unknown"}. Date: ${date || "unknown"}. Write one caption for this photo.`,
+          },
+          image,
+        ],
+      },
+    ],
   });
-
-  if (!res.ok) {
-    throw new Error(`OpenAI caption request failed: ${res.status} ${await res.text()}`);
-  }
-  const data = await res.json();
-  return data.choices[0].message.content.trim();
 }
 
-function extractResponseText(data) {
-  if (data.output_text) return data.output_text;
-  const msg = data.output?.find((o) => o.type === "message");
-  const textPart = msg?.content?.find((c) => c.type === "output_text");
-  return textPart?.text || "";
-}
-
-export async function researchPlace({ place, storyTitle, dateRange, language }) {
-  const res = await fetch("https://api.openai.com/v1/responses", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${OPENAI_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: RESEARCH_MODEL,
-      tools: [{ type: "web_search" }],
-      input:
-        `Write a short (3-4 sentence) engaging paragraph about "${place}" for a travel story. ` +
-        `The writer visited around ${dateRange} as part of a trip called "${storyTitle}". ` +
-        `Mention 1-2 concrete, verifiable facts (history, geography, what it's known for). ` +
-        `Plain prose, no headings, no citations markup.${languageInstruction(language)}`,
-    }),
+export async function researchPlace(ai, { place, storyTitle, dateRange, language }) {
+  return ai.search({
+    task: "research",
+    prompt:
+      `Write a short (3-4 sentence) engaging paragraph about "${place}" for a travel story. ` +
+      `The writer visited around ${dateRange} as part of a trip called "${storyTitle}". ` +
+      `Mention 1-2 concrete, verifiable facts (history, geography, what it's known for). ` +
+      `Plain prose, no headings, no citations markup.${languageInstruction(language)}`,
   });
-
-  if (!res.ok) {
-    throw new Error(`OpenAI research request failed: ${res.status} ${await res.text()}`);
-  }
-  const data = await res.json();
-  return extractResponseText(data).trim();
 }
 
 function extractJson(text) {
-  // The Responses API doesn't take a response_format like chat completions
-  // does, so we just ask for JSON in the prompt and parse leniently -
-  // stripping a markdown code fence if the model wraps it in one anyway.
+  // Not every model returns bare JSON: the web-search answers and Claude add
+  // a markdown code fence or a sentence around it. Strip a fence, then take
+  // what is between the first "{" and the last "}".
   const cleaned = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
-  return JSON.parse(cleaned);
+  try {
+    return JSON.parse(cleaned);
+  } catch (err) {
+    const from = cleaned.indexOf("{");
+    const to = cleaned.lastIndexOf("}");
+    if (from < 0 || to <= from) throw err;
+    return JSON.parse(cleaned.slice(from, to + 1));
+  }
 }
 
 // Belt-and-suspenders: the web-search tool leads the model to occasionally
@@ -133,17 +88,11 @@ function stripCitations(text) {
     .trim();
 }
 
-export async function generateInfoCard({ placeName, context, language }) {
-  const res = await fetch("https://api.openai.com/v1/responses", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${OPENAI_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: RESEARCH_MODEL,
-      tools: [{ type: "web_search" }],
-      input:
+export async function generateInfoCard(ai, { placeName, context, language }) {
+  const parsed = extractJson(
+    await ai.search({
+      task: "info card",
+      prompt:
         `Research "${placeName}"${context ? ` (${context})` : ""} and produce a short info card for a ` +
         "travel story reader. Figure out what kind of place this is (national park, city, museum, " +
         "waterfall, historic site, neighborhood, whatever it actually is) and pick 3-5 facts that are " +
@@ -163,14 +112,8 @@ export async function generateInfoCard({ placeName, context, language }) {
         "language.\n\n" +
         'Respond with ONLY this JSON, no other text: {"subtitle": string, "summary": string, ' +
         '"facts": [{"label": string, "value": string}], "websiteUrl": string}',
-    }),
-  });
-
-  if (!res.ok) {
-    throw new Error(`OpenAI info card request failed: ${res.status} ${await res.text()}`);
-  }
-  const data = await res.json();
-  const parsed = extractJson(extractResponseText(data));
+    })
+  );
   const websiteUrl = typeof parsed.websiteUrl === "string" ? parsed.websiteUrl.trim() : "";
   return {
     subtitle: stripCitations(parsed.subtitle || ""),
@@ -205,7 +148,7 @@ Ask short, specific, warm follow-up questions about what is missing: how the pla
 
 Ask at most 2-3 questions per turn. Be conversational and curious, never a form or a checklist. Keep your own messages brief: at most one short sentence of warm reaction to what they just said, then your questions. Never write their story for them in this conversation - only ask questions. If they seem to be repeating themselves or say they are done, acknowledge it warmly and suggest they click "Draft rewrite" instead of asking more questions.`;
 
-export async function interviewTurn({
+export async function interviewTurn(ai, {
   heading,
   dateRange,
   narrative,
@@ -216,34 +159,20 @@ export async function interviewTurn({
   model,
 }) {
   const context = describeStopContext({ heading, dateRange, narrative, captions, research });
-  const messages = [
-    {
-      role: "system",
-      content: `${INTERVIEWER_SYSTEM_PROMPT}${languageInstruction(language)}\n\nContext:\n${context}`,
-    },
-    ...history,
-  ];
+  const messages = [...history];
   if (history.length === 0) {
     messages.push({
       role: "user",
       content: "Let's start - ask me your first questions about this stop.",
     });
   }
-
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${OPENAI_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ model: resolveTextModel(model), messages, max_tokens: 220 }),
+  return ai.complete({
+    task: "interview",
+    model,
+    maxTokens: 220,
+    system: `${INTERVIEWER_SYSTEM_PROMPT}${languageInstruction(language)}\n\nContext:\n${context}`,
+    messages,
   });
-
-  if (!res.ok) {
-    throw new Error(`OpenAI interview request failed: ${res.status} ${await res.text()}`);
-  }
-  const data = await res.json();
-  return data.choices[0].message.content.trim();
 }
 
 // The writing-style instruction applied to every piece of prose the AI
@@ -261,49 +190,36 @@ export function styleRules(style) {
   return typeof style === "string" && style.trim() ? style.trim() : DEFAULT_STYLE_PROMPT;
 }
 
-export async function draftFromInterview({ heading, narrative, captions, research, history, language, model, style }) {
+export async function draftFromInterview(ai, { heading, narrative, captions, research, history, language, model, style }) {
   const context = describeStopContext({ heading, narrative, captions, research });
   const transcript = history
     .map((m) => `${m.role === "user" ? "Traveler" : "Ghostwriter"}: ${m.content}`)
     .join("\n");
 
-  const messages = [
-    {
-      role: "system",
-      content:
-        "You are the same ghostwriter. Using the context and interview transcript below, write a plain, " +
-        "clear narrative (1-2 short paragraphs, first person) for this stop, using the concrete " +
-        `details the traveler actually shared. ${styleRules(style)} Also suggest one ` +
-        "short, striking pull-quote sentence drawn from or inspired by the conversation, or null if nothing " +
-        `in the conversation fits well as a pull quote.${languageInstruction(language)} (Keep the JSON field ` +
-        'names in English; only the narrative/pullQuote text itself should be in the requested language.)\n\n' +
-        'Respond as JSON: {"narrative": string, "pullQuote": string|null}',
-    },
-    {
-      role: "user",
-      content: `Context:\n${context}\n\nInterview transcript:\n${transcript || "(no conversation yet - just polish what is already there)"}`,
-    },
-  ];
+  const system =
+    "You are the same ghostwriter. Using the context and interview transcript below, write a plain, " +
+    "clear narrative (1-2 short paragraphs, first person) for this stop, using the concrete " +
+    `details the traveler actually shared. ${styleRules(style)} Also suggest one ` +
+    "short, striking pull-quote sentence drawn from or inspired by the conversation, or null if nothing " +
+    `in the conversation fits well as a pull quote.${languageInstruction(language)} (Keep the JSON field ` +
+    'names in English; only the narrative/pullQuote text itself should be in the requested language.)\n\n' +
+    'Respond as JSON: {"narrative": string, "pullQuote": string|null}';
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${OPENAI_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: resolveTextModel(model),
-      messages,
-      response_format: { type: "json_object" },
-      max_tokens: 500,
-    }),
-  });
-
-  if (!res.ok) {
-    throw new Error(`OpenAI draft request failed: ${res.status} ${await res.text()}`);
-  }
-  const data = await res.json();
-  return JSON.parse(data.choices[0].message.content);
+  return extractJson(
+    await ai.complete({
+      task: "draft",
+      model,
+      maxTokens: 500,
+      json: true,
+      system,
+      messages: [
+        {
+          role: "user",
+          content: `Context:\n${context}\n\nInterview transcript:\n${transcript || "(no conversation yet - just polish what is already there)"}`,
+        },
+      ],
+    })
+  );
 }
 
 // Same interview/draft dance as interviewTurn/draftFromInterview above,
@@ -357,45 +273,34 @@ function transcriptOf(history) {
   return lines || "(no conversation yet - just polish what is already there)";
 }
 
-export async function ghostwriterTurn({ kind, context, history, language, model }) {
+export async function ghostwriterTurn(ai, { kind, context, history, language, model }) {
   const prompt = GHOSTWRITER_PROMPTS[kind];
   if (!prompt) throw new Error(`Unknown ghostwriter kind: ${kind}`);
-  const messages = [
-    { role: "system", content: `${prompt.interview}${languageInstruction(language)}\n\nContext:\n${context}` },
-    ...history,
-  ];
+  const messages = [...history];
   if (history.length === 0) {
     messages.push({ role: "user", content: "Let's start - ask me your first questions." });
   }
-
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: resolveTextModel(model), messages, max_tokens: 220 }),
+  return ai.complete({
+    task: "interview",
+    model,
+    maxTokens: 220,
+    system: `${prompt.interview}${languageInstruction(language)}\n\nContext:\n${context}`,
+    messages,
   });
-  if (!res.ok) throw new Error(`OpenAI interview request failed: ${res.status} ${await res.text()}`);
-  const data = await res.json();
-  return data.choices[0].message.content.trim();
 }
 
-export async function ghostwriterDraft({ kind, context, history, language, model, style }) {
+export async function ghostwriterDraft(ai, { kind, context, history, language, model, style }) {
   const prompt = GHOSTWRITER_PROMPTS[kind];
   if (!prompt) throw new Error(`Unknown ghostwriter kind: ${kind}`);
-  const messages = [{ role: "user", content: prompt.draft(context, transcriptOf(history), language, style) }];
-
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: resolveTextModel(model),
-      messages,
-      response_format: { type: "json_object" },
-      max_tokens: 500,
-    }),
-  });
-  if (!res.ok) throw new Error(`OpenAI draft request failed: ${res.status} ${await res.text()}`);
-  const data = await res.json();
-  return JSON.parse(data.choices[0].message.content);
+  return extractJson(
+    await ai.complete({
+      task: "draft",
+      model,
+      maxTokens: 500,
+      json: true,
+      messages: [{ role: "user", content: prompt.draft(context, transcriptOf(history), language, style) }],
+    })
+  );
 }
 
 // Trip-level context for the intro/outro ghostwriter - title, overall date
@@ -438,7 +343,7 @@ export function describeInfoCardContext({ card, stopHeading, stopNarrative }) {
     .join("\n");
 }
 
-export async function organizeNotesIntoStory({ storyTitle, stops, notesText, language, model, style }) {
+export async function organizeNotesIntoStory(ai, { storyTitle, stops, notesText, language, model, style }) {
   const stopList = stops
     .map(
       (s, i) =>
@@ -452,50 +357,39 @@ export async function organizeNotesIntoStory({ storyTitle, stops, notesText, lan
     )
     .join("\n");
 
-  const messages = [
-    {
-      role: "system",
-      content:
-        "You are a ghostwriter helping someone turn their own long-form travel notes into the narrative " +
-        "text for specific stops in a photo-story app. You're given the stops of a trip, in chronological " +
-        "order, and the traveler's raw notes (which may cover the whole trip, ramble, jump around, or only " +
-        "describe some of the stops). Your job: figure out which parts of the notes belong to which stop " +
-        "(match by place names - a stop's photographed-places list is more reliable than its heading for " +
-        "this - plus described activities and chronological order), then rewrite each matched " +
-        `portion into a plain 1-2 paragraph first-person narrative for that stop. ${styleRules(style)} ` +
-        "Only produce a suggestion for a stop when the notes actually say something about it - do not " +
-        "invent content for stops the notes don't cover, and do not force every stop to get a suggestion. " +
-        "If a stop already has a narrative and the notes add to it, write a richer combined version rather " +
-        "than contradicting what's already there. Suggest a short pull-quote sentence for a stop only if " +
-        `something in the notes genuinely fits as one.${languageInstruction(language)} The notes themselves ` +
-        "may be in any language - translate as needed. (Keep the JSON field names in English; only the " +
-        "narrative/pullQuote text should be in the requested language.)\n\n" +
-        'Respond as JSON: {"suggestions": [{"stopId": string, "narrative": string, "pullQuote": string|null}]}',
-    },
-    {
-      role: "user",
-      content: `Trip: "${storyTitle}"\n\nStops:\n${stopList}\n\nTraveler's notes:\n${notesText}`,
-    },
-  ];
+  const system =
+    "You are a ghostwriter helping someone turn their own long-form travel notes into the narrative " +
+    "text for specific stops in a photo-story app. You're given the stops of a trip, in chronological " +
+    "order, and the traveler's raw notes (which may cover the whole trip, ramble, jump around, or only " +
+    "describe some of the stops). Your job: figure out which parts of the notes belong to which stop " +
+    "(match by place names - a stop's photographed-places list is more reliable than its heading for " +
+    "this - plus described activities and chronological order), then rewrite each matched " +
+    `portion into a plain 1-2 paragraph first-person narrative for that stop. ${styleRules(style)} ` +
+    "Only produce a suggestion for a stop when the notes actually say something about it - do not " +
+    "invent content for stops the notes don't cover, and do not force every stop to get a suggestion. " +
+    "If a stop already has a narrative and the notes add to it, write a richer combined version rather " +
+    "than contradicting what's already there. Suggest a short pull-quote sentence for a stop only if " +
+    `something in the notes genuinely fits as one.${languageInstruction(language)} The notes themselves ` +
+    "may be in any language - translate as needed. (Keep the JSON field names in English; only the " +
+    "narrative/pullQuote text should be in the requested language.)\n\n" +
+    'Respond as JSON: {"suggestions": [{"stopId": string, "narrative": string, "pullQuote": string|null}]}';
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${OPENAI_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: resolveTextModel(model),
-      messages,
-      response_format: { type: "json_object" },
-      max_tokens: Math.min(4000, 400 * stops.length + 600),
-    }),
-  });
-
-  if (!res.ok) {
-    throw new Error(`OpenAI notes-import request failed: ${res.status} ${await res.text()}`);
-  }
-  const data = await res.json();
-  const parsed = JSON.parse(data.choices[0].message.content);
+  const parsed = extractJson(
+    await ai.complete({
+      task: "notes import",
+      model,
+      maxTokens: Math.min(4000, 400 * stops.length + 600),
+      json: true,
+      system,
+      messages: [{ role: "user", content: `Trip: "${storyTitle}"\n\nStops:\n${stopList}\n\nTraveler's notes:\n${notesText}` }],
+    })
+  );
   return Array.isArray(parsed.suggestions) ? parsed.suggestions : [];
+}
+
+// A provider is these tasks bound to one backend, plus the pure helpers.
+const TASKS = { draftCaption, researchPlace, generateInfoCard, interviewTurn, draftFromInterview, ghostwriterTurn, ghostwriterDraft, organizeNotesIntoStory };
+export function createProvider(backend) {
+  const bound = Object.fromEntries(Object.entries(TASKS).map(([name, fn]) => [name, (args) => fn(backend, args)]));
+  return { ...bound, describeTripContext, describeInfoCardContext, styleRules, DEFAULT_STYLE_PROMPT };
 }

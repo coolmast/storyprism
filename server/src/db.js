@@ -208,9 +208,11 @@ ensureColumn("stories", "intro_backdrop_hash", "TEXT");
 ensureColumn("stories", "outro_backdrop_hash", "TEXT");
 // Which AI model generates this story's prose (captions, interview replies,
 // ghostwriter drafts, notes-import rewriting) - NULL means "use whatever
-// the server's own default is" (openaiProvider.js's DEFAULT_AI_TEXT_MODEL),
+// the server's own default is" (the balanced level of the provider, ai/models.js),
 // so a story never gets stuck on an older default after that changes.
 ensureColumn("stories", "ai_text_model", "TEXT");
+// Which AI provider (openai | anthropic); NULL = the server's default (ai/index.js).
+ensureColumn("stories", "ai_provider", "TEXT");
 ensureColumn("stories", "ai_style_prompt", "TEXT");
 // A photo shown big on a spread of its own in the book (separate from the older "featured" flag).
 ensureColumn("stop_photos", "book_big", "INTEGER NOT NULL DEFAULT 0");

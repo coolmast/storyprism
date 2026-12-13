@@ -3,7 +3,7 @@
 #   services.storyprism = {
 #     enable = true;
 #     photoprismUrl = "http://127.0.0.1:2342";
-#     # PHOTOPRISM_API_TOKEN=... (an app password), OPENAI_API_KEY=... (optional)
+#     # PHOTOPRISM_API_TOKEN=... (an app password), OPENAI_API_KEY=... and/or ANTHROPIC_API_KEY=... (optional)
 #     environmentFile = "/run/secrets/storyprism.env";
 #   };
 #
@@ -51,7 +51,7 @@ in
       default = null;
       description = ''
         File with secret settings, read at service start: `PHOTOPRISM_API_TOKEN` or
-        `PHOTOPRISM_USERNAME` + `PHOTOPRISM_APP_PASSWORD`, `OPENAI_API_KEY`.
+        `PHOTOPRISM_USERNAME` + `PHOTOPRISM_APP_PASSWORD`, `OPENAI_API_KEY` and/or `ANTHROPIC_API_KEY`.
       '';
     };
 

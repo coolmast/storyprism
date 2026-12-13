@@ -36,7 +36,7 @@ for (let k = 0; k < 3; k++) insPhoto.run(u(200 + k), u(11), `quid${k}`, `qhash${
 
 const original = getStory(u(1));
 const edited = structuredClone(original);
-Object.assign(edited, { bookLayoutPack: "anne", bookKeepBursts: true, bookTitleScale: 1.2, aiStylePrompt: "kurz" });
+Object.assign(edited, { bookLayoutPack: "anne", bookKeepBursts: true, bookTitleScale: 1.2, aiStylePrompt: "kurz", aiProvider: "anthropic", aiTextModel: "claude-sonnet-5-5" });
 const s0 = edited.stops[0];
 Object.assign(s0, { narrative: "Erzählung", pullQuote: "Zitat", research: "Recherche", bookSpreadCounts: [null, { count: 12 }], bookStartRight: false, bookChapterStyle: "tall", bookHideText: false });
 s0.photos[1].caption = "Bildunterschrift";
@@ -54,7 +54,7 @@ const stored = updateStory(u(1), edited);
 const s0s = stored.stops[0];
 check(
   "the test story holds pins, a card, a heading, an embed, a featured photo",
-  s0s.bookSpreadCounts[1]?.count === 12 && s0s.infoCards[0]?.bookCardStyle === "tall-left" && s0s.subheadings[0]?.afterPhotoId === s0s.photos[2].id && s0s.embeds.length === 1 && s0s.photos[2].featured && s0s.photos[1].caption === "Bildunterschrift" && stored.aiStylePrompt === "kurz"
+  s0s.bookSpreadCounts[1]?.count === 12 && s0s.infoCards[0]?.bookCardStyle === "tall-left" && s0s.subheadings[0]?.afterPhotoId === s0s.photos[2].id && s0s.embeds.length === 1 && s0s.photos[2].featured && s0s.photos[1].caption === "Bildunterschrift" && stored.aiStylePrompt === "kurz" && stored.aiProvider === "anthropic" && stored.aiTextModel === "claude-sonnet-5-5"
 );
 
 // --- Round trip ---------------------------------------------------------------------
