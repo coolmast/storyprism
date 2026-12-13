@@ -19,6 +19,21 @@ export STORYPRISM_DATA_DIR=$(mktemp -d)  # the instance's own database
 - When done: stop both processes (`ss -ltnp "sport = :3101"` to find them) and
   remove the data directory.
 
+## Does an export keep the server responsive?
+
+A Kubernetes readiness probe on `/healthz` (1 s timeout) takes the instance out of
+service when it stalls, and the editor then shows "Request failed (503)" in the
+middle of an export. After a change to the export code, on a throwaway instance:
+
+```
+node server/scripts/export-health-probe.mjs http://localhost:3101 <storyId>
+```
+
+It runs a CEWE/Saal export while asking `/healthz` every 100 ms and prints the
+slowest answer; keep it well below 1000 ms (it exits 1 on any answer over 1 s).
+Use a story with a few hundred photos. The first export after a server start is
+slower for unrelated reasons (cold photo analysis); run it twice.
+
 ## Checks
 
 During development run only what your change touches. The whole suite runs
