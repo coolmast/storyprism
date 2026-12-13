@@ -16,6 +16,7 @@ const steps = [
   ["count-test", "COUNT_TEST_BOOKS=100 npm run count-test --workspace server"],
   ["roundtrip-test", "npm run roundtrip-test --workspace server"],
   ["routes-test", "npm run routes-test --workspace server"],
+  ["export-cleanup-test", "npm run export-cleanup-test --workspace server"],
   ["build", "npm run build --workspace web"],
   ...(smoke ? [["smoke-test", "npm run smoke-test --workspace server"]] : []),
 ];
