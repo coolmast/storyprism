@@ -66,20 +66,64 @@ for (let b = 0; b < BOOKS; b++) {
     story.stops[0].bookStartRight = b % 4 !== 0;
   }
   const ctx = `book ${b} (${pack})`;
+  // Every fourth book has sections hidden; the same book planned without
+  // hiding is the reference for "nothing else changes".
+  let fullPlan = null;
+  if (b % 4 === 2 && story.stops.length > 1) {
+    fullPlan = planBook(story, {});
+    story.stops.forEach((st, k) => {
+      if (k % 3 === b % 3 || (k === 0 && b % 8 === 2)) st.bookHidden = true;
+    });
+  }
   const plan = planBook(story, {});
   const pageOne = plan.firstPage ? [plan.firstPage] : [];
-  if (story.bookFirstPage && !pageOne.length && (story.intro || story.stops[0].bookStartRight)) fail(ctx, "page 1 is not used although it is free");
+  if (story.bookFirstPage && !pageOne.length && (story.intro || (story.stops[0].bookStartRight && !story.stops[0].bookHidden))) fail(ctx, "page 1 is not used although it is free");
   if (!story.bookFirstPage && plan.firstPage) fail(ctx, "page 1 used without bookFirstPage");
 
   // 1. No photo is lost, and no photo stands on two photo spreads.
   const seen = new Map();
   for (const s of [...pageOne, ...plan.spreads]) for (const id of realImages(s)) seen.set(id, (seen.get(id) || 0) + (s.kind === "photos" ? 1 : 0));
-  for (const stop of story.stops) for (const p of stop.photos) if (!seen.has(p.id)) fail(ctx, `photo ${p.id} is in no spread`);
+  for (const stop of story.stops)
+    for (const p of stop.photos) {
+      if (stop.bookHidden && seen.has(p.id)) fail(ctx, `photo ${p.id} of a hidden section is still in the book`);
+      if (!stop.bookHidden && !seen.has(p.id)) fail(ctx, `photo ${p.id} is in no spread`);
+    }
   for (const [id, n] of seen) if (n > 1) fail(ctx, `photo ${id} is on ${n} photo spreads`);
+
+  // 1a. Hiding sections changes nothing else: every other section's own spreads are
+  //     exactly those of the book without hiding, and a shared spread keeps the
+  //     visible neighbour's page and leaves the hidden one's page empty.
+  if (fullPlan) {
+    const hidden = new Set(story.stops.filter((x) => x.bookHidden).map((x) => x.id));
+    const own = (pl) => pl.spreads.filter((x) => x.stopId && !hidden.has(x.stopId) && x.kind !== "shared").map((x) => JSON.stringify([x.kind, x.layoutId, x.elements]));
+    const a = own(fullPlan);
+    const c = own(plan);
+    if (a.length !== c.length || a.some((x, k) => x !== c[k])) fail(ctx, "hiding sections changed the layout of another section");
+    const sharedFull = fullPlan.spreads.filter((x) => x.kind === "shared");
+    const sharedNow = plan.spreads.filter((x) => x.kind === "shared" || x.leftStopId);
+    const expectShared = sharedFull.filter((x) => !(hidden.has(x.leftStopId) && hidden.has(x.stopId))).length;
+    if (sharedNow.length !== expectShared) fail(ctx, `shared spreads: ${sharedNow.length}, expected ${expectShared}`);
+    for (const x of sharedNow) {
+      const half = plan.spreadSize.w / 2;
+      const leftHidden = hidden.has(x.leftStopId);
+      const rightHidden = hidden.has(x.stopId) || (x.stopId === x.leftStopId && hidden.has(x.stopId)); // retagged
+      const src = sharedFull.find((y) => y.leftStopId === x.leftStopId && (y.stopId === x.stopId || hidden.has(y.stopId)));
+      if (!src) { fail(ctx, "a shared spread has no counterpart in the full book"); continue; }
+      const onLeft = x.elements.filter((el) => el.frame && el.frame.x + el.frame.w <= half + 1).length;
+      const onRight = x.elements.filter((el) => el.frame && el.frame.x >= half - 1).length;
+      if (leftHidden && onLeft) fail(ctx, "a hidden section's page is not empty (left)");
+      if (!leftHidden && src.elements.some((el) => el.frame && el.frame.x + el.frame.w <= half + 1) && !onLeft) fail(ctx, "the visible neighbour lost its left page");
+      if (hidden.has(src.stopId) && onRight) fail(ctx, "a hidden section's page is not empty (right)");
+      if (!hidden.has(src.stopId) && src.elements.some((el) => el.frame && el.frame.x >= half - 1) && !onRight) fail(ctx, "the visible section lost its right page");
+      void rightHidden;
+    }
+    const expectedSpreads = fullPlan.spreads.filter((x) => x.kind === "blank" ? false : x.kind === "shared" ? !(hidden.has(x.leftStopId) && hidden.has(x.stopId)) : !(x.stopId && hidden.has(x.stopId))).length;
+    if (plan.spreads.filter((x) => x.kind !== "blank").length !== expectedSpreads) fail(ctx, `spread count ${plan.spreads.filter((x) => x.kind !== "blank").length}, expected ${expectedSpreads}`);
+  }
 
   // 1b. No sub-heading is lost (each has a unique title in this test).
   const drawnText = JSON.stringify(plan.spreads.flatMap((x) => x.elements));
-  for (const stop of story.stops) for (const h of stop.subheadings) if (!drawnText.includes(h.title)) fail(ctx, `sub-heading ${h.title} (${h.style}) is on no spread`);
+  for (const stop of story.stops.filter((x) => !x.bookHidden)) for (const h of stop.subheadings) if (!drawnText.includes(h.title)) fail(ctx, `sub-heading ${h.title} (${h.style}) is on no spread`);
 
   // 2. The shown number is what is drawn; the pin number also counts heading squares.
   const photoSpreads = plan.spreads.filter((s) => s.kind === "photos");

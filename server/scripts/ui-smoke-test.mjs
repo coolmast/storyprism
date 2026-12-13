@@ -440,6 +440,15 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
   await titleInput.fill(story.title);
   await page.waitForTimeout(2800);
 
+  // --- Hiding a section: marked in the editor, undone with the same button ---
+  const hideBtn = page.locator(".stop-hide-btn").first();
+  if (await hideBtn.count()) {
+    await hideBtn.click();
+    check(`[${tag}] hiding a section marks it as hidden`, (await page.locator(".stop-hidden-badge").count()) === 1 && (await page.locator(".stop-editor.hidden-in-book").count()) === 1);
+    await hideBtn.click();
+    check(`[${tag}] showing it again removes the mark`, (await page.locator(".stop-hidden-badge").count()) === 0);
+  }
+
   // --- Settings modal ---
   await page.locator(".settings-btn").click();
   await page.waitForTimeout(150);

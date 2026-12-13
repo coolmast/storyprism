@@ -38,7 +38,7 @@ const original = getStory(u(1));
 const edited = structuredClone(original);
 Object.assign(edited, { bookLayoutPack: "anne", bookKeepBursts: true, bookTitleScale: 1.2, aiStylePrompt: "kurz", aiProvider: "anthropic", aiTextModel: "claude-sonnet-5-5" });
 const s0 = edited.stops[0];
-Object.assign(s0, { narrative: "Erzählung", pullQuote: "Zitat", research: "Recherche", bookSpreadCounts: [null, { count: 12 }], bookStartRight: false, bookChapterStyle: "tall", bookChapterCount: 6, bookHideText: false });
+Object.assign(s0, { narrative: "Erzählung", pullQuote: "Zitat", research: "Recherche", bookSpreadCounts: [null, { count: 12 }], bookStartRight: false, bookChapterStyle: "tall", bookChapterCount: 6, bookHidden: true, bookHideText: false });
 s0.photos[1].caption = "Bildunterschrift";
 s0.photos[2].featured = true;
 s0.photos[3].included = false;

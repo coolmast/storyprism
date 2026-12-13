@@ -2948,6 +2948,23 @@ textarea {
   margin: 0.4rem 0 0.8rem;
 }
 
+/* A section left out of the book (kept, with all its settings). */
+.stop-editor.hidden-in-book {
+  opacity: 0.6;
+}
+.stop-hide-btn.on {
+  color: var(--warn-text);
+  background: var(--warn-soft);
+}
+.stop-hidden-badge {
+  flex: none;
+  font-size: 0.75rem;
+  color: var(--warn-text);
+  background: var(--warn-soft);
+  border-radius: 999px;
+  padding: 0.1rem 0.6rem;
+}
+
 /* A new version was deployed while this page stayed open. */
 .update-banner {
   display: flex;
