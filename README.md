@@ -726,16 +726,27 @@ whichever real album has the fewest photos and deletes it again when done
 (Vite picks the next free port starting at 5173, so this is common when
 something else is already running).
 
+### Backup and restore of a story
+
+In "My stories", the download icon on a story saves it as one JSON file
+(`GET /api/stories/:id/export`): texts, captions, cards, headings, pins and book
+settings, plus references to the photos (PhotoPrism uid and hash). It contains no
+photo files and no secrets. "Import a story" (`POST /api/stories/import`) creates
+a **new** story from such a file with fresh ids, so it also duplicates a story.
+Photos must still exist in the PhotoPrism the instance talks to.
+
 ### Checks before a pull request
 
 While developing run only the checks your change touches; run everything once
 before the PR with `npm run pre-pr` (lint, ui-rules, book-test, count-test,
-build; plus the smoke test when `SMOKE_FRONTEND_URL` and `SMOKE_BACKEND_URL`
+roundtrip-test, build; plus the smoke test when `SMOKE_FRONTEND_URL` and `SMOKE_BACKEND_URL`
 point at a throwaway instance, otherwise it reports "NOT RUN").
 
 - `npm run book-test --workspace server`: 20 fixed books x styles must plan
   exactly as recorded (`server/scripts/book-plan-snapshots.json`); existing
   books must not change.
+- `npm run roundtrip-test --workspace server`: exports a story with every kind
+  of setting and imports it again; the copy must be identical (backup/restore).
 - `npm run count-test --workspace server`: random books in all five styles;
   photo counts shown, pinned and drawn agree, +/- do what they ask, no photo
   or sub-heading is lost, pins survive save/load

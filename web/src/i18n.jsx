@@ -103,6 +103,10 @@ const DICT = {
     deleteStoryConfirm: "Delete this story? This can't be undone.",
     deleteStoryTitle: "Delete story",
     deleteStoryDone: "Story deleted",
+    exportStoryTitle: "Download backup (JSON)",
+    importStory: "Import a story from a backup file",
+    importStoryDone: (title) => `Story imported: ${title}`,
+    importStoryBad: "This is not a valid JSON file",
     deleting: "Deleting…",
     cancel: "Cancel",
     storyCardMeta: (albumTitle, stopCount, date) =>
@@ -433,6 +437,10 @@ const DICT = {
     deleteStoryConfirm: "Diese Geschichte löschen? Das kann nicht rückgängig gemacht werden.",
     deleteStoryTitle: "Geschichte löschen",
     deleteStoryDone: "Geschichte gelöscht",
+    exportStoryTitle: "Sicherung herunterladen (JSON)",
+    importStory: "Geschichte aus Sicherungsdatei importieren",
+    importStoryDone: (title) => `Geschichte importiert: ${title}`,
+    importStoryBad: "Das ist keine gültige JSON-Datei",
     deleting: "Wird gelöscht…",
     cancel: "Abbrechen",
     storyCardMeta: (albumTitle, stopCount, date) =>
@@ -764,6 +772,10 @@ const DICT = {
     deleteStoryConfirm: "Slet denne historie? Dette kan ikke fortrydes.",
     deleteStoryTitle: "Slet historie",
     deleteStoryDone: "Historie slettet",
+    exportStoryTitle: "Download sikkerhedskopi (JSON)",
+    importStory: "Importér en historie fra en sikkerhedskopi",
+    importStoryDone: (title) => `Historie importeret: ${title}`,
+    importStoryBad: "Det er ikke en gyldig JSON-fil",
     deleting: "Sletter…",
     cancel: "Annuller",
     storyCardMeta: (albumTitle, stopCount, date) =>

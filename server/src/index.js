@@ -25,6 +25,8 @@ import {
   listStories,
   getStory,
   updateStory,
+  exportStory,
+  importStory,
   deleteStory,
   getMatchingPhotosForPlace,
 } from "./stories.js";
@@ -354,6 +356,27 @@ app.get("/api/stories/:id", (req, res) => {
   const story = getStory(req.params.id);
   if (!story) return res.status(404).json({ error: "Not found" });
   res.json(story);
+});
+
+// Backup: the story as a JSON file download (no photo files, no secrets).
+app.get("/api/stories/:id/export", (req, res) => {
+  const file = exportStory(req.params.id);
+  if (!file) return res.status(404).json({ error: "Not found" });
+  const slug = String(file.story.title || "story").normalize("NFKD").replace(/[^\w]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "story";
+  res
+    .set("Content-Type", "application/json; charset=utf-8")
+    .set("Content-Disposition", `attachment; filename="storyprism-${slug}-${file.exportedAt.slice(0, 10)}.json"`)
+    .send(JSON.stringify(file, null, 1));
+});
+
+// Restore: creates a new story from a backup file (also works as "duplicate").
+app.post("/api/stories/import", (req, res) => {
+  try {
+    res.status(201).json(importStory(req.body));
+  } catch (err) {
+    if (err.status !== 400) throw err;
+    res.status(400).json({ error: err.message });
+  }
 });
 
 app.put("/api/stories/:id", (req, res) => {
