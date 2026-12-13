@@ -16,7 +16,7 @@ export function haversine(lat1, lng1, lat2, lng2) {
 // time and distance between consecutive geotagged photos. Photos without
 // GPS are attached to whichever stop their timestamp falls into.
 export function buildItinerary(photos) {
-  const sorted = [...photos].sort(
+  const sorted = photos.toSorted(
     (a, b) => new Date(a.takenAt) - new Date(b.takenAt)
   );
 

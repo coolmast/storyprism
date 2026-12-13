@@ -386,7 +386,7 @@ function titleCorner(title, page, corners, ctx, faces) {
   const options = corners.length ? corners : ["tl", "tr", "bl", "br"];
   return options
     .map((corner) => ({ corner, cost: faceCost(faces, [titleElement(title, page, corner, ctx).frame]) }))
-    .sort((a, b) => a.cost - b.cost)[0].corner;
+    .toSorted((a, b) => a.cost - b.cost)[0].corner;
 }
 
 // Background + cards: every split of the cards between the pages x every
@@ -423,10 +423,10 @@ function pageBackdropsPlan(photos, spread, variant) {
   const pageAspect = spread.w / 2 / spread.h;
   const ranked = photos
     .map((p, i) => ({ i, score: coverRetention(photoAspect(p), pageAspect) >= 0.6 ? backdropScore(p, pageAspect) : -2 }))
-    .sort((a, b) => b.score - a.score)
+    .toSorted((a, b) => b.score - a.score)
     .slice(0, 2)
     .map((x) => x.i)
-    .sort((a, b) => a - b);
+    .toSorted((a, b) => a - b);
   const bgs = ranked.map((i) => photos[i]);
   const rest = photos.filter((_, i) => !ranked.includes(i));
   const L = pageBox(spread, "left");
@@ -491,7 +491,7 @@ export const SPREAD_LAYOUTS = {
     photos: { min: 2, max: 6, ideal: 4 },
     fit(photos, spread) {
       const pageAspect = spread.w / 2 / spread.h;
-      const r = photos.map((p) => coverRetention(photoAspect(p), pageAspect)).sort((a, b) => b - a);
+      const r = photos.map((p) => coverRetention(photoAspect(p), pageAspect)).toSorted((a, b) => b - a);
       if (r[1] < 0.6) return 0;
       const plan = pageBackdropsPlan(photos, spread, 0);
       return Math.max(0.05, Math.min(1, (r[0] + r[1]) / 2 + 0.2) - plan.cost * 1.2);
@@ -748,7 +748,7 @@ function rowBoundaries(elements, page, spreadW) {
   const images = elements.filter((el) => el.kind === "image" && el.frame);
   const frames = images.filter((el) => onPage(el, page)).map((el) => el.frame);
   const before = page === "right" ? images.filter((el) => onPage(el, "left")).length : 0;
-  const tops = [...new Set(frames.map((f) => Math.round(f.y)))].sort((a, b) => a - b).slice(1);
+  const tops = [...new Set(frames.map((f) => Math.round(f.y)))].toSorted((a, b) => a - b).slice(1);
   return tops
     .filter((t) => !frames.some((f) => f.y < t - 2 && f.y + f.h > t + 2))
     .map((t) => ({ page, y: t, photosBefore: before + frames.filter((f) => f.y < t - 2).length }));
@@ -780,7 +780,7 @@ export function layoutWithLines(build, spread, ctx, lines, count = 0) {
       const want = betweenItems[0].after;
       const cands = ["left", "right"].flatMap((page) => rowBoundaries(built.elements, page, spread.w));
       if (!cands.length) return null;
-      const best = cands.sort((a, b) => Math.abs(a.photosBefore - want) - Math.abs(b.photosBefore - want))[0];
+      const best = cands.toSorted((a, b) => Math.abs(a.photosBefore - want) - Math.abs(b.photosBefore - want))[0];
       boundary = { page: best.page, y: best.y + bandTop };
       const half = spread.w / 2;
       elements = elements.map((el) => {

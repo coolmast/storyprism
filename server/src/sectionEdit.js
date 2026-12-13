@@ -59,7 +59,7 @@ async function unassignedPool(storyId) {
 // Photos in scope that no section holds. Undated ones come first (they are
 // the ones that most need a hand), then the rest by date.
 export async function listUnassignedPhotos(storyId, { offset = 0, limit = 60 } = {}) {
-  const list = (await unassignedPool(storyId)).sort((a, b) => {
+  const list = (await unassignedPool(storyId)).toSorted((a, b) => {
     const ta = timeOf(a);
     const tb = timeOf(b);
     if (ta === null && tb === null) return 0;
@@ -169,7 +169,7 @@ async function planEdit(storyId, themeId, patch) {
     if (next.type === "query" && /: 400 /.test(err.message)) return { invalidQuery: true };
     throw err;
   }
-  found = [...found].sort((a, b) => new Date(a.takenAt) - new Date(b.takenAt));
+  found = found.toSorted((a, b) => new Date(a.takenAt) - new Date(b.takenAt));
   const rows = db.prepare("SELECT * FROM stop_photos WHERE stop_id = ? ORDER BY position").all(stop.id);
   const have = new Set(rows.map((r) => r.photo_uid));
   const matches = new Set(found.map((p) => p.uid));
@@ -236,7 +236,7 @@ export async function applySectionEdit(storyId, themeId, patch) {
     // The photos that stay keep their order; each new one goes in front of
     // the first kept photo that was taken after it (else at the end).
     const order = rows.filter((r) => !removed.has(r.id)).map((r) => ({ id: r.id, t: takenAt.get(r.photo_uid) ?? null }));
-    const fresh = [...toAdd].sort((a, b) => (timeOf(a) ?? 0) - (timeOf(b) ?? 0));
+    const fresh = toAdd.toSorted((a, b) => (timeOf(a) ?? 0) - (timeOf(b) ?? 0));
     for (const p of fresh) {
       const entry = { id: randomUUID(), t: timeOf(p), photo: p };
       const at = entry.t === null ? -1 : order.findIndex((o) => o.t !== null && o.t > entry.t);

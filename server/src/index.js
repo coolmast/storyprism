@@ -77,6 +77,13 @@ app.use((req, res, next) => {
   requestContext.run({ id }, next);
 });
 
+// Express 4 does not catch a rejected promise from an async handler: without
+// this the request would hang. Anything a handler lets escape goes to the error
+// handler at the end of this file (logged, answered with a 500).
+const asyncRoute = (handler) => (req, res, next) => {
+  Promise.resolve(handler(req, res, next)).catch(next);
+};
+
 function logError(req, err) {
   log.error("request-failed", { method: req.method, path: req.path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, (m) => m.slice(0, 8)), err });
 }
@@ -116,23 +123,23 @@ function sendPhotoError(res, err) {
   res.status(err.message.startsWith("Invalid photo") ? 400 : 502).json({ error: err.message });
 }
 
-app.get("/api/photo/t/:hash/:size", async (req, res) => {
+app.get("/api/photo/t/:hash/:size", asyncRoute(async (req, res) => {
   try {
     const { buffer, contentType } = await fetchThumbBuffer(req.params.hash, req.params.size);
     res.set("Content-Type", contentType).set("Cache-Control", "public, max-age=31536000, immutable").send(buffer);
   } catch (err) {
     sendPhotoError(res, err);
   }
-});
+}));
 
-app.get("/api/photo/dl/:hash", async (req, res) => {
+app.get("/api/photo/dl/:hash", asyncRoute(async (req, res) => {
   try {
     const { buffer, contentType } = await fetchOriginalBuffer(req.params.hash);
     res.set("Content-Type", contentType).set("Cache-Control", "public, max-age=31536000, immutable").send(buffer);
   } catch (err) {
     sendPhotoError(res, err);
   }
-});
+}));
 
 // A printable snapshot of a Strava activity embed (see stravaWidget.js) -
 // Strava's own placeholder-div+script mechanism only renders in a real
@@ -142,7 +149,7 @@ app.get("/api/photo/dl/:hash", async (req, res) => {
 // bookPlanner.js's routeMapPhoto) - one code path either way, cached in
 // memory since the same activity gets requested often (every preview
 // reload) but rarely changes.
-app.get("/api/embeds/strava-map", async (req, res) => {
+app.get("/api/embeds/strava-map", asyncRoute(async (req, res) => {
   const { activityId, token, style } = req.query;
   if (!activityId || !token) return res.status(400).json({ error: "activityId and token are required" });
   try {
@@ -152,7 +159,7 @@ app.get("/api/embeds/strava-map", async (req, res) => {
     logError(req, err);
     res.status(502).json({ error: err.message });
   }
-});
+}));
 
 // The running build (shown in the sidebar footer; handy in bug reports).
 app.get("/api/version", (req, res) => {
@@ -216,14 +223,14 @@ app.get("/api/book-products", (req, res) => {
   });
 });
 
-app.get("/api/albums", async (req, res) => {
+app.get("/api/albums", asyncRoute(async (req, res) => {
   try {
     res.json(await listAlbums());
   } catch (err) {
     logError(req, err);
     res.status(502).json({ error: err.message });
   }
-});
+}));
 
 // A live preview's map pin and stop-list card only ever show a handful of
 // thumbnails per stop (ItineraryMap: the first photo; StopList: the first
@@ -245,7 +252,7 @@ function trimForPreview(stops) {
 // preview (map + stop list) for the current selection, before a story is
 // actually created. Dedupes by photo UID so a photo present in more than
 // one selected album isn't clustered twice.
-app.get("/api/albums/itinerary", async (req, res) => {
+app.get("/api/albums/itinerary", asyncRoute(async (req, res) => {
   try {
     const uids = String(req.query.uids || "")
       .split(",")
@@ -272,9 +279,9 @@ app.get("/api/albums/itinerary", async (req, res) => {
     logError(req, err);
     res.status(502).json({ error: err.message });
   }
-});
+}));
 
-app.get("/api/itinerary/by-date", async (req, res) => {
+app.get("/api/itinerary/by-date", asyncRoute(async (req, res) => {
   try {
     const { from, to } = req.query;
     if (!from || !to) {
@@ -290,13 +297,13 @@ app.get("/api/itinerary/by-date", async (req, res) => {
     logError(req, err);
     res.status(502).json({ error: err.message });
   }
-});
+}));
 
 // "Yearbook" mode's suggestion step - see photoThemes.js. Trip detection
 // reuses the same photo list the regular date-range preview already
 // fetches, so this is one extra full fetch plus a bounded set of cheap
 // (count=1) label/subject probes, not per-photo work.
-app.get("/api/theme-candidates", async (req, res) => {
+app.get("/api/theme-candidates", asyncRoute(async (req, res) => {
   try {
     const { from, to, albumUid } = req.query;
     if (!albumUid && (!from || !to)) {
@@ -320,13 +327,13 @@ app.get("/api/theme-candidates", async (req, res) => {
     logError(req, err);
     res.status(502).json({ error: err.message });
   }
-});
+}));
 
 app.get("/api/stories", (req, res) => {
   res.json(listStories());
 });
 
-app.post("/api/stories", async (req, res) => {
+app.post("/api/stories", asyncRoute(async (req, res) => {
   try {
     const { albumUids, dateFrom, dateTo, title, contentLanguage, themePlan, albumPlan } = req.body;
     if (Array.isArray(albumUids) && albumUids.length > 0) {
@@ -350,7 +357,7 @@ app.post("/api/stories", async (req, res) => {
     logError(req, err);
     res.status(502).json({ error: err.message });
   }
-});
+}));
 
 app.get("/api/stories/:id", (req, res) => {
   const story = getStory(req.params.id);
@@ -395,7 +402,7 @@ app.delete("/api/stories/:id", (req, res) => {
 // in whatever now matches but didn't before - photos imported to PhotoPrism
 // after the story was started. Additive only, and only ever touches a stop
 // that actually gained something.
-app.post("/api/stories/:id/check-updates", async (req, res) => {
+app.post("/api/stories/:id/check-updates", asyncRoute(async (req, res) => {
   try {
     const result = await checkStoryUpdates(req.params.id);
     res.json(result);
@@ -403,7 +410,7 @@ app.post("/api/stories/:id/check-updates", async (req, res) => {
     logError(req, err);
     res.status(400).json({ error: err.message });
   }
-});
+}));
 
 // Cherry-picking one section into a "Nach Themen" story that started out
 // empty (just its date range - see createStoryFromThemePlan). `theme` is one
@@ -411,16 +418,16 @@ app.post("/api/stories/:id/check-updates", async (req, res) => {
 // or a hand-typed { type: "query", query, title } free-text search, or the
 // { type: "leftover" } marker for "add whatever nothing else has claimed" -
 // planThemeStops (stories.js) is what actually understands each shape.
-app.post("/api/stories/:id/theme-preview", async (req, res) => {
+app.post("/api/stories/:id/theme-preview", asyncRoute(async (req, res) => {
   try {
     res.json(await previewThemeForStory(req.params.id, req.body.theme));
   } catch (err) {
     logError(req, err);
     res.status(400).json({ error: err.message });
   }
-});
+}));
 
-app.post("/api/stories/:id/theme-sections", async (req, res) => {
+app.post("/api/stories/:id/theme-sections", asyncRoute(async (req, res) => {
   try {
     const { theme } = req.body;
     if (!theme || !theme.id || !theme.type) {
@@ -432,10 +439,10 @@ app.post("/api/stories/:id/theme-sections", async (req, res) => {
     logError(req, err);
     res.status(400).json({ error: err.message });
   }
-});
+}));
 
 // Photos inside the story's scope that no section holds yet (see sectionEdit.js).
-app.get("/api/stories/:id/unassigned", async (req, res) => {
+app.get("/api/stories/:id/unassigned", asyncRoute(async (req, res) => {
   try {
     const offset = Math.max(0, Number.parseInt(req.query.offset, 10) || 0);
     const limit = Math.min(200, Math.max(1, Number.parseInt(req.query.limit, 10) || 60));
@@ -444,37 +451,37 @@ app.get("/api/stories/:id/unassigned", async (req, res) => {
     logError(req, err);
     res.status(400).json({ error: err.message });
   }
-});
+}));
 
-app.post("/api/stories/:id/stops/:stopId/add-photos", async (req, res) => {
+app.post("/api/stories/:id/stops/:stopId/add-photos", asyncRoute(async (req, res) => {
   try {
     res.json(await addUnassignedPhotos(req.params.id, req.params.stopId, req.body.photoUids));
   } catch (err) {
     logError(req, err);
     res.status(400).json({ error: err.message });
   }
-});
+}));
 
 // Edit the filter of a section that came from one (date range / search).
-app.post("/api/stories/:id/theme-sections/:themeId/preview-edit", async (req, res) => {
+app.post("/api/stories/:id/theme-sections/:themeId/preview-edit", asyncRoute(async (req, res) => {
   try {
     res.json(await previewSectionEdit(req.params.id, req.params.themeId, req.body.patch));
   } catch (err) {
     logError(req, err);
     res.status(400).json({ error: err.message });
   }
-});
+}));
 
-app.patch("/api/stories/:id/theme-sections/:themeId", async (req, res) => {
+app.patch("/api/stories/:id/theme-sections/:themeId", asyncRoute(async (req, res) => {
   try {
     res.json(await applySectionEdit(req.params.id, req.params.themeId, req.body.patch));
   } catch (err) {
     logError(req, err);
     res.status(400).json({ error: err.message });
   }
-});
+}));
 
-app.post("/api/stories/:id/stops/:stopId/photos/:photoId/draft-caption", async (req, res) => {
+app.post("/api/stories/:id/stops/:stopId/photos/:photoId/draft-caption", asyncRoute(async (req, res) => {
   const story = getStory(req.params.id);
   const stop = story?.stops.find((s) => s.id === req.params.stopId);
   const photo = stop?.photos.find((p) => p.id === req.params.photoId);
@@ -496,9 +503,9 @@ app.post("/api/stories/:id/stops/:stopId/photos/:photoId/draft-caption", async (
     logError(req, err);
     res.status(502).json({ error: err.message });
   }
-});
+}));
 
-app.post("/api/stories/:id/stops/:stopId/research", async (req, res) => {
+app.post("/api/stories/:id/stops/:stopId/research", asyncRoute(async (req, res) => {
   const story = getStory(req.params.id);
   const stop = story?.stops.find((s) => s.id === req.params.stopId);
   if (!stop) return res.status(404).json({ error: "Not found" });
@@ -515,9 +522,9 @@ app.post("/api/stories/:id/stops/:stopId/research", async (req, res) => {
     logError(req, err);
     res.status(502).json({ error: err.message });
   }
-});
+}));
 
-app.post("/api/stories/:id/stops/:stopId/interview", async (req, res) => {
+app.post("/api/stories/:id/stops/:stopId/interview", asyncRoute(async (req, res) => {
   const story = getStory(req.params.id);
   const stop = story?.stops.find((s) => s.id === req.params.stopId);
   if (!stop) return res.status(404).json({ error: "Not found" });
@@ -539,9 +546,9 @@ app.post("/api/stories/:id/stops/:stopId/interview", async (req, res) => {
     logError(req, err);
     res.status(502).json({ error: err.message });
   }
-});
+}));
 
-app.post("/api/stories/:id/stops/:stopId/interview/draft", async (req, res) => {
+app.post("/api/stories/:id/stops/:stopId/interview/draft", asyncRoute(async (req, res) => {
   const story = getStory(req.params.id);
   const stop = story?.stops.find((s) => s.id === req.params.stopId);
   if (!stop) return res.status(404).json({ error: "Not found" });
@@ -562,7 +569,7 @@ app.post("/api/stories/:id/stops/:stopId/interview/draft", async (req, res) => {
     logError(req, err);
     res.status(502).json({ error: err.message });
   }
-});
+}));
 
 // Same ghostwriter as the per-stop one above, generalized to the story's
 // intro/outro (see openaiProvider.js's ghostwriterTurn/ghostwriterDraft).
@@ -570,7 +577,7 @@ app.post("/api/stories/:id/stops/:stopId/interview/draft", async (req, res) => {
 // text from the browser, not a fresh DB read - unlike the stop version,
 // this can't just re-fetch it from the saved story, since the whole point
 // is to ghostwrite whatever the user is looking at right now, saved or not.
-app.post("/api/stories/:id/interview", async (req, res) => {
+app.post("/api/stories/:id/interview", asyncRoute(async (req, res) => {
   const story = getStory(req.params.id);
   if (!story) return res.status(404).json({ error: "Not found" });
   const { target, text, history } = req.body;
@@ -596,9 +603,9 @@ app.post("/api/stories/:id/interview", async (req, res) => {
     logError(req, err);
     res.status(502).json({ error: err.message });
   }
-});
+}));
 
-app.post("/api/stories/:id/interview/draft", async (req, res) => {
+app.post("/api/stories/:id/interview/draft", asyncRoute(async (req, res) => {
   const story = getStory(req.params.id);
   if (!story) return res.status(404).json({ error: "Not found" });
   const { target, text, history } = req.body;
@@ -624,7 +631,7 @@ app.post("/api/stories/:id/interview/draft", async (req, res) => {
     logError(req, err);
     res.status(502).json({ error: err.message });
   }
-});
+}));
 
 // Same ghostwriter again, this time to turn one info card's still-generic
 // research summary into a personal account (see InfoCards.jsx's toggle).
@@ -632,7 +639,7 @@ app.post("/api/stories/:id/interview/draft", async (req, res) => {
 // been AI-generated and not saved yet) card data from the browser, same
 // reasoning as intro/outro above; the stop is only looked up for a bit of
 // extra context (its own narrative, if any), not for the card itself.
-app.post("/api/stories/:id/stops/:stopId/info-cards/interview", async (req, res) => {
+app.post("/api/stories/:id/stops/:stopId/info-cards/interview", asyncRoute(async (req, res) => {
   const story = getStory(req.params.id);
   const stop = story?.stops.find((s) => s.id === req.params.stopId);
   if (!stop) return res.status(404).json({ error: "Not found" });
@@ -654,9 +661,9 @@ app.post("/api/stories/:id/stops/:stopId/info-cards/interview", async (req, res)
     logError(req, err);
     res.status(502).json({ error: err.message });
   }
-});
+}));
 
-app.post("/api/stories/:id/stops/:stopId/info-cards/interview/draft", async (req, res) => {
+app.post("/api/stories/:id/stops/:stopId/info-cards/interview/draft", asyncRoute(async (req, res) => {
   const story = getStory(req.params.id);
   const stop = story?.stops.find((s) => s.id === req.params.stopId);
   if (!stop) return res.status(404).json({ error: "Not found" });
@@ -678,9 +685,9 @@ app.post("/api/stories/:id/stops/:stopId/info-cards/interview/draft", async (req
     logError(req, err);
     res.status(502).json({ error: err.message });
   }
-});
+}));
 
-app.post("/api/stories/:id/import-notes", async (req, res) => {
+app.post("/api/stories/:id/import-notes", asyncRoute(async (req, res) => {
   const story = getStory(req.params.id);
   if (!story) return res.status(404).json({ error: "Not found" });
 
@@ -721,9 +728,9 @@ app.post("/api/stories/:id/import-notes", async (req, res) => {
     logError(req, err);
     res.status(502).json({ error: err.message });
   }
-});
+}));
 
-app.post("/api/stories/:id/stops/:stopId/info-cards", async (req, res) => {
+app.post("/api/stories/:id/stops/:stopId/info-cards", asyncRoute(async (req, res) => {
   const story = getStory(req.params.id);
   const stop = story?.stops.find((s) => s.id === req.params.stopId);
   if (!stop) return res.status(404).json({ error: "Not found" });
@@ -742,7 +749,7 @@ app.post("/api/stories/:id/stops/:stopId/info-cards", async (req, res) => {
     logError(req, err);
     res.status(502).json({ error: err.message });
   }
-});
+}));
 
 app.get("/api/stories/:id/stops/:stopId/places/:placeName/photos", (req, res) => {
   const story = getStory(req.params.id);
@@ -772,7 +779,7 @@ function draftFromBody(body) {
   };
 }
 
-app.post("/api/stories/:id/book-preview", async (req, res) => {
+app.post("/api/stories/:id/book-preview", asyncRoute(async (req, res) => {
   const story = draftFromBody(req.body);
   if (!story) return res.status(400).send("Missing story draft");
   try {
@@ -784,18 +791,18 @@ app.post("/api/stories/:id/book-preview", async (req, res) => {
     logError(req, err);
     res.status(500).send(String(err.message || err));
   }
-});
+}));
 
-app.post("/api/stories/:id/book-export", async (req, res) => {
+app.post("/api/stories/:id/book-export", asyncRoute(async (req, res) => {
   const story = draftFromBody(req.body) || getStory(req.params.id);
   if (!story) return res.status(404).json({ error: "Not found" });
   await attachInsights(story);
   const job = startBookExport(story);
   res.json({ jobId: job.id });
-});
+}));
 
 // The preview pages as a PDF (cover + spreads), from the editor's draft.
-app.post("/api/stories/:id/book-pdf", async (req, res) => {
+app.post("/api/stories/:id/book-pdf", asyncRoute(async (req, res) => {
   const story = draftFromBody(req.body) || getStory(req.params.id);
   if (!story) return res.status(404).json({ error: "Not found" });
   try {
@@ -809,7 +816,7 @@ app.post("/api/stories/:id/book-pdf", async (req, res) => {
     logError(req, err);
     res.status(500).json({ error: err.message });
   }
-});
+}));
 
 app.get("/api/book-exports/:jobId", (req, res) => {
   const job = getBookJob(req.params.jobId);
@@ -855,6 +862,13 @@ app.post("/api/client-log", (req, res) => {
     log.info("client", { event, story: shortId(story), data: JSON.stringify(data ?? null).slice(0, 400), ua: String(req.headers["user-agent"] || "").slice(0, 80) });
   }
   res.status(204).end();
+});
+
+// Last in the chain: a route that threw (or an async one that rejected).
+app.use((err, req, res, _next) => {
+  logError(req, err);
+  if (res.headersSent) return res.destroy();
+  res.status(err.status || 500).json({ error: err.status && err.status < 500 ? err.message : "Internal server error" });
 });
 
 process.on("unhandledRejection", (err) => log.error("unhandled-rejection", { err }));

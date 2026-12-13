@@ -96,7 +96,7 @@ export function suggestPlacesForStop(photos) {
   const minCount = photos.length >= 5 ? 2 : 1;
   return [...counts.values()]
     .filter((c) => c.count >= minCount)
-    .sort((a, b) => b.count - a.count)
+    .toSorted((a, b) => b.count - a.count)
     .map((c) => c.name)
     .slice(0, 6);
 }

@@ -463,7 +463,7 @@ export function planBook(story, { product: productId, strings } = {}) {
       const spreadAspect = spreadSize.w / spreadSize.h;
       const backdrop =
         manualBackdrop ||
-        [...included].sort((a, b) => backdropScore(b, spreadAspect) - backdropScore(a, spreadAspect))[0] ||
+        included.toSorted((a, b) => backdropScore(b, spreadAspect) - backdropScore(a, spreadAspect))[0] ||
         null;
       pool = included.filter((p) => p !== backdrop);
       stopSpreads.push({
@@ -570,7 +570,7 @@ export function planBook(story, { product: productId, strings } = {}) {
       ...cards.map((c) => ({ type: "card", c, pos: positionOf(c) })),
     ]
       .map((it, order) => ({ ...it, order }))
-      .sort((a, b) => a.pos - b.pos || a.order - b.order);
+      .toSorted((a, b) => a.pos - b.pos || a.order - b.order);
 
     const out = []; // this stop's photo / info-card spreads, in order
     let seg = []; // photos (and tile placeholders) since the last break
@@ -884,7 +884,7 @@ export function planBook(story, { product: productId, strings } = {}) {
   const coverCandidates = [...coverPool, ...allIncluded.filter((p) => !coverPool.includes(p))];
   const coverBg =
     manualCoverBg ||
-    [...coverCandidates].sort((a, b) => backdropScore(b, cAspect) + (coverPool.includes(b) ? 0.15 : 0) - backdropScore(a, cAspect) - (coverPool.includes(a) ? 0.15 : 0))[0] ||
+    coverCandidates.toSorted((a, b) => backdropScore(b, cAspect) + (coverPool.includes(b) ? 0.15 : 0) - backdropScore(a, cAspect) - (coverPool.includes(a) ? 0.15 : 0))[0] ||
     null;
   const manualCoverCards = (story.bookCoverCards || []).map((h) => (h ? allIncluded.find((p) => p.hash === h) : null));
   const autoCoverCardPool = [...coverPool, ...allIncluded].filter(

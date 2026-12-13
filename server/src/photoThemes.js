@@ -75,7 +75,7 @@ export async function findContentThemeCandidates(scope) {
     scopedCount: await countPhotosByLabel(l.slug, scope, DISPLAY_SAMPLE_SIZE),
   }));
   return ranked
-    .sort((a, b) => b.scopedCount - a.scopedCount)
+    .toSorted((a, b) => b.scopedCount - a.scopedCount)
     .slice(0, MAX_CANDIDATES_PER_TYPE)
     .map((l) => ({
       id: `label-${l.slug}`,
@@ -99,7 +99,7 @@ export async function findPersonThemeCandidates(scope) {
     scopedCount: await countPhotosBySubject(s.uid, scope, DISPLAY_SAMPLE_SIZE),
   }));
   return ranked
-    .sort((a, b) => b.scopedCount - a.scopedCount)
+    .toSorted((a, b) => b.scopedCount - a.scopedCount)
     .slice(0, MAX_CANDIDATES_PER_TYPE)
     .map((s) => ({
       id: `subject-${s.uid}`,
@@ -187,7 +187,7 @@ export function detectTripClusters(photos) {
 
   const away = geotagged
     .filter((p) => haversine(home.lat, home.lng, p.lat, p.lng) > AWAY_FROM_HOME_M)
-    .sort((a, b) => new Date(a.takenAt) - new Date(b.takenAt));
+    .toSorted((a, b) => new Date(a.takenAt) - new Date(b.takenAt));
 
   const clusters = [];
   let current = null;
@@ -227,7 +227,7 @@ export function findPlaceThemeCandidates(photos) {
   }
   return [...counts.entries()]
     .filter(([, n]) => n >= MIN_CANDIDATE_PHOTOS)
-    .sort((a, b) => b[1] - a[1])
+    .toSorted((a, b) => b[1] - a[1])
     .slice(0, MAX_CANDIDATES_PER_TYPE * 2)
     .map(([city, n]) => ({
       // URL-encoded, not slugified: a [^a-z0-9] slug collapses every non-Latin
