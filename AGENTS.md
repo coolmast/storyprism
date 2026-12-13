@@ -35,9 +35,10 @@ change anything. `CONTRIBUTING.md` covers licensing and sign-off.
 - A bug fix comes with the check that would have caught it, or the PR says why not.
 - Commit messages explain *why*. Add the trailers your tooling requires
   (e.g. `Co-Authored-By`) and a `Signed-off-by` for human authors.
-- Merging to `main` builds the Docker image and rolls it out to the live
-  instance automatically. Docs-only changes do not trigger a build. Edits to
-  `.github/workflows/` are made by a maintainer, not by an agent.
+- Merging to `main` builds the Docker image (CI). Docs-only changes do not
+  trigger a build. How a deployment picks up a new image is each operator's own
+  setup and not described here. Edits to `.github/workflows/` are made by a
+  maintainer, not by an agent.
 
 ## Checks before every PR
 
@@ -91,10 +92,10 @@ A user's finished book must plan to exactly the same pages after any update.
 
 ## Data safety
 
-- Real stories exist in the database and the live instance is used by other
+- Real stories exist in the database and a running instance is used by other
   people. Never modify or delete real data; test with a disposable story
   created through the API and delete it afterwards.
-- Do not load the live instance (no bulk previews, no all-stories runs). The
+- Do not load a running instance (no bulk previews, no all-stories runs). The
   first preview of an unseen story runs minutes of CPU-heavy photo analysis.
   Work on a local instance with its own data directory:
   `PORT=3101 STORYPRISM_DATA_DIR=<tmp dir> node server/src/index.js` and
