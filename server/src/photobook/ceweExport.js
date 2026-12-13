@@ -192,6 +192,11 @@ export async function runCeweExport(job, story, plan) {
   const outPath = join(EXPORT_DIR, `${job.id}.mcfx`);
   await unlink(outPath).catch(() => {});
   const db = new Database(outPath);
+  // The file is rebuilt from scratch if an export fails, so no journal and no
+  // fsync per photo: every multi-MB insert otherwise blocks the event loop on
+  // a disk sync, long enough for a 1 s health probe to time out mid-export.
+  db.pragma("journal_mode = OFF");
+  db.pragma("synchronous = OFF");
   db.pragma(`application_id = ${APPLICATION_ID}`);
   db.exec("CREATE TABLE Files(Filename TEXT PRIMARY KEY,Data BLOB,LastModified INTEGER)");
   const insert = db.prepare("INSERT OR REPLACE INTO Files VALUES (?,?,?)");
