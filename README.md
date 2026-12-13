@@ -768,6 +768,7 @@ docker compose up --build
 - SQLite in WAL mode means **one replica** with a local (not NFS) volume -
   relevant for Kubernetes (`replicas: 1`, `strategy: Recreate`).
 - `GET /healthz` is the liveness/readiness probe (checks the DB only).
+- The running version is shown in the sidebar and returned by `GET /api/version`; the image build stamps it, see [`docs/versioning.md`](docs/versioning.md).
 - The app has no authentication of its own: put it behind an authenticating
   proxy or keep it on an internal network.
 - Browser: `CHROME_EXECUTABLE_PATH` (set to the image's Chromium) and
@@ -978,15 +979,10 @@ from nginx itself, not from this app). Raise it to match, e.g.
       it under a real domain via a reverse proxy needs that domain
       allow-listed via `ALLOWED_HOSTS` in `web/.env` (`vite.config.js`,
       loaded with `loadEnv`) - see "Running locally" above
-- [ ] PhotoPrism login (`PHOTOPRISM_USERNAME`/`PHOTOPRISM_APP_PASSWORD`) is
-      written against PhotoPrism's documented `/api/v1/session` request
-      shape but untested against a real password-protected instance (this
-      project's own PhotoPrism runs with auth off) - the response field
-      names it reads (`id`/`session_id`/`access_token`/`token`) and the
-      request headers it sends (`Authorization: Bearer`, `X-Session-ID`)
-      cover what's documented across PhotoPrism versions, but worth
-      verifying against whichever version a real login-required instance
-      turns out to run
+- [x] PhotoPrism login (`PHOTOPRISM_USERNAME`/`PHOTOPRISM_APP_PASSWORD`) is
+      written against PhotoPrism's documented `/api/v1/session` request shape
+      and has since been tested successfully against a password-protected
+      PhotoPrism instance (the project's own instance runs with auth off).
 - [x] Editor app UI overhaul: design tokens + dark mode, a responsive
       sidebar/topbar-on-desktop + bottom-tab-bar-on-mobile app shell, a
       shared component kit (Card/StatusPill/Chip/SegmentedControl/Toggle/

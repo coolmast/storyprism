@@ -105,6 +105,19 @@
   text-decoration: none;
 }
 
+.sidebar-version {
+  margin-top: -1.2rem; /* tuck under the source link, against the sidebar gap */
+  padding: 0 0.3rem;
+  font-size: 0.68rem;
+  color: var(--muted);
+  opacity: 0.8;
+  overflow-wrap: anywhere;
+}
+
+.app-shell.sidebar-collapsed .sidebar-version {
+  display: none;
+}
+
 .sidebar-source:hover {
   color: var(--text);
   text-decoration: underline;
@@ -114,7 +127,8 @@
   display: none;
 }
 
-.sidebar-source + .sidebar-collapse-btn {
+.sidebar-source + .sidebar-collapse-btn,
+.sidebar-version + .sidebar-collapse-btn {
   margin-top: 0.5rem;
 }
 

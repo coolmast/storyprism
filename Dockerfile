@@ -32,7 +32,12 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends chromium ghostscript fonts-liberation fonts-noto-core fonts-noto-color-emoji \
  && rm -rf /var/lib/apt/lists/*
 
+# Stamped by the image build (see docs/versioning.md); shown in the UI footer.
+ARG STORYPRISM_VERSION=
+ARG GIT_SHA=
 ENV NODE_ENV=production \
+    STORYPRISM_VERSION=$STORYPRISM_VERSION \
+    GIT_SHA=$GIT_SHA \
     PORT=3001 \
     STORYPRISM_DATA_DIR=/data \
     CHROME_EXECUTABLE_PATH=/usr/bin/chromium \

@@ -45,6 +45,7 @@ import { stravaWidgetImage } from "./stravaWidget.js";
 import { DATA_DIR } from "./paths.js";
 import { db } from "./db.js";
 import { log, requestContext, shortId } from "./log.js";
+import { VERSION } from "./version.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -149,6 +150,11 @@ app.get("/api/embeds/strava-map", async (req, res) => {
     logError(req, err);
     res.status(502).json({ error: err.message });
   }
+});
+
+// The running build (shown in the sidebar footer; handy in bug reports).
+app.get("/api/version", (req, res) => {
+  res.json(VERSION);
 });
 
 // Where a photo's PhotoPrism page is: prefix + the photo's uid.
@@ -834,4 +840,4 @@ process.on("uncaughtException", (err) => {
   process.exit(1);
 });
 
-app.listen(port, host, () => log.info("server-start", { host: host ?? "*", port, logLevel: process.env.LOG_LEVEL || "info", dataDir: DATA_DIR }));
+app.listen(port, host, () => log.info("server-start", { version: VERSION.version, commit: VERSION.commit ?? "-", host: host ?? "*", port, logLevel: process.env.LOG_LEVEL || "info", dataDir: DATA_DIR }));

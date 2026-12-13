@@ -10,7 +10,8 @@ change anything. `CONTRIBUTING.md` covers licensing and sign-off.
 - `docs/decisions.md`: product and process decisions with their reasons. Read
   it before you change behaviour that was decided on purpose; add to it when
   you settle something new.
-- `docs/ui-style-guide.md`, `docs/photo-counts.md`, `docs/local-testing.md`.
+- `docs/ui-style-guide.md`, `docs/photo-counts.md`, `docs/local-testing.md`,
+  `docs/versioning.md` (how the running version is shown and stamped).
 
 ## Layout
 
