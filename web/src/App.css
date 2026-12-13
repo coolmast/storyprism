@@ -2947,3 +2947,15 @@ textarea {
   gap: 0.7rem;
   margin: 0.4rem 0 0.8rem;
 }
+
+/* A new version was deployed while this page stayed open. */
+.update-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 1.5rem;
+  background: var(--warn-soft);
+  color: var(--warn-text);
+  border-bottom: 1px solid var(--warn);
+}
