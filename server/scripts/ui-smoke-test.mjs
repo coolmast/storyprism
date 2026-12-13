@@ -74,6 +74,9 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
   await page.waitForTimeout(200);
   check(`[${tag}] nav switches to the library`, (await page.locator(".story-list, .ui-empty-state").count()) > 0);
 
+  // --- The running version is shown in the sidebar (desktop only: phones have a tab bar) ---
+  if (width >= 860) check(`[${tag}] the sidebar shows the running version`, (await page.locator(".sidebar-version").innerText()).trim().length > 0);
+
   // --- Theme toggle + persistence, then reset to system ---
   await page.locator(".ui-segmented button").nth(2).click(); // System/Light/Dark -> Dark
   await page.waitForTimeout(150);
