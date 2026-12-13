@@ -163,6 +163,19 @@ await put({ ...story, aiProvider: null, aiTextModel: null });
   check("... and changed nothing", (await jsonOf(await req("GET", `/api/stories/${u(1)}`)))?.title === "Tab 2 (forced)");
 }
 
+// --- The cheap version check that open editors poll ------------------------------------
+{
+  const url = `/api/stories/${u(1)}`;
+  const upd = await jsonOf(await req("GET", `${url}/updated`));
+  const full = await jsonOf(await req("GET", url));
+  check("/updated answers the story's version without the story", upd?.updatedAt === full.updatedAt && Object.keys(upd).length === 1);
+  await new Promise((ok) => setTimeout(ok, 5));
+  await put({ ...full, title: "Version check" });
+  check("... and it moves with every save", (await jsonOf(await req("GET", `${url}/updated`))).updatedAt !== upd.updatedAt);
+  r = await req("GET", `/api/stories/${u(99)}/updated`);
+  check("/updated of an unknown story is 404", r.status === 404);
+}
+
 // --- Versions: what a save replaces is kept, and an older one can be brought back ------
 {
   const url = `/api/stories/${u(1)}`;

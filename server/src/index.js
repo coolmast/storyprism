@@ -424,6 +424,15 @@ app.put("/api/stories/:id", (req, res) => {
 
 // The version stack of a story: summaries, and one version to look at (the
 // story as it was; the editor loads it as a draft, nothing changes until it is saved).
+// Just the version of a story (cheap): open editors poll it to notice changes
+// made in another tab or on another device.
+app.get("/api/stories/:id/updated", (req, res) => {
+  const row = db.prepare("SELECT updated_at AS updatedAt FROM stories WHERE id = ?").get(req.params.id);
+  if (!row) return res.status(404).json({ error: "Not found" });
+  res.set("Cache-Control", "no-store");
+  res.json(row);
+});
+
 app.get("/api/stories/:id/versions", (req, res) => {
   if (!getStory(req.params.id)) return res.status(404).json({ error: "Not found" });
   res.json({ versions: listVersions(req.params.id) });

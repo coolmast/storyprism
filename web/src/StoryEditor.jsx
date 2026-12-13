@@ -9,6 +9,7 @@ import {
   fetchAiTextModels,
   checkStoryUpdates,
   fetchStory,
+  fetchStoryUpdated,
   fetchStoryVersions,
   fetchStoryVersion,
   interviewTurn,
@@ -281,6 +282,43 @@ export default function StoryEditor({ story, onSaved }) {
     setStructureKey((k) => k + 1);
     onSaved?.(updated);
   }
+
+  // --- Changes made elsewhere (another tab, the phone) ------------------------
+  // Every 10 s while the tab is visible, and when it comes back into view,
+  // the story's version is compared with ours. If it moved and this editor has
+  // nothing unsaved, the new state is loaded quietly; with unsaved edits the
+  // normal save path reports the conflict (409) instead.
+  async function checkForOutsideChanges() {
+    const clean = () =>
+      mountedRef.current && !inflightRef.current && !previewRef.current && !conflictRef.current && revRef.current === savedRevRef.current;
+    if (!clean()) return;
+    try {
+      const { updatedAt } = await fetchStoryUpdated(draftRef.current.id);
+      if (updatedAt === baseRef.current || !clean()) return;
+      const fresh = await fetchStory(draftRef.current.id);
+      // Re-checked after the waiting: our own save may have caused the change, or typing started.
+      if (fresh.updatedAt === baseRef.current || !clean()) return;
+      adoptServerStory(fresh);
+      showToast(t("changedElsewhere"), { tone: "ok" });
+    } catch {
+      /* offline or story gone: nothing to do, the next save tells */
+    }
+  }
+  const outsideRef = useRef(checkForOutsideChanges);
+  useEffect(() => {
+    outsideRef.current = checkForOutsideChanges;
+  });
+  useEffect(() => {
+    const tick = () => document.visibilityState === "visible" && outsideRef.current();
+    const timer = setInterval(tick, 10_000);
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("focus", tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener("focus", tick);
+    };
+  }, []);
 
   // --- Versions: look at an earlier state, then apply it as a new version ------
   async function openVersions() {

@@ -469,6 +469,19 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
   await titleInput.fill(story.title);
   await page.waitForTimeout(2800);
 
+  // --- A change made elsewhere (another tab, the phone) is loaded by itself while nothing is unsaved ---
+  const elsewhere = await jsonFetch(`${BACKEND_URL}/api/stories/${story.id}`);
+  await new Promise((r) => setTimeout(r, 20));
+  await jsonFetch(`${BACKEND_URL}/api/stories/${story.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...elsewhere, baseUpdatedAt: elsewhere.updatedAt, title: `${story.title} elsewhere` }) });
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  for (let i = 0; i < 25 && (await titleInput.inputValue()) !== `${story.title} elsewhere`; i++) await page.waitForTimeout(200);
+  check(`[${tag}] a change saved elsewhere is loaded into the open editor`, (await titleInput.inputValue()) === `${story.title} elsewhere`);
+  check(`[${tag}] ... with a notice, and nothing shown as unsaved`, (await page.locator(".ui-toast").count()) > 0 && (await saveState.isDisabled()));
+  await page.waitForTimeout(2500);
+  check(`[${tag}] ... and loading it did not save anything back`, (await serverTitle()) === `${story.title} elsewhere`);
+  await titleInput.fill(story.title);
+  await page.waitForTimeout(2800);
+
   // --- Hiding a section: marked in the editor, undone with the same button ---
   const hideBtn = page.locator(".stop-hide-btn").first();
   if (await hideBtn.count()) {

@@ -239,6 +239,18 @@ as they were. Two rules against that:
   section, filter edits, new photos) is only captured by the next save's snapshot.
   Edits made while a version is shown are part of what "apply" saves.
 
+## Changes from another tab or device are loaded by themselves
+
+There is no push channel. An open editor asks `GET /api/stories/:id/updated`
+(just the version, one row) every 10 s while its tab is visible and when it
+returns to view. If the version moved and the editor has nothing unsaved, no
+save in flight and no older version being looked at, it loads the new story and
+says so in a toast. With unsaved edits it does nothing: the save that follows
+meets the 409 conflict of the autosave rules, so edits are never discarded
+silently. Not real-time co-editing: two people typing at once still end in the
+conflict choice. This is not a PWA (no manifest or service worker); the
+installed shortcut and a browser tab behave the same.
+
 ## Open points
 
 - The preview's opener buttons duplicate the editor's "Opener" fold; remove
