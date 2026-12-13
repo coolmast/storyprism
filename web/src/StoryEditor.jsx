@@ -365,6 +365,7 @@ export default function StoryEditor({ story, onSaved }) {
     else if (target === "chapter") updateStop(stopId, { bookHideText: hidden });
     else if (target === "start-right") updateStop(stopId, { bookStartRight: hidden });
     else if (target === "chapter-tall") updateStop(stopId, { bookChapterStyle: hidden ? "tall" : null });
+    else if (target === "chapter-count") updateStop(stopId, { bookChapterCount: count });
     else if (target === "start-count") updateStop(stopId, field === "left" ? { bookStartLeftCount: count } : { bookStartRightCount: count });
     else if (target === "card-count")
       markDirty((d) => ({

@@ -76,6 +76,13 @@ as the fallback for photos without a date.
 *Why:* fix missing metadata (tags, dates) at the source instead of searching
 the photo by hand.
 
+**The preview's -/+ photo controls are on every spread; a button that cannot
+be used is disabled and says why.** Intro, section openers, info cards, route
+maps and blank pages show the group disabled, with the reason in a tooltip.
+*Why:* a missing button looks like a bug ("why can I not change the count
+here?"); a disabled one with a reason explains the rule. The tooltip sits on a
+wrapper because browsers show none on a disabled button.
+
 **Dialogs are centred with a margin on every side, never a bottom sheet.**
 *Why:* confirmed on a real phone; overrides the original design brief.
 
@@ -155,6 +162,21 @@ this period were found by `count-test`/logs. The planner is protected by
 `book-test`, but the routes and editor flows are thinly tested, so a
 refactoring there can add bugs nobody sees. Test coverage first, then
 restructuring.
+
+## Page 1 and right-page section starts are the default for new books (CEWE)
+
+Glued CEWE books have a single right-hand page 1 that used to stay blank. New
+stories now use it (the intro, or the first section when it starts on the
+right page), and every new section starts on the right page by default. Both
+are per-story/per-stop data, not a global switch: `stories.book_first_page`
+(`ensureColumn`, `NOT NULL DEFAULT 0`, so every existing book plans exactly
+as before; "Use page 1" in the preview settings opts an old book in) and
+`stops.book_start_right` (set to 1 when a stop is created in a story with
+`book_first_page`; existing stops keep their value). Backups restore the flag
+as saved (an old backup without it stays off). Page 1 is `plan.firstPage`,
+outside `plan.spreads`, and is exported on the right half of the first
+`emptypage` (as CEWE's own files do). A failed right-page start is only logged
+at debug level now: it is the default, not a user mistake.
 
 ## Open points
 

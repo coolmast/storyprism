@@ -15,6 +15,7 @@ number is which, and how to test that they stay consistent.
 | `host.count` | plan spread, kind `info` | photos **beside** a compact info card. A portrait card that takes one of them as its own picture still counts it; otherwise the card's own picture is not counted | badge and -/+ next to a card |
 | `card.bookHostCount` | info card, saved | the pin for `host.count`; min 2, max `HOST_MAX` (Anne 12, other styles 5); `NULL` = automatic | |
 | `startCounts.leftMax` / `.rightMax` | plan spread, kind `shared` | how many photos each page can still take: the left page only what the previous section has in its last run, the right page what comes before the next placeholder. The preview disables "+" at that number | |
+| `openerCounts.count` | plan spread, kind `chapter` (tall-photo opener) | the tall photo plus the grid beside it; `min` 3, `max` what the layout / the section allows; `pinned` once the user set `bookChapterCount` | badge and -/+ on the opener |
 | `startCounts.left` / `.right` | plan spread, kind `shared` | photos on the left page (previous section's last ones) / right page (the new section's first ones; `null` when a story text takes the page) | badge and -/+ for a section that starts on the right page |
 | `stop.bookStartLeftCount` / `bookStartRightCount` | stop, saved | pins for the two numbers above; max 12 in Anne, 5 elsewhere; `NULL` = automatic | |
 
@@ -36,6 +37,11 @@ asks for a count that is off by the squares, and the spread jumps or stays.
    `plan.notes` (`{ stop, spread, asked, got, why }`). Silent clamping makes a
    button look broken. If a -/+ step can never work, the preview disables the
    button (for example "-" on a two-cell spread that holds a heading square).
+   The -/+ group is shown on **every** spread (intro, openers, info cards,
+   route maps, blank pages too); where the count cannot be set the buttons are
+   disabled, and every disabled button explains why in a tooltip (on its
+   `bp-tip` wrapper: browsers show no tooltip on a disabled button itself).
+   `count-test` check 3b enforces both.
 4. New pin fields are nullable columns added with `ensureColumn`, `NULL` =
    automatic, so existing books plan exactly as before.
 5. Planner changes stay opt-in or leave `book-test` snapshots untouched.

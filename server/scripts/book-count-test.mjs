@@ -32,6 +32,7 @@ function randomBook(pack) {
     const stop = { id: `s${s}`, heading: `Abschnitt ${s}`, photos, infoCards: [], subheadings: [], embeds: [] };
     if (rnd() < 0.4) stop.narrative = text;
     if (s > 0 && rnd() < 0.4) stop.bookStartRight = true;
+    if (stop.narrative && rnd() < 0.5) stop.bookChapterStyle = "tall";
     if (n > 8 && rnd() < 0.5) stop.subheadings.push({ id: `h${s}`, title: `UNIQ-${s}`, subtitle: "x", style: pick(["line", "tile", "rect", "side"]), afterPhotoId: `p${s}-${int(1, n - 2)}` });
     if (n > 8 && rnd() < 0.4) stop.infoCards.push({ id: `c${s}`, placeName: "Schloss", summary: "Eine Burg. Sehr alt.", facts: [], afterPhotoId: `p${s}-${int(1, n - 2)}`, bookSize: "compact", ...(rnd() < 0.5 ? { bookHostCount: int(2, 6) } : {}), ...(rnd() < 0.4 ? { bookCardStyle: pick(["tall-left", "tall-right"]) } : {}) });
     if (rnd() < 0.35) stop.bookSpreadCounts = Array.from({ length: int(1, 4) }, () => (rnd() < 0.6 ? { count: int(2, 8) } : null));
@@ -56,12 +57,23 @@ let checked = 0;
 for (let b = 0; b < BOOKS; b++) {
   const pack = Object.keys(BOOK_LAYOUT_PACKS)[b % Object.keys(BOOK_LAYOUT_PACKS).length];
   const story = randomBook(pack);
+  // Every third book is a CEWE book that uses page 1 (the intro, or the
+  // first section when it starts on the right page).
+  if (b % 3 === 1) {
+    story.bookProduct = "cewe-a4-portrait";
+    story.bookFirstPage = true;
+    if (b % 2 === 0) story.intro = "";
+    story.stops[0].bookStartRight = b % 4 !== 0;
+  }
   const ctx = `book ${b} (${pack})`;
   const plan = planBook(story, {});
+  const pageOne = plan.firstPage ? [plan.firstPage] : [];
+  if (story.bookFirstPage && !pageOne.length && (story.intro || story.stops[0].bookStartRight)) fail(ctx, "page 1 is not used although it is free");
+  if (!story.bookFirstPage && plan.firstPage) fail(ctx, "page 1 used without bookFirstPage");
 
   // 1. No photo is lost, and no photo stands on two photo spreads.
   const seen = new Map();
-  for (const s of plan.spreads) for (const id of realImages(s)) seen.set(id, (seen.get(id) || 0) + (s.kind === "photos" ? 1 : 0));
+  for (const s of [...pageOne, ...plan.spreads]) for (const id of realImages(s)) seen.set(id, (seen.get(id) || 0) + (s.kind === "photos" ? 1 : 0));
   for (const stop of story.stops) for (const p of stop.photos) if (!seen.has(p.id)) fail(ctx, `photo ${p.id} is in no spread`);
   for (const [id, n] of seen) if (n > 1) fail(ctx, `photo ${id} is on ${n} photo spreads`);
 
@@ -78,7 +90,7 @@ for (let b = 0; b < BOOKS; b++) {
 
   // 3. The preview's -/+ buttons work on cellCount and show photoCount.
   const html = buildBookPreviewHtml(story); // plans the same default product as above
-  const paces = [...html.matchAll(/class="bp-pace" data-stop-id="[^"]*" data-index="(\d+)" data-count="(\d+)"[^>]*>\s*<button[^>]*>[^<]*<\/button>\s*<b>(\d+) /g)];
+  const paces = [...html.matchAll(/class="bp-pace" data-stop-id="[^"]*" data-index="(\d+)" data-count="(\d+)"[^>]*>\s*(?:<span class="bp-tip"[^>]*>)?<button[^>]*>[^<]*<\/button>(?:<\/span>)?\s*<b>(\d+) /g)];
   if (paces.length !== photoSpreads.length) fail(ctx, `preview has ${paces.length} -/+ controls for ${photoSpreads.length} photo spreads`);
   // What -/+ sends back for a pinned spread is its cell count (data-entries), not the shown photo count.
   const entryLists = [...html.matchAll(/class="bp-pace" data-stop-id="([^"]*)" data-index="(\d+)" data-count="\d+" data-entries="([^"]*)"/g)];
@@ -112,6 +124,39 @@ for (let b = 0; b < BOOKS; b++) {
       fail(ctx, `${s.stopId} spread ${s.photoIndex}: ${delta > 0 ? "+" : "-"} asked ${s.cellCount + delta} cells, got ${t.cellCount}, no note`);
   }
 
+  // 3b. Every spread shows the -/+ controls, and a button that cannot be used says why:
+  //     it is disabled inside a wrapper that carries the tooltip.
+  const figures = html.split('<figure class="bp-spread"').slice(1);
+  if (figures.length !== plan.spreads.length + pageOne.length) fail(ctx, `preview has ${figures.length} spreads, the plan ${plan.spreads.length + pageOne.length}`);
+  if (/NaN|undefined/.test(html)) fail(ctx, "preview shows NaN/undefined");
+  figures.forEach((f, i) => {
+    const caption = f.slice(f.indexOf("<figcaption>"), f.indexOf("</figcaption>"));
+    if (!/class="bp-pace\b/.test(caption)) fail(ctx, `spread ${i} (${plan.spreads[i]?.kind}) shows no -/+ controls`);
+    for (const m of caption.matchAll(/<button[^>]*\bdisabled\b[^>]*>/g)) {
+      const before = caption.slice(Math.max(0, m.index - 220), m.index);
+      const wrap = before.match(/<span class="bp-tip" title="([^"]*)">$/);
+      if (!wrap || !wrap[1].trim()) fail(ctx, `spread ${i}: a disabled button has no tooltip explaining why`);
+    }
+  });
+
+  // 3c. The tall opener's photo count: shown as the plan says, and -/+ (pinning
+  //     count +/- 1) gives exactly that many unless the planner explains why not.
+  for (const o of plan.spreads.filter((x) => x.openerCounts)) {
+    const { stopId, count, min, max } = o.openerCounts;
+    if (o.photoCount !== undefined && o.photoCount !== count) fail(ctx, `${stopId} opener: counts say ${count}`);
+    const drawn = new Set(o.elements.filter((el) => el.kind === "image" && el.photo && !el.photo.__tile).map((el) => el.photo.id)).size;
+    if (drawn !== count) fail(ctx, `${stopId} opener: shows ${count} photos in the controls but draws ${drawn}`);
+    if (!(html.includes(`data-opener="{&quot;stopId&quot;:&quot;${stopId}&quot;,&quot;count&quot;:${count + 1}}"`))) fail(ctx, `${stopId} opener: preview has no "+" sending ${count + 1}`);
+    for (const target of [count + 1, count - 1]) {
+      if (target < min || target > max) continue;
+      const again = planBook({ ...story, stops: story.stops.map((x) => (x.id === stopId ? { ...x, bookChapterCount: target } : x)) }, {});
+      const t = again.spreads.find((x) => x.openerCounts?.stopId === stopId);
+      const explained = again.notes?.some((n) => n.stop === stopId && n.spread === "opener");
+      if (t && t.openerCounts.count !== target && !explained) fail(ctx, `${stopId} opener: asked ${target} photos, got ${t.openerCounts.count}, no note`);
+      if (t && !t.openerCounts.pinned) fail(ctx, `${stopId} opener: a set count is not reported as pinned`);
+    }
+  }
+
   // 4b. "To previous" on a lone photo: the preview offers it exactly when the
   //     previous spread can take one more; clicking pins that spread at +1 and the
   //     lone photo moves there (nothing lost, the spread count grows by one).
@@ -133,7 +178,7 @@ for (let b = 0; b < BOOKS; b++) {
     const t = again.spreads.filter((x) => x.kind === "photos" && x.stopId === s.stopId)[prev.photoIndex];
     const explained = again.notes?.some((n) => n.stop === s.stopId && n.spread === prev.photoIndex);
     if (t && t.cellCount !== prev.cellCount + 1 && !explained) fail(ctx, `${s.stopId} spread ${s.photoIndex}: "to previous" asked ${prev.cellCount + 1} cells on the previous spread, got ${t.cellCount}, no note`);
-    const ids = new Set(again.spreads.flatMap((x) => [...realImages(x)])); // photos also sit on start/info spreads
+    const ids = new Set([...(again.firstPage ? [again.firstPage] : []), ...again.spreads].flatMap((x) => [...realImages(x)])); // photos also sit on start/info spreads
     for (const ph of stop.photos) if (!ids.has(ph.id)) fail(ctx, `${s.stopId}: "to previous" lost photo ${ph.id}`);
   }
   if (toPrevButtons !== expectedButtons) fail(ctx, `preview has ${toPrevButtons} "to previous" buttons, expected ${expectedButtons}`);

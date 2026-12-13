@@ -132,16 +132,41 @@ export function buildBookPreviewHtml(story) {
     if (s.kind === "photos") prevPhotoSpread.set(`${s.stopId}:${s.photoIndex}`, s);
   });
 
+  // The − / + buttons are always shown. A button that cannot be used right now
+  // is disabled and says why in its tooltip: the tooltip sits on a wrapper,
+  // because browsers do not show it on a disabled button itself.
+  const tipped = (html, reason) => (reason ? `<span class="bp-tip" title="${escapeHtml(reason)}">${html}</span>` : html);
+  // `title` is what the button does; `whyNot` (when set) disables it and explains.
+  const paceBtn = (attrs, text, title, whyNot) =>
+    tipped(`<button type="button" ${attrs}${whyNot ? " disabled" : ` title="${escapeHtml(title)}"`}>${text}</button>`, whyNot);
+
+  // Spreads whose photos are not set with −/+ still show the group, disabled,
+  // with the reason - so the controls look the same everywhere.
+  const LOCKED_WHY = {
+    chapter: "This opener shows its story text over one background photo, so there is no count to set. The \"Opener: tall photo + text\" layout has one.",
+    intro: "The intro shows one background photo; change it under Cover & backgrounds.",
+    outro: "The outro shows one background photo; change it under Cover & backgrounds.",
+    info: "An info card page has a fixed layout; its photos cannot be counted here.",
+    route: "A route map page shows the map, not a photo count.",
+    blank: "A blank filler page (added to reach a page count the vendor offers) has no photos.",
+    shared: "The photo counts of this shared page cannot be set here.",
+  };
+  const lockedControls = (s) => {
+    const n = new Set(s.elements.filter((el) => el.kind === "image" && el.photo && !el.photo.__tile).map((el) => el.photo.id)).size;
+    const why = LOCKED_WHY[s.kind] || "The number of photos on this page cannot be set here.";
+    return `<span class="bp-pace bp-locked">${paceBtn("", "−", "", why)}<b>${n} 📷</b>${paceBtn("", "+", "", why)}</span>`;
+  };
+
   // Photos next to a compact info card: − / + and, once set, ↺ Auto.
   const hostControls = (s) => {
     const h = s.host;
-    if (!h) return "";
-    const btn = (count, text, title, disabled) =>
-      `<button type="button" data-host="${escapeHtml(JSON.stringify({ stopId: h.stopId, cardIndex: h.cardIndex, count }))}" title="${title}"${disabled ? " disabled" : ""}>${text}</button>`;
+    if (!h) return lockedControls(s);
+    const btn = (count, text, title, whyNot) =>
+      paceBtn(`data-host="${escapeHtml(JSON.stringify({ stopId: h.stopId, cardIndex: h.cardIndex, count }))}"`, text, title, whyNot);
     return `<span class="bp-pace bp-host">
-        ${btn(h.count - 1, "−", "Fewer photos next to the card", h.count <= 2)}
+        ${btn(h.count - 1, "−", "Fewer photos next to the card", h.count <= 2 && "A card needs at least 2 photos next to it.")}
         <b>${h.count} 📷${h.pinned ? " 📌" : ""}</b>
-        ${btn(h.count + 1, "+", "More photos next to the card", h.count >= h.max)}
+        ${btn(h.count + 1, "+", "More photos next to the card", h.count >= h.max && `At most ${h.max} photos fit next to this card.`)}
         ${h.pinned ? btn(null, "↺ Auto", "Let the number of photos next to the card be chosen automatically again", false).replace("<button ", '<button class="bp-reset-spread" ') : ""}
       </span>`;
   };
@@ -151,17 +176,32 @@ export function buildBookPreviewHtml(story) {
   // without a story text). Each: - / + and, once set, ↺ Auto.
   const startControls = (s) => {
     const c = s.startCounts;
-    if (!c) return "";
-    const btn = (field, count, text, title, disabled, cls = "") =>
-      `<button type="button"${cls ? ` class="${cls}"` : ""} data-start="${escapeHtml(JSON.stringify({ stopId: c.stopId, field, count }))}" title="${title}"${disabled ? " disabled" : ""}>${text}</button>`;
+    // Page 1 with a story text: no left page, and the right page is the text.
+    if (!c || (c.left == null && c.right == null)) return lockedControls(s);
+    const btn = (field, count, text, title, whyNot, cls = "") =>
+      paceBtn(`${cls ? `class="${cls}" ` : ""}data-start="${escapeHtml(JSON.stringify({ stopId: c.stopId, field, count }))}"`, text, title, whyNot);
     const group = (field, label, n, pinned, top) =>
       `<span class="bp-pace bp-start"><span class="bp-start-label">${label}</span>
-        ${btn(field, n - 1, "−", `Fewer photos on the ${label.toLowerCase()}`, n <= 1)}
+        ${btn(field, n - 1, "−", `Fewer photos on the ${label.toLowerCase()}`, n <= 1 && `The ${label.toLowerCase()} needs at least one photo.`)}
         <b>${n} 📷${pinned ? " 📌" : ""}</b>
-        ${btn(field, n + 1, "+", `More photos on the ${label.toLowerCase()}`, n >= (top ?? c.max))}
+        ${btn(field, n + 1, "+", `More photos on the ${label.toLowerCase()}`, n >= (top ?? c.max) && `At most ${top ?? c.max} photos fit on the ${label.toLowerCase()}.`)}
         ${pinned ? btn(field, null, "↺ Auto", "Choose this number automatically again", false, "bp-reset-spread") : ""}
       </span>`;
-    return group("left", "Left page", c.left, c.leftPinned, c.leftMax) + (c.right != null ? group("right", "Right page", c.right, c.rightPinned, c.rightMax) : "");
+    return (c.left != null ? group("left", "Left page", c.left, c.leftPinned, c.leftMax) : "") + (c.right != null ? group("right", "Right page", c.right, c.rightPinned, c.rightMax) : "");
+  };
+
+  // The tall-photo section opener: how many photos it shows (the tall one
+  // plus the grid beside it). Once set, ↺ Auto.
+  const openerControls = (s) => {
+    const o = s.openerCounts;
+    const btn = (count, text, title, whyNot, cls = "") =>
+      paceBtn(`${cls ? `class="${cls}" ` : ""}data-opener="${escapeHtml(JSON.stringify({ stopId: o.stopId, count }))}"`, text, title, whyNot);
+    return `<span class="bp-pace bp-opener">
+        ${btn(o.count - 1, "−", "Fewer photos on the opener", o.count <= o.min && `The opener needs the tall photo plus at least ${o.min - 1} more.`)}
+        <b>${o.count} 📷${o.pinned ? " 📌" : ""}</b>
+        ${btn(o.count + 1, "+", "More photos on the opener", o.count >= o.max && `At most ${o.max} photos fit on this opener (or the section has no more photos).`)}
+        ${o.pinned ? btn(null, "↺ Auto", "Let the number of photos on the opener be chosen automatically again", false, "bp-reset-spread") : ""}
+      </span>`;
   };
 
   const pacingControls = (s) => {
@@ -174,6 +214,7 @@ export function buildBookPreviewHtml(story) {
     // A pinned count includes heading squares among the photos (Anne's grids),
     // so +/- work on that number; the shown number stays the photos.
     const cells = s.cellCount ?? s.photoCount;
+    const minCells = s.cellCount > s.photoCount ? 2 : 1;
     const maxForSpread = s.layoutPinned && SPREAD_LAYOUTS[s.layoutId] ? SPREAD_LAYOUTS[s.layoutId].photos.max : maxPhotosPerSpread(packFamily);
     // A spread with a single photo: offer to take it into the previous spread
     // (the same as "+" there, but where the user is looking at the lonely page).
@@ -182,9 +223,15 @@ export function buildBookPreviewHtml(story) {
     const prevMax = prev ? (prev.layoutPinned && SPREAD_LAYOUTS[prev.layoutId] ? SPREAD_LAYOUTS[prev.layoutId].photos.max : maxPhotosPerSpread(packFamily)) : 0;
     const toPrev = prev && prevCells < prevMax ? `<button type="button" class="bp-to-prev" data-prev-count="${prevCells + 1}" title="Move this lone photo to the previous spread">◀ To previous</button>` : "";
     return `<span class="bp-pace" data-stop-id="${escapeHtml(s.stopId)}" data-index="${s.photoIndex}" data-count="${cells}" data-entries="${escapeHtml(JSON.stringify(entries))}">
-        <button type="button" data-delta="-1" title="Fewer photos on this spread (they move to the next one)"${cells <= (s.cellCount > s.photoCount ? 2 : 1) ? " disabled" : ""}>−</button>
+        ${paceBtn('data-delta="-1"', "−", "Fewer photos on this spread (they move to the next one)", cells <= minCells && (minCells > 1 ? "A spread with a sub-heading square needs at least 2 cells." : "A spread needs at least one photo. To drop it, move its photo to another spread or remove the photo."))}
         <b>${s.photoCount} 📷${s.pinned ? " 📌" : ""}</b>
-        <button type="button" data-delta="1" title="More photos on this spread (taken from the following ones)"${isLast || cells >= maxForSpread ? " disabled" : ""}>+</button>
+        ${paceBtn(
+          'data-delta="1"',
+          "+",
+          "More photos on this spread (taken from the following ones)",
+          (isLast && "This is the last spread of the section, so there are no following photos to take. Photos can only come from later spreads of the same section.") ||
+            (cells >= maxForSpread && (s.layoutPinned ? `This layout holds at most ${maxForSpread} photos. Choose another layout or Automatic.` : `A spread holds at most ${maxForSpread} photos in this style.`))
+        )}
         ${toPrev}
         ${
           s.pinned || s.layoutPinned
@@ -220,7 +267,7 @@ export function buildBookPreviewHtml(story) {
   // Glued books (CEWE) start with a single right-hand page 1, so their
   // first spread is pages 2-3.
   const first = plan.product.singlePages ? 2 : 1;
-  const spreadCard = (s, i) => {
+  const spreadCard = (s, i, pageOne = false) => {
     const label =
       s.kind === "photos"
         ? escapeHtml(s.layoutLabel || SPREAD_LAYOUTS[s.layoutId]?.label || s.layoutId)
@@ -228,7 +275,7 @@ export function buildBookPreviewHtml(story) {
     const photoIds = [...new Set(s.elements.filter((el) => el.kind === "image" && el.photo && !el.photo.__tile).map((el) => el.photo.id))];
     return `<figure class="bp-spread" data-photo-ids="${escapeHtml(photoIds.join(","))}">
       <div class="bp-canvas">${inlineSvg(s, plan.spreadSize, `spread-${i}`)}<span class="bp-fold"></span></div>
-      <figcaption><span>${first + i * 2}–${first + i * 2 + 1} · ${label}</span>${s.kind === "photos" ? pacingControls(s) + spreadLayoutSelect(s) : s.kind === "shared" ? startControls(s) : hostControls(s)}${
+      <figcaption><span>${pageOne ? "1" : `${first + i * 2}–${first + i * 2 + 1}`} · ${label}</span>${s.kind === "photos" ? pacingControls(s) + spreadLayoutSelect(s) : s.kind === "shared" ? startControls(s) : s.openerCounts ? openerControls(s) : hostControls(s)}${
         s.toggle ? toggleBtn(s.toggle, true, "✕ Remove from book") : ""
       }</figcaption>
     </figure>`;
@@ -236,7 +283,9 @@ export function buildBookPreviewHtml(story) {
 
   // Every section but the first can open on a right-hand page.
   const startRightBtn = (stop) => {
-    if (stop.id === story.stops[0]?.id) return "";
+    // The first section can only start on the right page when page 1 is free.
+    const isFirst = stop.id === story.stops[0]?.id;
+    if (isFirst && !plan.pageOneAvailable && !plan.firstPage?.stopId) return "";
     const on = !!stop.bookStartRight;
     const failed = on && !plan.startedRight.has(stop.id);
     const data = escapeHtml(JSON.stringify({ target: "start-right", stopId: stop.id, hidden: !on }));
@@ -326,7 +375,8 @@ ${fontHead(plan.fonts)}
     font: inherit; font-size: 15px; line-height: 1; width: 30px; height: 30px; border-radius: 50%;
     border: 1px solid #777; background: #444; color: #fff; cursor: pointer;
   }
-  .bp-pace button:disabled { opacity: 0.3; cursor: default; }
+  .bp-pace button:disabled { opacity: 0.3; cursor: default; pointer-events: none; }
+  .bp-tip { display: inline-flex; cursor: help; }
   .bp-pace button { white-space: nowrap; }
   .bp-pace button.bp-to-prev { width: auto; padding: 0 10px; border-radius: 15px; font-size: 12px; }
   .bp-start { white-space: nowrap; flex-wrap: nowrap; }
@@ -351,6 +401,10 @@ ${fontHead(plan.fonts)}
       <figcaption>Back · spine · front</figcaption>
     </figure>
   </section>
+  ${plan.firstPage ? `<section class="bp-group">
+    <div class="bp-group-head"><span>Page 1</span></div>
+    ${spreadCard(plan.firstPage, "p1", true)}
+  </section>` : ""}
   ${groupsHtml}
 <script>
   // The editor asks to show where a photo ended up (click on its tile).
@@ -370,6 +424,12 @@ ${fontHead(plan.fonts)}
     if (start && !start.disabled) {
       var sd = JSON.parse(start.dataset.start);
       parent.postMessage({ type: "book-toggle", toggle: { target: "start-count", stopId: sd.stopId, field: sd.field, count: sd.count } }, "*");
+      return;
+    }
+    var opener = e.target.closest && e.target.closest(".bp-opener button");
+    if (opener && !opener.disabled) {
+      var od = JSON.parse(opener.dataset.opener);
+      parent.postMessage({ type: "book-toggle", toggle: { target: "chapter-count", stopId: od.stopId, count: od.count } }, "*");
       return;
     }
     var host = e.target.closest && e.target.closest(".bp-host button");
@@ -454,6 +514,7 @@ export function buildBookPdfHtml(story) {
   const page = (cls, size, svg) => `<div class="pg ${cls}">${svg}</div>`;
   const pages = [
     page("pg-cover", plan.cover.size, inlineSvg(plan.cover, plan.cover.size, "cover", true)),
+    ...(plan.firstPage ? [page("pg-spread", plan.spreadSize, inlineSvg(plan.firstPage, plan.spreadSize, "page-one"))] : []),
     ...plan.spreads.map((s, i) => page("pg-spread", plan.spreadSize, inlineSvg(s, plan.spreadSize, `spread-${i}`))),
   ];
   const html = `<!doctype html>

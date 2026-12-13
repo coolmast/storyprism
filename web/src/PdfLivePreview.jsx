@@ -216,6 +216,14 @@ export default function PdfLivePreview({
             label={t("bookKeepBursts")}
             hint={t("bookKeepBurstsHint")}
           />
+          {isCewe && (
+            <Toggle
+              checked={!!draft.bookFirstPage}
+              onChange={(checked) => onChange({ bookFirstPage: checked })}
+              label={t("bookFirstPage")}
+              hint={t("bookFirstPageHint")}
+            />
+          )}
           <details className="pv-fold">
             <summary>{t("pvFontsGroup")}</summary>
             <div className="pv-fold-body">
