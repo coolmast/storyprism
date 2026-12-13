@@ -687,14 +687,10 @@ probes that the real software opened without complaint.
 - An **OpenAI or Anthropic API key** (either, or both) is optional - it only
   enables AI-assisted captions/research/the ghostwriter interview; the rest
   of the app works without one.
-- Extracting Saal's own fonts locally (`tools/extract_saal_fonts.py`,
-  see "Saal project format" below) is **optional and only cosmetic** -
-  the text-sizing metrics it would produce are already committed
-  (`bookFonts.json`/`ceweFonts.json`), so a real Saal/CEWE export is
-  correctly laid out either way. Without it, the in-app preview falls
-  back to a Google Fonts lookalike instead of Saal's exact typeface;
-  the real export always references fonts by name, resolved by Saal's/
-  CEWE's own installed software, so it's unaffected either way.
+- **Font files** for the Saal and CEWE preview (optional, but without them
+  the preview and the PDF do **not** show the real typefaces; see
+  "Fonts: what the preview shows" below). The export file itself does not
+  depend on them.
 
 ### Setup
 
@@ -708,6 +704,65 @@ npm run dev --workspace web           # http://localhost:5173 (proxies /api, /st
 Both servers bind to all interfaces, so on the LAN they're also reachable at
 this machine's IP (e.g. `http://192.168.1.50:5174` for the frontend) —
 useful for a second person to use the editor from their own device.
+
+### Configuration (environment variables)
+
+Set them in `server/.env` (see `server/.env.example`), `.env.docker`, the
+Nix module's `environment`/`environmentFile`, or the process environment. All
+are optional unless marked.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PHOTOPRISM_BASE_URL` | - (**required**) | PhotoPrism as the *server* reaches it (inside a container: not `localhost`). |
+| `PHOTOPRISM_PUBLIC_URL` | `PHOTOPRISM_BASE_URL` | How your browser reaches PhotoPrism ("open in PhotoPrism" links). |
+| `PHOTOPRISM_USERNAME` + `PHOTOPRISM_APP_PASSWORD` | - | Only if PhotoPrism needs login; an Application Password, not the normal one. |
+| `PHOTOPRISM_API_TOKEN` | - | Alternative to the two above: a ready session/access token. |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | - | AI assist; set one or both. Without a key the AI buttons are off. |
+| `AI_PROVIDER` | `openai` if both keys are set | `openai` or `anthropic`: provider of stories that did not choose. |
+| `SAAL_IMAGE_URL_BASE` | - | Saal export only: the local folder where Saal keeps imported images on the machine that opens the project. |
+| `PORT` / `HOST` | `3001` / all interfaces | Listening port and address (compose: `STORYPRISM_PORT`, host side, default 3002). The app has no login: do not expose it openly. |
+| `STORYPRISM_DATA_DIR` | `server/data` (Docker: `/data`) | SQLite database, exports, **font folders**. |
+| `STORYPRISM_WEB_DIST` | `web/dist` | Built editor UI that the server serves (production mode). |
+| `STORYPRISM_EXPORT_KEEP_HOURS` / `STORYPRISM_EXPORT_MAX_GB` | `6` / `4` | How long finished exports are kept, and their total size cap. |
+| `STORYPRISM_MAX_VERSIONS` | `150` | Stored earlier versions per story (version history). |
+| `STORYPRISM_VERSION_MIN_INTERVAL_MS` | `180000` | Minimum time between two automatic version snapshots of one story. |
+| `LOG_LEVEL` | `info` | `error`, `warn`, `info` or `debug`. |
+| `CHROME_EXECUTABLE_PATH`, `CHROME_NO_SANDBOX` | installed Chrome / off | Browser for PDF and map screenshots; the Docker image presets both. |
+| `STORYPRISM_VERSION`, `GIT_SHA` | - | Set by the image build to show the running version ([`docs/versioning.md`](docs/versioning.md)). |
+
+### Fonts: what the preview shows
+
+Saal and CEWE print with fonts that are licensed to their own software. They
+are **not** in the repository or the image, and the app never needs them for
+the export: the Saal/CEWE project file only names the fonts, the Saal or CEWE
+program on the machine that opens it supplies them, and line breaks are
+computed from the measured widths committed in `bookFonts.json` and
+`ceweFonts.json` (so layout and text fit are the same with or without files).
+
+What the files change is the **picture** in the editor preview and in the PDF
+(both use the same loader). Without them the preview is *not* the real
+typeface:
+
+- **Saal** (20 fonts): 17 fall back to a Google Fonts look-alike (this needs
+  internet in the viewer's browser); Bainsley, Berenika and Coelacanth have
+  no look-alike and show a generic cursive/serif/sans font.
+- **CEWE** (18 fonts, mostly macOS system fonts such as Georgia or Futura):
+  the browser uses the font of that name if the viewer's system has it (a
+  Mac does), otherwise a generic serif/sans/cursive/monospace font. Casual and
+  Function are CEWE's own and exist on no system.
+
+To get the real glyphs, put the files into the data directory (restart not
+needed, they are read per request):
+
+| Product | Folder | File names | Source |
+|---|---|---|---|
+| Saal | `<data dir>/saal-fonts/` | `<Key>-Regular.otf` (also `-Bold`, `-Italic`, `-BoldItalic`), e.g. `ArchitectsDaughter-Regular.otf` | `python3 tools/extract_saal_fonts.py <Saal fonts/files dir> server/data/saal-fonts` |
+| CEWE | `<data dir>/cewe-fonts/` | `<Name>-regular.ttf` (also `-bold`, `-italic`, `-bolditalic`), e.g. `Casual-regular.ttf`; any of the 18 fonts can be supplied | copy from CEWE's software or the macOS system fonts you are licensed to use |
+
+`<data dir>` is `server/data` locally and `/data` in Docker (mount the
+folders read-only, see `docker-compose.yml`). Never commit these files.
+Not checked: whether a CEWE book looks the same when opened in CEWE on
+Windows, since its font list is the macOS one.
 
 ### Basic usage
 
@@ -795,11 +850,10 @@ docker compose up --build
   always stays). Checked at start, hourly and before each export; a failed
   export removes its half-written file at once. Size the volume for the
   database plus one running export plus that cap.
-- **CEWE's own fonts** (Casual, Function): to show them in the book preview,
-  copy the files from the CEWE software into `/data/cewe-fonts` as
-  `Casual-regular.ttf` and `Function-regular.ttf` (they're licensed, so they
-  are neither in the repo nor in the image). Without them the preview uses a
-  substitute; the exported project is not affected.
+- **Fonts** for the book preview and PDF: `/data/saal-fonts` and
+  `/data/cewe-fonts` (file names and sources: "Fonts: what the preview shows"
+  above; licensed, so neither in the repo nor in the image). Without them the
+  preview uses substitutes; the exported project is not affected.
 - `PHOTOPRISM_BASE_URL` must be reachable *from inside the container*.
 - SQLite in WAL mode means **one replica** with a local (not NFS) volume -
   relevant for Kubernetes (`replicas: 1`, `strategy: Recreate`).
@@ -849,6 +903,7 @@ dependencies, update `npmDepsHash` in `nix/package.nix` (build once, copy the
 hash from the mismatch error).
 
 `HOST` (any setup, not only Nix) limits the address the server listens on.
+All variables: "Configuration (environment variables)" above.
 
 ### Exposing the dev server through a reverse proxy
 

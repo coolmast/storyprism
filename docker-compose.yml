@@ -15,6 +15,8 @@ services:
       - storyprism-data:/data
       # Optional: Saal's extracted fonts (tools/extract_saal_fonts.py), read-only.
       # - ./server/data/saal-fonts:/data/saal-fonts:ro
+      # Optional: CEWE's fonts for the preview (Casual-regular.ttf, ...), see the README.
+      # - ./server/data/cewe-fonts:/data/cewe-fonts:ro
     restart: unless-stopped
 
 volumes:
