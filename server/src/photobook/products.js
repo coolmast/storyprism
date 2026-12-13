@@ -74,7 +74,7 @@ export const BOOK_PRODUCTS = {
 // Spine: base width + one `block` per 16 pages beyond the minimum (CEWE's
 // "4 packages of 4 pages"); matches the cover width CEWE itself wrote at
 // 26/46/86/202 pages exactly.
-const ceweBook = ({ label, page, cover, coverBleed, ids }) => ({
+const ceweBook = ({ label, page, cover, coverBleed, ids, maxPages = 202 }) => ({
   vendor: "cewe",
   label,
   // Planner canvas: both pages plus the 3 mm bleed on every edge, fold at w/2.
@@ -83,7 +83,7 @@ const ceweBook = ({ label, page, cover, coverBleed, ids }) => ({
   cover,
   coverBleed,
   spine: { base: 75, block: 12.49, pagesPerBlock: 16 },
-  pages: { min: 26, max: 202, step: 4 },
+  pages: { min: 26, max: maxPages, step: 4 },
   singlePages: 2,
   bleed: 30,
   ids,
@@ -120,6 +120,11 @@ Object.assign(BOOK_PRODUCTS, {
     cover: { w: 2960, h: 2960 },
     coverBleed: 100,
     ids: { artId: 8292, productName: "ALB64", articleName: "CEWE FOTOBUCH XL Hardcover Digitaldruck Hochglanz" },
+    // Not 202 like the matt book: CEWE loaded a 174-page export of this article
+    // as 154 pages ("Die Seitenzahl sollte 174 sein, ist aber 154") and cut the
+    // rest. Seen in a real export (Jahrbuch, Dec 2026); the 26-202 range was only
+    // ever checked on the matt article.
+    maxPages: 154,
   }),
 });
 

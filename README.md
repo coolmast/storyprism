@@ -645,7 +645,7 @@ probes that the real software opened without complaint.
   CEWE's print-resolution warning even though it's a flat color).
 - **Products** come from CEWE's article catalog (`products-<n>.xml` in the
   app's data folder): per article, page and cover size, bleed (3 mm inner,
-  10 mm cover), page range (26–202, step 4) and spine parameters. Spine
+  10 mm cover), page range (26–202, step 4; **26–154 for the glossy digital-print XL**, where CEWE loaded a 174-page file as 154 pages and cut the rest) and spine parameters. Spine
   width = `base_width` + ⌊(pages − 26) / 16⌋ × `block_width` (7.5 +
   n × 1.249 mm for the three Hardcover Matt books used here) - matches the
   cover widths CEWE wrote at 26/46/86/202 pages to the 0.1 mm. The cover

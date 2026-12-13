@@ -143,6 +143,22 @@ for (let b = 0; b < BOOKS; b++) {
   checked++;
 }
 
+// 9. Page limits of a product are real: CEWE cuts pages beyond its own maximum
+//    when it loads a project (the glossy XL article loaded 174 pages as 154). A
+//    book that needs more must be flagged as overflow, never exported past the limit.
+{
+  const bigStops = Array.from({ length: 6 }, (_, s) => ({
+    id: `b${s}`, heading: `Teil ${s}`, infoCards: [], subheadings: [], embeds: [],
+    photos: Array.from({ length: 70 }, (_, k) => ({ id: `b${s}-${k}`, hash: `bh${s}-${k}`, included: true, width: 4000, height: 3000, thumbUrl: "/t" })),
+  }));
+  for (const [product, limit] of [["cewe-square-xl-gloss", 154], ["cewe-square-xl", 202]]) {
+    const plan = planBook({ title: "T", intro: "", outro: "", bookKeepBursts: true, bookProduct: product, bookLayoutPack: "gallery", stops: bigStops }, {});
+    if (plan.numPages > limit) fail(product, `exported at ${plan.numPages} pages, the product allows ${limit}`);
+    if (plan.contentPages + 2 > limit && !plan.overflow) fail(product, `needs ${plan.contentPages + 2} pages, limit ${limit}, but overflow is not flagged`);
+    if (product === "cewe-square-xl-gloss" && !plan.overflow) fail(product, "test book is too small to reach the 154-page limit");
+  }
+}
+
 if (failures.length) {
   console.error(failures.join("\n") + `\n\nCount test FAILED (${failures.length}+ problems). See docs/photo-counts.md`);
   process.exit(1);
