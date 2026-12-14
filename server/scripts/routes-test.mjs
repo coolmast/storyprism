@@ -8,6 +8,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { placedPhotoUids } from "../src/themeReconcile.js";
 
 const dir = mkdtempSync(join(tmpdir(), "routes-"));
 const port = await new Promise((resolve) => {
@@ -161,6 +162,22 @@ await put({ ...story, aiProvider: null, aiTextModel: null });
   const refused = await jsonOf(r);
   check("a save without a version (an editor page from before) is refused with 428 and says why", r.status === 428 && refused?.code === "version-required" && typeof refused?.error === "string", `got ${r.status}`);
   check("... and changed nothing", (await jsonOf(await req("GET", `/api/stories/${u(1)}`)))?.title === "Tab 2 (forced)");
+}
+
+// --- "Nach Themen" reconcile after a split: moved photos are not "new" -----------------
+{
+  // theme stop T (9 photos left), a split-off stop S without theme (the moved ones),
+  // another theme's stop O that also holds photo "x1" on purpose.
+  const stops = [{ id: "T", themeId: "theme-a" }, { id: "S", themeId: null }, { id: "O", themeId: "theme-b" }];
+  const rows = [
+    ...["a1", "a2"].map((photoUid) => ({ stopId: "T", photoUid })),
+    ...["m1", "m2", "m3"].map((photoUid) => ({ stopId: "S", photoUid })),
+    { stopId: "O", photoUid: "x1" },
+  ];
+  const placed = placedPhotoUids("T", stops, rows);
+  check("reconcile: photos in the theme's own stop are placed", placed.has("a1") && placed.has("a2"));
+  check("reconcile: photos moved to a split-off stop are placed (were re-added as new before)", ["m1", "m2", "m3"].every((x) => placed.has(x)));
+  check("reconcile: a photo only in another theme's stop is still new for this theme", !placed.has("x1"));
 }
 
 // --- The cheap version check that open editors poll ------------------------------------

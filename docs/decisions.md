@@ -251,6 +251,19 @@ silently. Not real-time co-editing: two people typing at once still end in the
 conflict choice. This is not a PWA (no manifest or service worker); the
 installed shortcut and a browser tab behave the same.
 
+## Theme sections: photos moved out by a split are not "new"
+
+"Check for new photos" and "add section" in a "Nach Themen" story re-run the
+theme plan (`reconcileThemePlan`) and append photos a theme section does not
+hold yet. It used to look at that one section only, so after a split every
+moved photo counted as new and came back; the next split made another copy
+(seen in a real book: one section three times, found with the version history).
+Now photos in the section itself and in sections without a theme (split-offs,
+hand-made) count as placed (`themeReconcile.js`). Sections of other themes do not,
+because a photo may belong to several themes on purpose. Not changed: a theme
+section that was deleted is created again by the next run while its theme is in
+the story's configuration.
+
 ## Open points
 
 - The preview's opener buttons duplicate the editor's "Opener" fold; remove

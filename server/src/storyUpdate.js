@@ -8,6 +8,7 @@ import {
   queryNamesAlbum,
   thumbUrl,
 } from "./photoprism.js";
+import { placedPhotoUids } from "./themeReconcile.js";
 import { buildItinerary } from "./itinerary.js";
 import {
   planThemeStops,
@@ -162,7 +163,9 @@ async function reconcileThemePlan(storyId, config, existingStops, existingRows) 
       const match = existingByThemeId.get(group.themeId);
       if (match) {
         const known = rowsByStop.get(match.id) || new Set();
-        const fresh = group.photos.filter((p) => !known.has(p.uid));
+        // Photos moved out by a split count as placed (see themeReconcile.js).
+        const placed = placedPhotoUids(match.id, existingStops, existingRows);
+        const fresh = group.photos.filter((p) => !placed.has(p.uid));
         if (fresh.length === 0) return;
         newPhotoCount += fresh.length;
         touchedStopIds.add(match.id);
