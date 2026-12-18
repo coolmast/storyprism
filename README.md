@@ -621,7 +621,7 @@ probes that the real software opened without complaint.
   URL-encoded `article_name`; `<articleConfig normalpages totalpages>`
   (`totalpages` = inner pages + 5). Page elements in order: back+front
   cover (`fullcover`, holds all cover areas), `spine`, the other
-  `fullcover`, `emptypage` (inside front cover, left of page 1; the right half carries page 1 when the story uses it, `bookFirstPage`),
+  `fullcover`, `emptypage` (inside front cover, left of page 1; the right half carries page 1 when the story uses it, `bookFirstPage`); `bookFirstPageStyle: "tall"` makes page 1 a portrait photo with the text beside it,
   `normalpage` 1..N, `emptypage`. Every page element's `bundlesize` is its
   whole sheet (the cover wrap, or a double page); a spread's areas all live
   on its *left* page's element, with the right page's element left empty.

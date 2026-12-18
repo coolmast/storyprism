@@ -1042,11 +1042,10 @@ export function summaryExcerpt(text, max = 240) {
 // The compact card with a portrait photo beside its text (card.bookCardStyle
 // 'tall-left' / 'tall-right' = which side of its page the photo is on), like
 // the tall-photo chapter opener. null when the text does not fit the strip.
-function tallCardElements(spread, side, ctx, { card, hero }) {
+function tallPageElements(spread, side, ctx, { photoLeft, hero, title, narrative, pullQuote = null }) {
   const box = ctx.pageStyle.box(spread, side);
   const page = pageBox(spread, side);
   const { bleed, shadow } = ctx.pageStyle;
-  const photoLeft = card.bookCardStyle === "tall-left";
   if (ctx.pageStyle.edgeToEdge) {
     // Anne: the tall photo runs from the top edge to the bottom edge of the
     // page, flush with the page edge on its side, like the chapter opener's.
@@ -1056,7 +1055,7 @@ function tallCardElements(spread, side, ctx, { card, hero }) {
     const x1 = photoLeft ? page.x + page.w - ANNE_MARGIN : photoFrame.x - ANNE_GAP;
     const strip = { x: x0, y: page.y + ANNE_MARGIN, w: x1 - x0, h: page.h - 2 * ANNE_MARGIN };
     if (strip.w < page.w * 0.22) return null;
-    const text = tallOpenerText(strip, ctx, { title: card.placeName, narrative: summaryExcerpt(card.summary) || String(card.subtitle || ""), pullQuote: null }, 36);
+    const text = tallOpenerText(strip, ctx, { title, narrative, pullQuote }, 36);
     return text ? [image(hero, photoFrame), ...text] : null;
   }
   // Only the page's outer edge may bleed; towards the fold the photo keeps its margin.
@@ -1072,9 +1071,18 @@ function tallCardElements(spread, side, ctx, { card, hero }) {
   const x0 = photoLeft ? photoFrame.x + photoW + pad : box.x;
   const x1 = photoLeft ? box.x + box.w : photoFrame.x - pad;
   const strip = { x: x0, y: edgeBleed ? page.y + pad : box.y, w: x1 - x0, h: edgeBleed ? page.h - 2 * pad : photoH };
-  const text = tallOpenerText(strip, ctx, { title: card.placeName, narrative: summaryExcerpt(card.summary) || String(card.subtitle || ""), pullQuote: null }, 36);
+  const text = tallOpenerText(strip, ctx, { title, narrative, pullQuote }, 36);
   if (!text) return null;
   return [image(hero, photoFrame, edgeBleed ? {} : shadow ? { shadow: true } : {}), ...text];
+}
+
+function tallCardElements(spread, side, ctx, { card, hero }) {
+  return tallPageElements(spread, side, ctx, {
+    photoLeft: card.bookCardStyle === "tall-left",
+    hero,
+    title: card.placeName,
+    narrative: summaryExcerpt(card.summary) || String(card.subtitle || ""),
+  });
 }
 
 export function compactInfoCardElements(spread, side, ctx, { card, hero }) {
@@ -1242,11 +1250,32 @@ export function sharedSpread(spread, ctx, { left, right }) {
   return { elements: [...elements, ...elements.flatMap((el) => captionOverlaysFor(el, ctx))], paper: "#ffffff" };
 }
 
+function tallFirstPageElements(spread, ctx, right) {
+  if (!right.narrative && !right.pullQuote) return null;
+  return tallPageElements(spread, "right", ctx, {
+    photoLeft: false,
+    hero: right.hero,
+    title: right.title,
+    narrative: right.narrative,
+    pullQuote: right.pullQuote,
+  });
+}
+
+// Does the tall page 1 work for this photo and text? (Planner check.)
+export function tallFirstPageFits(spread, ctx, right) {
+  return !!right.hero && photoAspect(right.hero) < 0.9 && !!tallFirstPageElements(spread, ctx, right);
+}
+
 // Page 1 of a glued book (CEWE): a single right-hand page next to the inside
 // of the cover, which cannot be designed. Same canvas as a spread with the
 // left half empty, so it exports like one.
-export function firstPageSpread(spread, ctx, { right }) {
-  const elements = rightPageOpener(spread, ctx, right);
+// With `tall` (story.bookFirstPageStyle === "tall"): one portrait photo along
+// the outer edge and the title and text beside it, instead of the text under a
+// photo. Falls back to the normal page when there is no portrait photo or the
+// text does not fit beside it (`tallFirstPageFits` tells the planner first).
+export function firstPageSpread(spread, ctx, { right }, { tall = false } = {}) {
+  const beside = tall && right.hero && tallFirstPageElements(spread, ctx, right);
+  const elements = beside || rightPageOpener(spread, ctx, right);
   return { elements: [...elements, ...elements.flatMap((el) => captionOverlaysFor(el, ctx))], paper: "#ffffff" };
 }
 

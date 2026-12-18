@@ -224,6 +224,17 @@ export default function PdfLivePreview({
               hint={t("bookFirstPageHint")}
             />
           )}
+          {isCewe && draft.bookFirstPage && (
+            <select
+              value={draft.bookFirstPageStyle === "tall" ? "tall" : ""}
+              onChange={(e) => onChange({ bookFirstPageStyle: e.target.value })}
+              aria-label={t("bookFirstPageStyle")}
+              title={t("bookFirstPageStyleHint")}
+            >
+              <option value="">{t("bookFirstPageStyleStandard")}</option>
+              <option value="tall">{t("bookFirstPageStyleTall")}</option>
+            </select>
+          )}
           <details className="pv-fold">
             <summary>{t("pvFontsGroup")}</summary>
             <div className="pv-fold-body">

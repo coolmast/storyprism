@@ -178,6 +178,18 @@ outside `plan.spreads`, and is exported on the right half of the first
 `emptypage` (as CEWE's own files do). A failed right-page start is only logged
 at debug level now: it is the default, not a user mistake.
 
+**Page 1 can be a tall photo beside the text (opt-in, per story).**
+`stories.book_first_page_style` (`ensureColumn`, `TEXT NOT NULL DEFAULT ''`):
+`''` is the page as before (photo above the text), `'tall'` is one portrait
+photo along the outer edge with title and text beside it, for the intro or for
+the first section alike. The photo is the user's pick if it is upright, else the
+most upright one; with no portrait photo, no story text, sub-headings on the
+page, or a text that does not fit, the usual page 1 is used and the planner
+logs `book-first-page-tall-fallback` (`plan.firstPageTall === false`). The
+geometry is the portrait info card's (`tallPageElements`).
+*Why:* the maintainer wanted both variants selectable; a style field (not a
+second boolean) leaves room for more page-1 layouts.
+
 ## Autosave, and no silent overwrite from a second tab
 
 Every editor change is saved by itself (1.5 s after the last edit, retried
