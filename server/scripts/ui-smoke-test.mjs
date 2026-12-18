@@ -228,7 +228,7 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
   // "Add remaining photos" - the explicit catch-all for a cherry-picked
   // book, replacing the old always-on chronological tail.
   const stopCountBeforeLeftover = await page.locator(".stop-editor").count();
-  await page.getByRole("button", { name: "Restliche Fotos hinzufügen (nach Monat)", exact: true }).click();
+  await page.locator(".theme-section-panel fieldset > button.ai-btn").last().click();
   let stopCountAfterLeftover = stopCountBeforeLeftover;
   for (let i = 0; i < 15 && stopCountAfterLeftover <= stopCountBeforeLeftover; i++) {
     await page.waitForTimeout(1000);
@@ -368,7 +368,7 @@ async function runChecksAtBreakpoint(browser, story, width, tag) {
   // --- Section (stop) drag-reordering - this story is guaranteed several
   // sections (a theme + a custom section + a chronological tail), unlike
   // the small disposable album story used below.
-  await page.getByText("Alle einklappen").click();
+  await page.locator(".tools-row-end .link-btn").last().click();
   await page.waitForTimeout(200);
   const dragHandles = page.locator(".stop-drag-handle");
   const dragHandleCount = await dragHandles.count();
