@@ -54,6 +54,7 @@ for (const family of ["default", "anne"])
   }
 
 let checked = 0;
+let tallFirstPages = 0;
 for (let b = 0; b < BOOKS; b++) {
   const pack = Object.keys(BOOK_LAYOUT_PACKS)[b % Object.keys(BOOK_LAYOUT_PACKS).length];
   const story = randomBook(pack);
@@ -79,6 +80,25 @@ for (let b = 0; b < BOOKS; b++) {
   const pageOne = plan.firstPage ? [plan.firstPage] : [];
   if (story.bookFirstPage && !pageOne.length && (story.intro || (story.stops[0].bookStartRight && !story.stops[0].bookHidden))) fail(ctx, "page 1 is not used although it is free");
   if (!story.bookFirstPage && plan.firstPage) fail(ctx, "page 1 used without bookFirstPage");
+  // 0a. The tall page 1 only changes page 1: same pages, same photos on them. When
+  //     it was applied, the page is one portrait photo with text beside it.
+  if (story.bookFirstPage && plan.firstPage) {
+    const tallPlan = planBook({ ...story, bookFirstPageStyle: "tall" }, {});
+    if (JSON.stringify(tallPlan.spreads.map((x) => x.elements)) !== JSON.stringify(plan.spreads.map((x) => x.elements)) && story.stops.every((st) => !st.bookHidden))
+      fail(ctx, "tall page 1 changed other spreads");
+    if (tallPlan.firstPageTall) {
+      tallFirstPages++;
+      const els = tallPlan.firstPage.elements;
+      const imgs = els.filter((e) => e.kind === "image" && !e.background);
+      const texts = els.filter((e) => e.kind === "text");
+      if (imgs.length !== 1 || !texts.length) fail(ctx, "tall page 1 is not one photo with text");
+      else if (imgs[0].frame.h <= imgs[0].frame.w) fail(ctx, "tall page 1 photo is not upright");
+    } else if (tallPlan.firstPageTall === false && JSON.stringify(tallPlan.firstPage.elements) !== JSON.stringify(plan.firstPage.elements))
+      fail(ctx, "tall page 1 fell back but looks different");
+    const spreadsAlone = [tallPlan.firstPage, ...tallPlan.spreads];
+    const ids = new Set(spreadsAlone.flatMap((x) => [...realImages(x)]));
+    for (const stop of story.stops) for (const p of stop.photos) if (!stop.bookHidden && !ids.has(p.id)) fail(ctx, `tall page 1 lost photo ${p.id}`);
+  }
 
   // 1. No photo is lost, and no photo stands on two photo spreads.
   const seen = new Map();
@@ -278,4 +298,5 @@ if (failures.length) {
   console.error(failures.join("\n") + `\n\nCount test FAILED (${failures.length}+ problems). See docs/photo-counts.md`);
   process.exit(1);
 }
-console.log(`Count test ok: ${checked} random books, 5 layout styles.`);
+if (!tallFirstPages) fail("all", "the tall page 1 was never applied: the check above tests nothing");
+console.log(`Count test ok: ${checked} random books, 5 layout styles, ${tallFirstPages} with a tall page 1.`);

@@ -497,6 +497,7 @@ export function getStory(id) {
     bookBodyFont: story.book_body_font || null,
     bookKeepBursts: !!story.book_keep_bursts,
     bookFirstPage: !!story.book_first_page,
+    bookFirstPageStyle: story.book_first_page_style === "tall" ? "tall" : "",
     bookHideIntro: !!story.book_hide_intro,
     bookHideOutro: !!story.book_hide_outro,
     bookTitleScale: story.book_title_scale ?? 1,
@@ -605,7 +606,7 @@ export function getStory(id) {
 }
 
 const updateStoryStmt = db.prepare(
-  "UPDATE stories SET title = @title, intro = @intro, outro = @outro, theme = @theme, content_language = @contentLanguage, book_product = @bookProduct, book_layout_pack = @bookLayoutPack, book_title_font = @bookTitleFont, book_body_font = @bookBodyFont, book_keep_bursts = @bookKeepBursts, book_first_page = @bookFirstPage, book_hide_intro = @bookHideIntro, book_hide_outro = @bookHideOutro, book_title_scale = @bookTitleScale, book_body_scale = @bookBodyScale, book_cover_backdrop_hash = @bookCoverBackdropHash, book_cover_cards = @bookCoverCards, intro_backdrop_hash = @introBackdropHash, outro_backdrop_hash = @outroBackdropHash, ai_text_model = @aiTextModel, ai_provider = @aiProvider, ai_style_prompt = @aiStylePrompt, updated_at = @now WHERE id = @id"
+  "UPDATE stories SET title = @title, intro = @intro, outro = @outro, theme = @theme, content_language = @contentLanguage, book_product = @bookProduct, book_layout_pack = @bookLayoutPack, book_title_font = @bookTitleFont, book_body_font = @bookBodyFont, book_keep_bursts = @bookKeepBursts, book_first_page = @bookFirstPage, book_first_page_style = @bookFirstPageStyle, book_hide_intro = @bookHideIntro, book_hide_outro = @bookHideOutro, book_title_scale = @bookTitleScale, book_body_scale = @bookBodyScale, book_cover_backdrop_hash = @bookCoverBackdropHash, book_cover_cards = @bookCoverCards, intro_backdrop_hash = @introBackdropHash, outro_backdrop_hash = @outroBackdropHash, ai_text_model = @aiTextModel, ai_provider = @aiProvider, ai_style_prompt = @aiStylePrompt, updated_at = @now WHERE id = @id"
 );
 // Upsert, not a plain UPDATE: the editor can now create brand-new stops
 // client-side (splitting one stop into two, or adding a blank section) and
@@ -694,6 +695,7 @@ export function updateStory(id, data, { restore = null } = {}) {
       bookBodyFont: validFont(data.bookBodyFont, existing.bookBodyFont),
       bookKeepBursts: (data.bookKeepBursts ?? existing.bookKeepBursts) ? 1 : 0,
       bookFirstPage: (data.bookFirstPage ?? existing.bookFirstPage) ? 1 : 0,
+      bookFirstPageStyle: (data.bookFirstPageStyle ?? existing.bookFirstPageStyle) === "tall" ? "tall" : "",
       bookHideIntro: (data.bookHideIntro ?? existing.bookHideIntro) ? 1 : 0,
       bookHideOutro: (data.bookHideOutro ?? existing.bookHideOutro) ? 1 : 0,
       bookTitleScale: textScale(data.bookTitleScale, existing.bookTitleScale),

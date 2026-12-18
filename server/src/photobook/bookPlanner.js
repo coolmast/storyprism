@@ -15,6 +15,7 @@ import {
   textBesideSpread,
   sharedSpread,
   firstPageSpread,
+  tallFirstPageFits,
   openerTextFits,
   routeMapSpread,
   coverSpread,
@@ -363,12 +364,27 @@ export function planBook(story, { product: productId, strings } = {}) {
   const usePageOne = !!story.bookFirstPage && (product.singlePages || 0) > 0;
   const introOnPageOne = usePageOne && !!story.intro && !story.bookHideIntro;
   let firstPage = null;
+  // Did page 1 get the tall-photo layout it was asked for (null: not asked)?
+  let firstPageTall = story.bookFirstPageStyle === "tall" && usePageOne ? false : null;
   if (story.intro && !story.bookHideIntro) {
     const manualIntroBackdrop = story.introBackdropHash
       ? allIncluded.find((p) => p.hash === story.introBackdropHash)
       : null;
     const backdrop = manualIntroBackdrop || coverPool[1] || coverPool[0] || null;
     if (introOnPageOne) {
+      // "Tall" page 1: a portrait photo beside the text. The user's pick if it
+      // is upright, else the most upright photo of the trip; without one (or
+      // when the text does not fit beside it) the usual page 1 is used.
+      const introRight = { title: story.title, narrative: story.intro, pullQuote: null, hero: backdrop, photos: [], headings: [] };
+      let tallOne = false;
+      if (story.bookFirstPageStyle === "tall") {
+        const upright = manualIntroBackdrop && pickTallPhoto([manualIntroBackdrop]) === 0 ? manualIntroBackdrop : allIncluded[pickTallPhoto(allIncluded)];
+        if (upright && tallFirstPageFits(spreadSize, baseCtx, { ...introRight, hero: upright })) {
+          introRight.hero = upright;
+          tallOne = true;
+        }
+      }
+      firstPageTall = tallOne;
       firstPage = {
         kind: "intro",
         firstPage: true,
@@ -376,7 +392,7 @@ export function planBook(story, { product: productId, strings } = {}) {
         toggle: { target: "intro" },
         layoutLabel: "Intro on page 1",
         layoutId: "first-page",
-        ...firstPageSpread(spreadSize, baseCtx, { right: { title: story.title, narrative: story.intro, pullQuote: null, hero: backdrop, photos: [], headings: [] } }),
+        ...firstPageSpread(spreadSize, baseCtx, { right: introRight }, { tall: tallOne }),
       };
     } else spreads.push({
       kind: "intro",
@@ -480,6 +496,15 @@ export function planBook(story, { product: productId, strings } = {}) {
     let openerHero = null;
     if (left && hasText) {
       openerHero = manualBackdrop || feat || included[0] || null;
+      // Page 1 in the "tall" style: a portrait photo beside the text (the
+      // section's own pick or featured photo if upright, else its most upright).
+      if (left.pageOne && story.bookFirstPageStyle === "tall") {
+        const upright = pickTallPhoto([openerHero]) === 0 ? openerHero : included[pickTallPhoto(included)];
+        if (upright && tallFirstPageFits(spreadSize, baseCtx, { title: stop.heading, narrative: stop.narrative, pullQuote: stop.pullQuote, hero: upright })) {
+          openerHero = upright;
+          firstPageTall = true;
+        }
+      }
       pool = included.filter((p) => p !== openerHero);
     } else if (tallChapter) {
       pool = included.filter((p) => !tallChapter.picked.includes(p));
@@ -808,7 +833,7 @@ export function planBook(story, { product: productId, strings } = {}) {
             photos,
             headings: headings.map((it) => it.h),
           },
-        }),
+        }, ...(left.pageOne ? [{ tall: firstPageTall === true && !headings.length }] : [])),
       });
       startedRight.add(stop.id);
     }
@@ -992,6 +1017,7 @@ export function planBook(story, { product: productId, strings } = {}) {
     spreadSize,
     cover,
     firstPage,
+    firstPageTall,
     // The first section (or the intro) can use page 1 of this product.
     pageOneAvailable: usePageOne && !introOnPageOne,
     spreads,
